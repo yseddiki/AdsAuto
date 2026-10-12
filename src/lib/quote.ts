@@ -1,4 +1,4 @@
-import { CITIES } from "./mock";
+import { CITIES } from "./config";
 
 export const GOALS = [
   { id: "local", label: "Présence locale", hint: "Être vu chaque jour dans vos communes" },

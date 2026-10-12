@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAuthorizedCron, isDueNow } from "@/lib/cron-auth";
-import { campaign, provider } from "@/lib/mock";
+import { getProviderView, listProvidersInActiveCampaigns } from "@/lib/data";
 import { sendEmail } from "@/lib/email/send";
 import { dailyObjectivesEmail } from "@/lib/email/templates";
 
@@ -11,9 +11,10 @@ export async function POST(req: Request) {
   if (!isAuthorizedCron(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!isDueNow(req, { hour: 7 })) return NextResponse.json({ job: "daily-objectives", skipped: "envoi prévu à 7 h (Bruxelles) uniquement" });
 
-  // TODO (étape base de données) : boucler sur tous les prestataires ayant une campagne active.
-  const providers = [provider];
-  const results = await Promise.all(providers.map((p) => sendEmail(dailyObjectivesEmail(p, campaign.brand))));
-
+  const results = [];
+  for (const id of await listProvidersInActiveCampaigns()) {
+    const p = await getProviderView(id);
+    if (p?.todayObjectives.length) results.push(await sendEmail(dailyObjectivesEmail(p)));
+  }
   return NextResponse.json({ job: "daily-objectives", count: results.length, results });
 }

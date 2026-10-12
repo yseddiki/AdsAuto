@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LaneDash } from "./illustrations";
-import { DEMO_MODE } from "@/lib/mock";
+import { DEMO_MODE } from "@/lib/config";
 
 export function Logo({ dark = true, size = 26 }: { dark?: boolean; size?: number }) {
   return (
@@ -42,7 +42,7 @@ export function SiteHeader({ active }: { active?: string }) {
             ))}
           </nav>
           <div className="flex flex-wrap gap-2">
-            <Link href="/marque" className="btn border border-muted text-surface text-[15px] hover:bg-asphalt-2">Se connecter</Link>
+            <Link href="/connexion" className="btn border border-muted text-surface text-[15px] hover:bg-asphalt-2">Se connecter</Link>
             <Link href="/devis" className="btn btn-signal text-[15px] font-bold">Demander un devis</Link>
           </div>
         </div>
@@ -63,7 +63,7 @@ export function SiteFooter() {
           <div className="flex flex-col gap-2">
             <strong className="text-surface">Marques</strong>
             <Link href="/devis" className="text-line hover:text-signal">Demander un devis</Link>
-            <Link href="/marque" className="text-line hover:text-signal">Espace marque</Link>
+            <Link href="/connexion" className="text-line hover:text-signal">Espace marque</Link>
           </div>
           <div className="flex flex-col gap-2">
             <strong className="text-surface">Prestataires</strong>

@@ -1,8 +1,10 @@
 export type VehicleKind = "van" | "truck";
-export type VehicleStatus = "disponible" | "en-campagne" | "bientot";
+export type VehicleStatus = "en-verification" | "disponible" | "en-campagne" | "bientot" | "refuse";
 
 export interface Vehicle {
   id: string;
+  /** Code public lisible, ex. V001 */
+  code: string;
   model: string;
   kind: VehicleKind;
   trade: string;
@@ -22,7 +24,8 @@ export interface Objective {
   id: string;
   type: ObjectiveType;
   label: string;
-  detail?: string;
+  detail?: string | null;
+  /** Code du véhicule */
   vehicleId: string;
   target: number;
   done: number;
@@ -54,9 +57,11 @@ export interface Campaign {
   reportRecipients: string[];
   start: string;
   end: string;
+  /** Lundi de la semaine affichée */
+  weekStart: string;
   weekNumber: number;
   weekCount: number;
-  signedAt: string;
+  signedAt: string | null;
   kmThisWeek: number;
   kmLastWeek: number;
   hoursThisWeek: number;
@@ -69,19 +74,32 @@ export interface Campaign {
   objectives: Objective[];
 }
 
+export interface ProviderVehicle {
+  id: string;
+  code: string;
+  model: string;
+  plate: string | null;
+  status: VehicleStatus;
+  gpsOnline: boolean;
+}
+
 export interface Provider {
   id: string;
   firstName: string;
   lastName: string;
   email: string;
-  vehicle: { model: string; plate: string; wrappedOn: string; removalOn: string };
-  campaignId: string;
+  vehicles: ProviderVehicle[];
+  /** Véhicule actuellement en campagne, s'il y en a un */
+  active: {
+    vehicle: { model: string; plate: string | null; wrappedOn: string | null; removalOn: string | null; gpsOnline: boolean };
+    campaignId: string;
+    brand: string;
+    photoDue: string | null;
+  } | null;
   todayObjectives: Objective[];
   weekDone: number;
   weekTotal: number;
   monthObjectivesDone: number;
   monthObjectivesTotal: number;
-  nextPayment: string;
-  photoDue: string;
-  pendingOffer: { brand: string; duration: string; area: string; objectives: string };
+  pendingOffer: { id: string; brand: string; duration: string; area: string; objectives: string } | null;
 }

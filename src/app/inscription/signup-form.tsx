@@ -1,0 +1,45 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { completeSignup, type SignupState } from "../actions";
+
+export function SignupForm() {
+  const [kind, setKind] = useState<"marque" | "prestataire">("marque");
+  const [state, action, pending] = useActionState<SignupState, FormData>(completeSignup, undefined);
+  const err = (k: string) => state?.errors?.[k] && <span className="font-semibold text-danger">{state.errors[k]}</span>;
+
+  return (
+    <form action={action} className="flex flex-col gap-5">
+      <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <legend className="mb-2 text-sm font-semibold">Je suis…</legend>
+        {(
+          [
+            ["marque", "Une marque", "Je veux afficher ma marque sur des véhicules"],
+            ["prestataire", "Un prestataire", "J'ai une camionnette ou un camion qui roule"],
+          ] as const
+        ).map(([id, title, hint]) => (
+          <label key={id} className={`flex cursor-pointer flex-col gap-1 rounded-xl border-2 p-4 ${kind === id ? "border-signal bg-signal-soft" : "border-line hover:border-asphalt"}`}>
+            <input type="radio" name="kind" value={id} checked={kind === id} onChange={() => setKind(id)} className="sr-only" />
+            <strong>{title}</strong>
+            <span className="text-sm text-muted">{hint}</span>
+          </label>
+        ))}
+      </fieldset>
+      {err("kind")}
+
+      {kind === "marque" ? (
+        <label className="label">Nom de l&apos;entreprise<input name="company" className="field" autoComplete="organization" />{err("company")}</label>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className="label">Prénom<input name="firstName" className="field" autoComplete="given-name" />{err("firstName")}</label>
+          <label className="label">Nom<input name="lastName" className="field" autoComplete="family-name" />{err("lastName")}</label>
+          <label className="label sm:col-span-2">Entreprise (facultatif)<input name="company" className="field" placeholder="ex. Déménagements Dupont" /></label>
+        </div>
+      )}
+      <label className="label">Téléphone<input name="phone" type="tel" className="field" autoComplete="tel" /></label>
+      <button type="submit" disabled={pending} className="btn btn-lg btn-signal self-start font-bold disabled:opacity-60">
+        {pending ? "Création…" : "Ouvrir mon espace"}
+      </button>
+    </form>
+  );
+}

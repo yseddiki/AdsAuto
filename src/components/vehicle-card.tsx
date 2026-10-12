@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Vehicle } from "@/lib/types";
-import { nf } from "@/lib/mock";
+import { nf } from "@/lib/format";
 import { TruckArt, VanArt } from "./illustrations";
 import { PinIcon } from "./icons";
 
@@ -8,6 +8,8 @@ const STATUS = {
   disponible: { label: "Disponible", cls: "bg-route-soft text-route" },
   "en-campagne": { label: "En campagne", cls: "bg-signal-soft text-signal-ink" },
   bientot: { label: "Bientôt libre", cls: "bg-line-soft text-muted" },
+  "en-verification": { label: "En vérification", cls: "bg-line-soft text-muted" },
+  refuse: { label: "Refusé", cls: "bg-danger-soft text-danger" },
 } as const;
 
 const BGS = ["bg-signal-soft", "bg-route-soft", "bg-line-soft"];
@@ -37,7 +39,7 @@ export function VehicleCard({ v, index = 0 }: { v: Vehicle; index?: number }) {
             <PinIcon />
             {v.gps ? "GPS actif" : "GPS installable"}
           </span>
-          <Link href={`/devis?vehicule=${v.id}`} className="btn btn-dark min-h-11 px-4 text-sm">Réserver</Link>
+          <Link href={`/devis?vehicule=${v.code}`} className="btn btn-dark min-h-11 px-4 text-sm">Réserver</Link>
         </div>
       </div>
     </article>

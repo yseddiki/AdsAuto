@@ -4,7 +4,9 @@ import { LaneDash, TruckArt, VanArt } from "@/components/illustrations";
 import { CheckIcon, FlagIcon } from "@/components/icons";
 import { VehicleCard } from "@/components/vehicle-card";
 import { LiveMap } from "@/components/live-map";
-import { campaign, formatObjectiveValue, isReached, nf, objectiveProgress, provider, vehicles } from "@/lib/mock";
+import { formatObjectiveValue, isReached, nf, objectiveProgress } from "@/lib/format";
+import { showcase } from "@/lib/showcase";
+import { listPublicVehicles } from "@/lib/data";
 
 const STEPS = [
   { n: "1", title: "Devis en 2 minutes", text: "Vous choisissez vos communes, le nombre de véhicules et la durée. Réponse sous 24 h." },
@@ -20,9 +22,13 @@ const COMPARE: [string, string, string, string][] = [
   ["Rapport automatique chaque lundi", "Oui, par e-mail", "Non", "À configurer"],
 ];
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const vehicles = await listPublicVehicles();
   const preview = vehicles.filter((v) => v.status === "disponible").slice(0, 3);
   const available = vehicles.length;
+  const campaign = showcase;
   const reached = campaign.objectives.filter(isReached).length;
 
   return (
@@ -76,7 +82,7 @@ export default function Home() {
                 <div className="flex flex-col rounded-[14px] bg-raised px-4 py-3.5 text-asphalt"><span className="text-xs text-muted">Communes</span><span className="font-display text-[26px] font-black">{campaign.communesCovered}</span></div>
                 <div className="flex flex-col rounded-[14px] bg-signal px-4 py-3.5 text-asphalt"><span className="text-xs">Objectifs</span><span className="font-display text-[26px] font-black">{reached} / {campaign.objectives.length}</span></div>
               </div>
-              <span className="text-right text-xs text-muted-dark">Données d&apos;exemple</span>
+              <span className="text-right text-xs text-muted-dark">Exemple de campagne</span>
             </div>
           </div>
         </section>
@@ -195,7 +201,7 @@ export default function Home() {
             </div>
             <div className="min-w-0 flex-[1_1_560px] rounded-[20px] bg-asphalt-2 p-4">
               <LiveMap fleet={campaign.fleet} zones={campaign.zones} height={440} />
-              <p className="mt-2 text-right text-xs text-muted-dark">Démonstration : trajets fictifs à Bruxelles</p>
+              <p className="mt-2 text-right text-xs text-muted-dark">Exemple de campagne : trajets fictifs à Bruxelles</p>
             </div>
           </div>
         </section>
@@ -221,7 +227,7 @@ export default function Home() {
               </div>
               <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-3.5 rounded-[20px] bg-raised p-6 shadow-[0_24px_48px_rgba(21,23,28,0.18)]">
                 <div className="flex items-center justify-between gap-2"><strong>Vos objectifs du jour</strong><span className="text-[13px] text-muted">E-mail de 7 h</span></div>
-                {provider.todayObjectives.slice(1).map((o) =>
+                {showcase.providerToday.map((o) =>
                   isReached(o) ? (
                     <div key={o.id} className="flex items-center gap-3 rounded-xl bg-route-soft px-3.5 py-3">
                       <FlagIcon className="text-route" />

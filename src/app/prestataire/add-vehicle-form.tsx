@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { CameraIcon, CheckIcon } from "@/components/icons";
 
 type Errors = Record<string, string>;
@@ -8,7 +9,7 @@ type Errors = Record<string, string>;
 export function AddVehicleForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
-  const [photos, setPhotos] = useState(0);
+  const router = useRouter();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -22,7 +23,6 @@ export function AddVehicleForm() {
       km: fd.get("km"),
       trade: fd.get("trade"),
       availableFrom: fd.get("availableFrom"),
-      photos,
       gpsConsent: fd.get("gpsConsent") === "on",
     };
     setStatus("sending");
@@ -36,6 +36,7 @@ export function AddVehicleForm() {
         return;
       }
       setStatus("done");
+      router.refresh();
     } catch {
       setErrors({ form: "Connexion impossible. Réessayez dans un instant." });
       setStatus("idle");
@@ -70,12 +71,10 @@ export function AddVehicleForm() {
       </label>
       <label className="label">Activité<input name="trade" placeholder="ex. plombier, déménageur" className="field" /></label>
       <label className="label">Disponible à partir du<input name="availableFrom" type="date" className="field" /></label>
-      <label className="label col-span-full items-center gap-2.5 rounded-[14px] border-2 border-dashed border-line bg-surface p-6 text-center">
+      <div className="col-span-full flex items-center gap-3 rounded-[14px] border-2 border-dashed border-line bg-surface p-5 text-sm">
         <CameraIcon />
-        Photos du véhicule (4 côtés)
-        <span className="font-normal text-muted">JPG ou PNG, 10 Mo max par photo{photos ? ` · ${photos} sélectionnée${photos > 1 ? "s" : ""}` : ""}</span>
-        <input type="file" multiple accept="image/jpeg,image/png" onChange={(e) => setPhotos(e.target.files?.length ?? 0)} className="text-sm font-normal" />
-      </label>
+        <span><strong>Photos du véhicule (4 côtés)</strong> : notre équipe vous les demandera par e-mail lors de la vérification.</span>
+      </div>
       <label className="col-span-full flex items-start gap-2.5 text-sm">
         <input type="checkbox" name="gpsConsent" className="mt-0.5 size-5 accent-asphalt" />
         J&apos;accepte l&apos;installation d&apos;un boîtier GPS Adsmove pendant la durée des campagnes.

@@ -1,13 +1,21 @@
 import type { Metadata } from "next";
+import { eq } from "drizzle-orm";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { CITIES, vehicles } from "@/lib/mock";
+import { CITIES } from "@/lib/config";
+import { getDb, schema as s } from "@/lib/db";
 import { QuoteForm } from "./quote-form";
 
 export const metadata: Metadata = { title: "Demande de devis" };
+export const dynamic = "force-dynamic";
 
 export default async function DevisPage({ searchParams }: { searchParams: Promise<{ vehicule?: string }> }) {
   const { vehicule } = await searchParams;
-  const vehicleId = vehicles.some((v) => v.id === vehicule) ? vehicule : undefined;
+  let vehicleId: string | undefined;
+  if (vehicule && /^V\d{3,5}$/.test(vehicule)) {
+    const db = await getDb();
+    const v = await db.query.vehicles.findFirst({ where: eq(s.vehicles.code, vehicule), columns: { code: true } });
+    vehicleId = v?.code;
+  }
 
   return (
     <>

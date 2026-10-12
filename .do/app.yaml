@@ -1,8 +1,35 @@
 # Spécification DigitalOcean App Platform.
 # Créer l'app : doctl apps create --spec .do/app.yaml
-# Les valeurs secrètes se saisissent ensuite dans le panneau DigitalOcean (Settings → Environment variables).
+# Les valeurs secrètes (type: SECRET) se saisissent ensuite dans le panneau DigitalOcean
+# (App → Settings → Environment variables).
 name: adsmove
 region: ams
+
+databases:
+  # Base Postgres de développement fournie par App Platform.
+  # Pour la production : créer un cluster « Managed PostgreSQL » et remplacer par
+  #   cluster_name: <nom du cluster>, production: true
+  - name: db
+    engine: PG
+    production: false
+
+jobs:
+  # Applique les migrations de la base avant chaque déploiement.
+  - name: migrate
+    kind: PRE_DEPLOY
+    github:
+      repo: yseddiki/AdsAuto
+      branch: main
+      deploy_on_push: true
+    environment_slug: node-js
+    build_command: npm ci
+    run_command: npm run db:migrate
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    envs:
+      - key: DATABASE_URL
+        scope: RUN_TIME
+        value: ${db.DATABASE_URL}
+
 services:
   - name: web
     github:
@@ -16,14 +43,41 @@ services:
     instance_size_slug: apps-s-1vcpu-1gb
     instance_count: 1
     health_check:
-      http_path: /
+      http_path: /connexion
     envs:
       - key: NEXT_PUBLIC_SITE_URL
         value: https://adsmove.be
         scope: RUN_AND_BUILD_TIME
+      - key: APP_BASE_URL
+        value: https://adsmove.be
+        scope: RUN_TIME
+      # true : bandeau démo, données d'exemple chargées si la base est vide,
+      # et connexion « démo » tant qu'Auth0 n'est pas configuré.
       - key: NEXT_PUBLIC_DEMO_MODE
         value: "true"
         scope: RUN_AND_BUILD_TIME
+      - key: DATABASE_URL
+        value: ${db.DATABASE_URL}
+        scope: RUN_TIME
+      - key: DATABASE_AUTO_MIGRATE
+        value: "false"
+        scope: RUN_TIME
+      # Auth0 : à remplir dans le panneau DigitalOcean (laisser vide = connexion démo)
+      - key: AUTH0_DOMAIN
+        type: SECRET
+        scope: RUN_TIME
+      - key: AUTH0_CLIENT_ID
+        type: SECRET
+        scope: RUN_TIME
+      - key: AUTH0_CLIENT_SECRET
+        type: SECRET
+        scope: RUN_TIME
+      - key: AUTH0_SECRET
+        type: SECRET
+        scope: RUN_TIME
+      - key: ADMIN_EMAILS
+        scope: RUN_TIME
+        value: youssef.seddiki.dev@gmail.com
       - key: SENDGRID_API_KEY
         type: SECRET
         scope: RUN_TIME
@@ -36,6 +90,7 @@ services:
       - key: CRON_SECRET
         type: SECRET
         scope: RUN_TIME
+
 domains:
   - domain: adsmove.be
     type: PRIMARY

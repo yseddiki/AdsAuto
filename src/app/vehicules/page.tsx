@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { CITIES, vehicles } from "@/lib/mock";
+import { CITIES } from "@/lib/config";
+import { listPublicVehicles } from "@/lib/data";
 import { Gallery } from "./gallery";
 
 export const metadata: Metadata = { title: "Véhicules en ligne" };
+export const dynamic = "force-dynamic";
 
-export default function VehiculesPage() {
+export default async function VehiculesPage() {
+  const vehicles = await listPublicVehicles();
   const vans = vehicles.filter((v) => v.kind === "van").length;
   const trucks = vehicles.length - vans;
   const cities = new Set(vehicles.map((v) => v.city)).size;
@@ -25,11 +28,13 @@ export default function VehiculesPage() {
               <p className="text-lg leading-7 text-line">Chaque véhicule indique sa zone de travail et ses kilomètres moyens. Tous sont équipables d&apos;un GPS Adsmove.</p>
             </div>
             <div className="grid min-w-0 flex-[0_1_460px] grid-cols-3 gap-3">
-              {[
-                [vans, "camionnettes"],
-                [trucks, "camions déménag."],
-                [cities, "villes"],
-              ].map(([n, l]) => (
+              {(
+                [
+                  [vans, "camionnettes"],
+                  [trucks, "camions déménag."],
+                  [cities, "villes"],
+                ] as const
+              ).map(([n, l]) => (
                 <div key={l} className="flex flex-col rounded-[14px] bg-asphalt-2 px-4 py-3.5">
                   <span className="font-display text-[28px] leading-8 font-black text-signal">{n}</span>
                   <span className="text-[13px] text-line">{l}</span>

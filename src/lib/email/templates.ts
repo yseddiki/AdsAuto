@@ -2,7 +2,7 @@
  * Gabarits d'e-mails Adsmove (HTML compatible clients mail : tableaux + styles en ligne).
  */
 import type { Campaign, Objective, Provider } from "../types";
-import { formatObjectiveValue, isReached, nf, objectiveProgress } from "../mock";
+import { formatObjectiveValue, frDay, isReached, nf, objectiveProgress } from "../format";
 import { GOALS, type QuoteRequest } from "../quote";
 import type { OutgoingEmail } from "./send";
 
@@ -58,8 +58,11 @@ const frDate = (d: Date) => d.toLocaleDateString("fr-BE", { weekday: "long", day
 
 /* ---------- 1. Objectifs du jour (prestataire, chaque matin) ---------- */
 
-export function dailyObjectivesEmail(p: Provider, brand: string, date = new Date()): OutgoingEmail {
+export function dailyObjectivesEmail(p: Provider, date = new Date()): OutgoingEmail {
   const todo = p.todayObjectives;
+  const brand = p.active?.brand ?? "Adsmove";
+  const vehicle = p.active ? `${p.active.vehicle.model}${p.active.vehicle.plate ? ` ${p.active.vehicle.plate}` : ""}` : "";
+  const photoDue = p.active?.photoDue ? frDay(p.active.photoDue, { day: "numeric", month: "long" }) : null;
   const day = frDate(date);
   const rows = todo
     .map(
@@ -68,7 +71,7 @@ export function dailyObjectivesEmail(p: Provider, brand: string, date = new Date
 <td style="padding:14px;"><strong>${esc(o.label)}</strong>${o.detail ? `<br><span style="font-size:13px;color:${C.muted};">${esc(o.detail)}</span>` : ""}</td></tr></table></td></tr>`,
     )
     .join("");
-  const weekPct = Math.round((p.weekDone / p.weekTotal) * 100);
+  const weekPct = p.weekTotal ? Math.round((p.weekDone / p.weekTotal) * 100) : 0;
   const remainingWeek = p.weekTotal - p.weekDone;
 
   const html = layout({
@@ -76,7 +79,7 @@ export function dailyObjectivesEmail(p: Provider, brand: string, date = new Date
     heroHtml: "",
     bodyHtml: `
 <h1 style="margin:0 0 12px;${DISPLAY}font-size:28px;line-height:32px;">Bonjour ${esc(p.firstName)},<br>voici votre journée.</h1>
-<p style="margin:0 0 16px;color:${C.muted};">Campagne <strong style="color:${C.asphalt};">${esc(brand)}</strong> · ${esc(p.vehicle.model)} ${esc(p.vehicle.plate)}. Le GPS valide chaque objectif tout seul, vous n'avez rien à cocher.</p>
+<p style="margin:0 0 16px;color:${C.muted};">Campagne <strong style="color:${C.asphalt};">${esc(brand)}</strong> · ${esc(vehicle)}. Le GPS valide chaque objectif tout seul, vous n'avez rien à cocher.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;background:${C.routeSoft};border-radius:12px;"><tr><td style="padding:16px;">
 <strong style="color:${C.route};">Cette semaine : ${p.weekDone} / ${p.weekTotal} objectifs atteints</strong><br>
@@ -84,7 +87,7 @@ export function dailyObjectivesEmail(p: Provider, brand: string, date = new Date
 ${bar(weekPct, C.route)}
 </td></tr></table>
 <p style="margin:20px 0;">${button(`${SITE}/prestataire`, "Suivre mes objectifs en direct")}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.signalSoft};border-radius:12px;"><tr><td style="padding:14px 16px;font-size:14px;"><strong>Rappel :</strong> photo de contrôle du flocage à envoyer avant le ${esc(p.photoDue)}.</td></tr></table>`,
+${photoDue ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.signalSoft};border-radius:12px;"><tr><td style="padding:14px 16px;font-size:14px;"><strong>Rappel :</strong> photo de contrôle du flocage à envoyer avant le ${esc(photoDue)}.</td></tr></table>` : ""}`,
     footer: `Vous recevez cet e-mail car votre véhicule participe à une campagne Adsmove. Envoyé chaque jour à 7 h.`,
   });
 
@@ -122,7 +125,7 @@ export function objectiveReachedEmail(p: Provider, o: Objective): OutgoingEmail 
 
 export function weeklyReportEmail(c: Campaign): OutgoingEmail {
   const reached = c.objectives.filter(isReached).length;
-  const delta = Math.round(((c.kmThisWeek - c.kmLastWeek) / c.kmLastWeek) * 100);
+  const delta = c.kmLastWeek ? Math.round(((c.kmThisWeek - c.kmLastWeek) / c.kmLastWeek) * 100) : 0;
   const offline = c.fleet.filter((f) => !f.online);
   const statusColor = (o: Objective) => (isReached(o) ? C.route : objectiveProgress(o) < 50 ? C.danger : C.signalInk);
 
@@ -137,15 +140,15 @@ export function weeklyReportEmail(c: Campaign): OutgoingEmail {
 
   const html = layout({
     preheader: `${nf.format(c.kmThisWeek)} km et ${reached} objectifs atteints cette semaine.`,
-    heroHtml: `<div style="margin-top:18px;font-size:13px;color:${C.line};">Semaine ${c.weekNumber} sur ${c.weekCount} · ${esc(c.name)}</div>
-<div style="margin-top:6px;${DISPLAY}font-size:28px;line-height:34px;">${esc(c.brand)},<br>votre marque a roulé <span style="color:${C.signal};">${nf.format(c.kmThisWeek)} km</span> cette semaine.</div>`,
+    heroHtml: `<div style="margin-top:18px;font-size:13px;color:${C.line};">Semaine du ${esc(frDay(c.weekStart, { day: "numeric", month: "long" }))} · ${c.weekNumber} sur ${c.weekCount} · ${esc(c.name)}</div>
+<div style="margin-top:6px;${DISPLAY}font-size:28px;line-height:34px;">${esc(c.brand)},<br>votre marque a roulé <span style="color:${C.signal};">${nf.format(c.kmThisWeek)} km</span> la semaine dernière.</div>`,
     bodyHtml: `
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 ${kpi("Objectifs", `${reached} / ${c.objectives.length}`, C.signalSoft)}
 ${kpi("Heures de route", `${c.hoursThisWeek} h`, C.surface)}
 ${kpi("Communes", String(c.communesCovered), C.surface)}
 </tr></table>
-<p style="margin:16px 0 0;color:${C.muted};">${delta >= 0 ? `+${delta}` : delta} % de kilomètres par rapport à la semaine dernière · ${c.peakHours} h en heure de pointe.</p>
+<p style="margin:16px 0 0;color:${C.muted};">${delta >= 0 ? `+${delta}` : delta} % de kilomètres par rapport à la semaine précédente · ${c.peakHours} h en heure de pointe.</p>
 <h2 style="margin:24px 0 4px;${DISPLAY}font-size:20px;">Objectifs du contrat</h2>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;">${rows}</table>
 ${

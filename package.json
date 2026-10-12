@@ -7,15 +7,23 @@
     "build": "next build",
     "start": "next start -p ${PORT:-3000}",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:seed": "tsx scripts/db.ts seed"
   },
   "dependencies": {
+    "@auth0/nextjs-auth0": "4.30.0",
+    "@electric-sql/pglite": "0.5.8",
     "@sendgrid/mail": "8.1.6",
+    "drizzle-orm": "0.45.3",
     "leaflet": "1.9.4",
     "next": "15.5.27",
-    "react": "19.2.0",
-    "react-dom": "19.2.0",
-    "react-leaflet": "5.0.0"
+    "postgres": "3.4.9",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "react-leaflet": "5.0.0",
+    "server-only": "0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.1.18",
@@ -23,7 +31,9 @@
     "@types/node": "22.18.0",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
+    "drizzle-kit": "0.31.11",
     "tailwindcss": "4.1.18",
+    "tsx": "4.20.6",
     "typescript": "5.9.3"
   },
   "overrides": {

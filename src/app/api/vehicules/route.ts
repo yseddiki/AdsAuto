@@ -1,15 +1,25 @@
 import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { CITIES } from "@/lib/config";
+import { nextVehicleCode } from "@/lib/data";
+import { getDb, schema as s } from "@/lib/db";
 import { sendEmail } from "@/lib/email/send";
 import { esc } from "@/lib/email/templates";
 
-const KINDS = ["Camionnette", "Camion de déménagement", "Fourgon"];
-const KM = ["Moins de 300 km", "300 à 800 km", "Plus de 800 km"];
+const KINDS: Record<string, "van" | "truck"> = { Camionnette: "van", Fourgon: "van", "Camion de déménagement": "truck" };
+const KM: Record<string, number> = { "Moins de 300 km": 250, "300 à 800 km": 550, "Plus de 800 km": 900 };
 const PLATE_RE = /^[0-9A-Z]{1,3}-?[A-Z]{3}-?[0-9]{3}$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-/** Un prestataire propose un véhicule : vérification puis notification à l'équipe Adsmove. */
+/** Un prestataire connecté propose un véhicule : il est enregistré « en vérification » et l'équipe est prévenue. */
 export async function POST(req: Request) {
+  const user = await getCurrentUser();
+  if (user?.role !== "prestataire" || !user.providerId) {
+    return NextResponse.json({ ok: false, errors: { form: "Connectez-vous à votre espace prestataire." } }, { status: 401 });
+  }
+
   let b: Record<string, unknown>;
   try {
     b = await req.json();
@@ -26,29 +36,60 @@ export async function POST(req: Request) {
     km: str(b.km, 30),
     trade: str(b.trade, 80),
     availableFrom: str(b.availableFrom, 10),
-    photos: Number(b.photos) || 0,
     gpsConsent: b.gpsConsent === true,
   };
 
   const errors: Record<string, string> = {};
-  if (!KINDS.includes(data.kind)) errors.kind = "Choisissez un type.";
+  if (!(data.kind in KINDS)) errors.kind = "Choisissez un type.";
   if (!data.model) errors.model = "Indiquez la marque et le modèle.";
   if (!PLATE_RE.test(data.plate)) errors.plate = "Plaque belge attendue, ex. 1-ABC-123.";
   if (!data.zone) errors.zone = "Indiquez votre zone de travail.";
-  if (!KM.includes(data.km)) errors.km = "Choisissez une estimation.";
+  if (!(data.km in KM)) errors.km = "Choisissez une estimation.";
+  if (data.availableFrom && !DATE_RE.test(data.availableFrom)) errors.availableFrom = "Date invalide.";
   if (!data.gpsConsent) errors.gpsConsent = "L'accord pour le boîtier GPS est nécessaire.";
   if (Object.keys(errors).length) return NextResponse.json({ ok: false, errors }, { status: 422 });
 
-  // TODO (étapes suivantes) : compte prestataire Auth0, enregistrement Postgres, photos vers DigitalOcean Spaces.
+  const kind = KINDS[data.kind];
+  const city = CITIES.find((c) => data.zone.toLowerCase().includes(c.toLowerCase())) ?? data.zone.split(",")[0]!.trim();
+  const db = await getDb();
+  const provider = await db.query.providers.findFirst({ where: (p, { eq }) => eq(p.id, user.providerId!) });
+
+  // Code public unique ; en cas de collision (deux envois simultanés), on réessaie.
+  let created: { code: string } | undefined;
+  for (let attempt = 0; attempt < 3 && !created; attempt++) {
+    const code = await nextVehicleCode();
+    [created] = await db
+      .insert(s.vehicles)
+      .values({
+        code,
+        providerId: user.providerId,
+        kind,
+        model: data.model,
+        plate: data.plate,
+        color: data.color || null,
+        trade: data.trade || null,
+        ownerLabel: provider ? provider.company ?? `${provider.firstName} ${provider.lastName.slice(0, 1)}.` : null,
+        city,
+        kmPerWeek: KM[data.km],
+        surfaceM2: kind === "truck" ? 20 : 8,
+        status: "en-verification",
+        availableFrom: data.availableFrom || null,
+      })
+      .onConflictDoNothing({ target: s.vehicles.code })
+      .returning({ code: s.vehicles.code });
+  }
+  if (!created) return NextResponse.json({ ok: false, errors: { form: "Réessayez dans un instant." } }, { status: 503 });
+
+  // TODO : téléversement des photos vers DigitalOcean Spaces.
   const ops = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsmove.be";
-  const lines = Object.entries(data).map(([k, v]) => `${k}: ${v}`);
+  const lines = [`Code: ${created.code}`, ...Object.entries(data).map(([k, v]) => `${k}: ${v}`), `Prestataire: ${user.email}`];
   await sendEmail({
     to: ops,
-    subject: `Nouveau véhicule à vérifier : ${data.model} ${data.plate} (${data.zone})`,
+    subject: `Nouveau véhicule à vérifier : ${data.model} ${data.plate} (${city})`,
     text: lines.join("\n"),
     html: `<pre style="font-family:monospace">${esc(lines.join("\n"))}</pre>`,
     category: "vehicle-submitted",
   });
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, code: created.code });
 }

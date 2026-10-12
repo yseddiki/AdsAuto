@@ -1,5 +1,5 @@
 import type { Objective } from "@/lib/types";
-import { isReached, objectiveProgress } from "@/lib/mock";
+import { isReached, objectiveProgress } from "@/lib/format";
 import { FlagIcon } from "./icons";
 
 export type ObjState = "atteint" | "en-cours" | "en-retard";
