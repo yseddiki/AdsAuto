@@ -1,0 +1,19 @@
+import { NextResponse } from "next/server";
+import { isAuthorizedCron, isDueNow } from "@/lib/cron-auth";
+import { campaign } from "@/lib/mock";
+import { sendEmail } from "@/lib/email/send";
+import { weeklyReportEmail } from "@/lib/email/templates";
+
+export const dynamic = "force-dynamic";
+
+/** Chaque lundi (8 h, heure de Bruxelles) : rapport de la semaine écoulée à chaque marque. */
+export async function POST(req: Request) {
+  if (!isAuthorizedCron(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!isDueNow(req, { hour: 8, weekday: "Mon" })) return NextResponse.json({ job: "weekly-report", skipped: "envoi prévu le lundi à 8 h (Bruxelles) uniquement" });
+
+  // TODO (étape base de données) : boucler sur toutes les campagnes actives.
+  const campaigns = [campaign];
+  const results = await Promise.all(campaigns.map((c) => sendEmail(weeklyReportEmail(c))));
+
+  return NextResponse.json({ job: "weekly-report", count: results.length, results });
+}

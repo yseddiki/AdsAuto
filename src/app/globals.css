@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+/* Adsmove design tokens — source: Adsmove design system (tokens.json) */
+@theme {
+  --color-surface: #f6f5f1;
+  --color-raised: #ffffff;
+  --color-line: #dad8d0;
+  --color-line-soft: #eceae4;
+  --color-asphalt: #15171c;
+  --color-asphalt-2: #23262d;
+  --color-muted: #5b5f67;
+  --color-muted-dark: #9ea2a9;
+  --color-signal: #ffb81c;
+  --color-signal-ink: #8a5a00;
+  --color-signal-soft: #fff1cc;
+  --color-route: #0b6e4f;
+  --color-route-soft: #e3f2ec;
+  --color-route-bright: #2bb37f;
+  --color-danger: #b42318;
+  --color-danger-soft: #fde8e6;
+  --color-sky: #cfe3f5;
+
+  --font-display: "Archivo", "Arial Black", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-surface);
+  color: var(--color-asphalt);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-signal);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-[1240px] px-4 sm:px-6;
+  }
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-5 font-semibold transition-colors;
+  }
+  .btn-lg {
+    @apply min-h-14 px-7 text-[17px];
+  }
+  .btn-signal {
+    @apply bg-signal text-asphalt hover:bg-[#ffc84d];
+  }
+  .btn-dark {
+    @apply bg-asphalt text-surface hover:bg-asphalt-2;
+  }
+  .btn-outline-light {
+    @apply border border-surface text-surface hover:bg-asphalt-2;
+  }
+  .btn-outline-dark {
+    @apply border border-asphalt text-asphalt hover:bg-line-soft;
+  }
+  .eyebrow {
+    @apply text-[13px] font-bold tracking-[0.06em] uppercase;
+  }
+  .h-display {
+    @apply font-display font-black tracking-[-0.03em];
+  }
+  .card {
+    @apply rounded-2xl border border-line bg-raised;
+  }
+  .field {
+    @apply min-h-11 rounded-md border border-line bg-raised px-3 font-normal text-asphalt;
+  }
+  .label {
+    @apply flex flex-col gap-1.5 text-sm font-semibold;
+  }
+}

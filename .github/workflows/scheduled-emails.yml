@@ -1,0 +1,33 @@
+name: E-mails planifiés
+
+# Les heures GitHub sont en UTC. On appelle à deux heures (été / hiver) ;
+# l'application n'envoie que si l'heure de Bruxelles est la bonne.
+on:
+  schedule:
+    - cron: "0 5 * * *" # 7 h à Bruxelles en été
+    - cron: "0 6 * * *" # 7 h à Bruxelles en hiver, 8 h en été (lundi)
+    - cron: "0 7 * * 1" # 8 h à Bruxelles en hiver (lundi)
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Tâche à lancer maintenant"
+        required: true
+        default: daily-objectives
+        type: choice
+        options: [daily-objectives, weekly-report]
+
+jobs:
+  call:
+    runs-on: ubuntu-latest
+    if: ${{ vars.APP_URL != '' }}
+    steps:
+      - name: Objectifs du jour (prestataires)
+        if: ${{ github.event_name == 'schedule' || inputs.job == 'daily-objectives' }}
+        run: |
+          curl -fsS -X POST "${{ vars.APP_URL }}/api/cron/daily-objectives${{ github.event_name == 'workflow_dispatch' && '?force=1' || '' }}" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
+      - name: Rapport hebdomadaire (marques)
+        if: ${{ github.event_name == 'schedule' || inputs.job == 'weekly-report' }}
+        run: |
+          curl -fsS -X POST "${{ vars.APP_URL }}/api/cron/weekly-report${{ github.event_name == 'workflow_dispatch' && '?force=1' || '' }}" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"

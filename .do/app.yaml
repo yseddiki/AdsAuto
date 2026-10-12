@@ -1,0 +1,43 @@
+# Spécification DigitalOcean App Platform.
+# Créer l'app : doctl apps create --spec .do/app.yaml
+# Les valeurs secrètes se saisissent ensuite dans le panneau DigitalOcean (Settings → Environment variables).
+name: adsmove
+region: ams
+services:
+  - name: web
+    github:
+      repo: yseddiki/AdsAuto
+      branch: main
+      deploy_on_push: true
+    environment_slug: node-js
+    build_command: npm ci && npm run build
+    run_command: npm start
+    http_port: 3000
+    instance_size_slug: apps-s-1vcpu-1gb
+    instance_count: 1
+    health_check:
+      http_path: /
+    envs:
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://adsmove.be
+        scope: RUN_AND_BUILD_TIME
+      - key: NEXT_PUBLIC_DEMO_MODE
+        value: "true"
+        scope: RUN_AND_BUILD_TIME
+      - key: SENDGRID_API_KEY
+        type: SECRET
+        scope: RUN_TIME
+      - key: SENDGRID_FROM_EMAIL
+        value: no-reply@adsmove.be
+        scope: RUN_TIME
+      - key: ADSMOVE_SALES_EMAIL
+        value: contact@adsmove.be
+        scope: RUN_TIME
+      - key: CRON_SECRET
+        type: SECRET
+        scope: RUN_TIME
+domains:
+  - domain: adsmove.be
+    type: PRIMARY
+  - domain: www.adsmove.be
+    type: ALIAS

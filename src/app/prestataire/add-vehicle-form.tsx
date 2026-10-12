@@ -1,0 +1,90 @@
+"use client";
+
+import { useState } from "react";
+import { CameraIcon, CheckIcon } from "@/components/icons";
+
+type Errors = Record<string, string>;
+
+export function AddVehicleForm() {
+  const [errors, setErrors] = useState<Errors>({});
+  const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
+  const [photos, setPhotos] = useState(0);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const payload = {
+      kind: fd.get("kind"),
+      model: fd.get("model"),
+      plate: fd.get("plate"),
+      color: fd.get("color"),
+      zone: fd.get("zone"),
+      km: fd.get("km"),
+      trade: fd.get("trade"),
+      availableFrom: fd.get("availableFrom"),
+      photos,
+      gpsConsent: fd.get("gpsConsent") === "on",
+    };
+    setStatus("sending");
+    setErrors({});
+    try {
+      const res = await fetch("/api/vehicules", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      const json = await res.json();
+      if (!json.ok) {
+        setErrors(json.errors ?? { form: "Une erreur est survenue." });
+        setStatus("idle");
+        return;
+      }
+      setStatus("done");
+    } catch {
+      setErrors({ form: "Connexion impossible. Réessayez dans un instant." });
+      setStatus("idle");
+    }
+  }
+
+  if (status === "done") {
+    return (
+      <div className="flex items-center gap-4 rounded-2xl bg-route-soft p-6">
+        <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-route text-white"><CheckIcon size={26} /></span>
+        <div className="flex flex-col">
+          <strong className="text-lg">Véhicule envoyé pour vérification</strong>
+          <span className="text-muted">Il apparaîtra dans la galerie dès qu&apos;Adsmove l&apos;aura vérifié, sous 48 h.</span>
+        </div>
+      </div>
+    );
+  }
+
+  const err = (k: string) => errors[k] && <span className="font-semibold text-danger">{errors[k]}</span>;
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
+      <label className="label">Type
+        <select name="kind" className="field" defaultValue="Camionnette"><option>Camionnette</option><option>Camion de déménagement</option><option>Fourgon</option></select>{err("kind")}
+      </label>
+      <label className="label">Marque et modèle<input name="model" placeholder="ex. Renault Master" className="field" aria-invalid={!!errors.model} />{err("model")}</label>
+      <label className="label">Plaque d&apos;immatriculation<input name="plate" placeholder="1-ABC-123" className="field uppercase" aria-invalid={!!errors.plate} />{err("plate")}</label>
+      <label className="label">Couleur<select name="color" className="field" defaultValue="Blanc"><option>Blanc</option><option>Gris clair</option><option>Autre</option></select></label>
+      <label className="label">Zone de travail principale<input name="zone" placeholder="ex. Bruxelles, Ixelles" className="field" aria-invalid={!!errors.zone} />{err("zone")}</label>
+      <label className="label">Km par semaine (estimation)
+        <select name="km" className="field" defaultValue="300 à 800 km"><option>Moins de 300 km</option><option>300 à 800 km</option><option>Plus de 800 km</option></select>{err("km")}
+      </label>
+      <label className="label">Activité<input name="trade" placeholder="ex. plombier, déménageur" className="field" /></label>
+      <label className="label">Disponible à partir du<input name="availableFrom" type="date" className="field" /></label>
+      <label className="label col-span-full items-center gap-2.5 rounded-[14px] border-2 border-dashed border-line bg-surface p-6 text-center">
+        <CameraIcon />
+        Photos du véhicule (4 côtés)
+        <span className="font-normal text-muted">JPG ou PNG, 10 Mo max par photo{photos ? ` · ${photos} sélectionnée${photos > 1 ? "s" : ""}` : ""}</span>
+        <input type="file" multiple accept="image/jpeg,image/png" onChange={(e) => setPhotos(e.target.files?.length ?? 0)} className="text-sm font-normal" />
+      </label>
+      <label className="col-span-full flex items-start gap-2.5 text-sm">
+        <input type="checkbox" name="gpsConsent" className="mt-0.5 size-5 accent-asphalt" />
+        J&apos;accepte l&apos;installation d&apos;un boîtier GPS Adsmove pendant la durée des campagnes.
+      </label>
+      {errors.gpsConsent && <span className="col-span-full -mt-2 text-sm font-semibold text-danger">{errors.gpsConsent}</span>}
+      {errors.form && <p className="col-span-full rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-danger" role="alert">{errors.form}</p>}
+      <button type="submit" disabled={status === "sending"} className="btn btn-lg btn-signal col-span-full justify-self-start font-bold disabled:opacity-60">
+        {status === "sending" ? "Envoi…" : "Mettre mon véhicule en ligne"}
+      </button>
+    </form>
+  );
+}
