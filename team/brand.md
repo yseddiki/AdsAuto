@@ -26,5 +26,31 @@ FR pour Bruxelles et la Wallonie ; NL pour Anvers, Gand, Louvain, Bruges (à fai
 - Nom ou logo d'une marque cliente sans accord écrit.
 - Dénigrement nominatif d'un concurrent.
 
-## Visuel
-Fond asphalte foncé, jaune « signal » pour l'accent, vert « route » pour ce qui est atteint / en ligne. Typo display grasse. Camionnettes et camions en situation réelle dans les villes belges.
+## Identité visuelle — « la plaque »
+
+Idée : ce qui identifie un véhicule belge, c'est sa **plaque** (blanche, caractères bordeaux, bande bleue « B »). Adsmove *est* une plaque : le logo, les compteurs et les étiquettes de véhicule en reprennent le langage. Pas de mascotte, pas de dessins de camionnettes, pas de dégradés.
+
+### Logo (`public/brand/`)
+- `adsmove-plaque.svg` — logo principal : plaque blanche, bord et lettres bordeaux, bande bleue « B ». Toujours sur fond blanc de plaque, il marche donc sur fond clair comme foncé. Taille mini : 96 px de large.
+- `adsmove-mark.svg` — symbole carré (favicon, avatar Instagram/Facebook/TikTok, pastille d'app).
+- `adsmove-wordmark.svg` — mot seul en encre, pour les petits formats texte et le flocage discret.
+- Zone de protection : la largeur de la bande bleue tout autour. Ne pas déformer, recolorer, ni ajouter d'ombre.
+
+### Couleurs
+| Nom | Hex | Usage |
+| --- | --- | --- |
+| Blanc plaque | `#FFFFFF` | Fonds principaux, cartes |
+| Béton | `#E6E7E2` | Fonds secondaires, bandes de section (gris froid, pas de crème) |
+| Bordeaux plaque | `#A3192F` | Couleur de marque : boutons principaux, liens, logo |
+| Bleu bande | `#1D3C8F` | Accent rare : bande « B », liens secondaires, carte |
+| Encre | `#16181D` | Texte, fonds foncés (pied de page, carte) |
+| Vert validé | `#1E7A4C` | Uniquement « objectif atteint », « en ligne » |
+
+### Typographie
+**Barlow** (Google Fonts, dessinée d'après la signalétique routière et les plaques) — une seule famille :
+- Titres : *Barlow Condensed* 800, casse normale (pas de capitales partout), interlignage serré.
+- Texte : *Barlow* 400/500/600, 17–18 px, lignes < 75 caractères.
+- Chiffres (km, compteurs) : Barlow avec chiffres tabulaires — le compteur kilométrique est l'élément signature.
+
+### Images
+Vraies photos uniquement : camionnettes et camions floqués des prestataires, dans des rues belges reconnaissables. Pas d'images générées par IA présentées comme réelles. En attendant les photos, on montre des données réelles (carte, compteurs) plutôt que des illustrations.

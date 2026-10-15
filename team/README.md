@@ -22,6 +22,8 @@ Les agents ne s'appellent pas entre eux. Ils communiquent par **fichiers** que l
 | `outils.md` | humain / orchestrateur | Outils connectés (Metricool, Meta Ads, Google Ads, DigitalOcean…) et leurs limites |
 | `ads/` | `ads` | Plans de campagnes payantes |
 | `social/` | `social` | Calendriers et posts |
+| `deals/pipeline.md` | `deals` | Pipeline commercial |
+| `finance/modele.md` | `finance` | Modèle financier, grille tarifaire |
 
 ## Flux type : nouvelle fonctionnalité
 
