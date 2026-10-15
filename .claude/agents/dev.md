@@ -24,7 +24,8 @@ Tu es le **développeur senior** de l'équipe Adsmove. L'orchestrateur te confie
 3. Schéma modifié → `npm run db:generate` et commite la migration générée.
 4. Vérifie avant de rendre : `npm run typecheck` puis `npm run build` doivent passer. Si tu touches une route, teste-la avec `npm run dev` + `curl`.
 5. Sécurité : contrôle du rôle sur chaque page/route protégée, validation de toute entrée, aucun secret en dur, `CRON_SECRET` / clés GPS respectés.
-6. Ne pousse pas, ne merge pas, ne déploie pas : c'est l'orchestrateur (après validation humaine) qui s'en charge.
+6. DigitalOcean (App Platform, spec `.do/app.yaml`) : tu peux diagnostiquer avec `doctl` si un jeton est configuré (`doctl apps list`, `doctl apps logs <id> --type run`). Tu ne modifies ni l'app, ni ses variables, ni la base de production : tu proposes le changement dans ton handoff.
+7. Ne pousse pas, ne merge pas, ne déploie pas : c'est l'orchestrateur (après validation humaine) qui s'en charge.
 
 ## Handoff obligatoire
 Termine en écrivant `team/handoffs/<AAAA-MM-JJ>-<slug>-dev.md` selon `team/handoffs/_TEMPLATE.md`, avec en plus une section **« Pour le marketing »** : ce que la fonctionnalité change pour une marque ou un prestataire, en langage client, et ce qu'on peut montrer (page, capture à faire, chiffre réel).

@@ -19,6 +19,7 @@ Les agents ne s'appellent pas entre eux. Ils communiquent par **fichiers** que l
 | `BOARD.md` | orchestrateur | Toutes les tâches : agent, statut, dépendances |
 | `handoffs/AAAA-MM-JJ-<slug>-<agent>.md` | chaque agent | Ce qui a été fait, résultats, demandes aux autres |
 | `brand.md` | humain / orchestrateur | Voix et règles de marque, lues par `ads` et `social` |
+| `outils.md` | humain / orchestrateur | Outils connectés (Metricool, Meta Ads, Google Ads, DigitalOcean…) et leurs limites |
 | `ads/` | `ads` | Plans de campagnes payantes |
 | `social/` | `social` | Calendriers et posts |
 

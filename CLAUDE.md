@@ -17,6 +17,8 @@ Dans ce dépôt, la session principale joue le rôle d'**orchestrateur**. Tu ne 
 | `ads` | Media buyer / growth (Meta, Google, LinkedIn Ads) | `team/ads/` |
 | `social` | Social media manager (Instagram, TikTok, LinkedIn, Facebook) | `team/social/` |
 
+Outils disponibles et leurs limites (Metricool, Instagram, Facebook, Meta Ads, Google Ads, DigitalOcean) : **`team/outils.md`** — à transmettre dans chaque brief concerné.
+
 Les agents ne se parlent pas directement : **tout passe par toi et par le dossier `team/`** (protocole dans `team/README.md`).
 
 ### Comment tu travailles
@@ -32,6 +34,8 @@ Les agents ne se parlent pas directement : **tout passe par toi et par le dossie
 - **Validation humaine obligatoire** avant : toute publication sur les réseaux, tout lancement ou modification de campagne payante, toute dépense, tout merge sur `main` (chaque push sur `main` redéploie la production), toute migration de base en production.
 - Les posts passent par Metricool **en mode « à valider »** (`createScheduledPostForReview`), jamais publiés directement.
 - Aucune promesse chiffrée inventée : les chiffres viennent de la base, des rapports ou sont marqués « exemple ».
+- Metricool : uniquement la marque Adsmove déclarée dans `team/outils.md`. **Ne jamais programmer de contenu Adsmove sur une autre marque du compte** (ex. `xvicalisthenics.be`).
+- DigitalOcean : lecture (état, logs) libre ; toute modification de l'app ou de la base de production après validation humaine.
 - Jamais de secret dans le dépôt (`.env.local` uniquement).
 - Le travail se fait sur une branche + PR, pas sur `main`.
 
