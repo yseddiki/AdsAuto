@@ -1,8 +1,8 @@
-# Adsmove
+# Ads Auto
 
 La pub qui roule. Chaque kilomètre prouvé.
 
-Adsmove relie des **prestataires** (artisans, livreurs, agences de déménagement) qui roulent tous les jours en camionnette, et des **marques** qui veulent être vues dans la rue. Les véhicules sont floqués et équipés d'un GPS ; les objectifs de chaque contrat (zones, trajets A → B, kilomètres) sont suivis automatiquement.
+Ads Auto relie des **prestataires** (artisans, livreurs, agences de déménagement) qui roulent tous les jours en camionnette, et des **marques** qui veulent être vues dans la rue. Les véhicules sont floqués et équipés d'un GPS ; les objectifs de chaque contrat (zones, trajets A → B, kilomètres) sont suivis automatiquement.
 
 ## Pages
 
@@ -93,4 +93,4 @@ La carte utilise les tuiles OpenStreetMap ; pour du trafic réel, prendre un fou
 - [ ] Création des campagnes et objectifs depuis `/admin` (aujourd'hui : en base)
 - [ ] DigitalOcean Spaces : photos des véhicules, visuels de flocage, PDF signés
 - [ ] DocuSign : envoi du contrat à la signature après acceptation, webhook « signé »
-- [ ] Metricool : marque Adsmove pour publier les campagnes sur les réseaux
+- [ ] Metricool : marque Ads Auto pour publier les campagnes sur les réseaux

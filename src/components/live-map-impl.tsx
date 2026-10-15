@@ -39,21 +39,24 @@ export default function LiveMapImpl({
   height = 420,
   zoom = 13,
   center = [50.846, 4.36],
+  animate = true,
 }: {
   fleet: FleetVehicle[];
   zones?: TargetZone[];
   height?: number;
   zoom?: number;
   center?: LatLng;
+  /** false : positions figées (page d'accueil, où seul le compteur s'anime). */
+  animate?: boolean;
 }) {
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
+    if (reduce || !animate) return;
     const id = window.setInterval(() => setTick((t) => t + 1), 800);
     return () => window.clearInterval(id);
-  }, []);
+  }, [animate]);
 
   const positions = useMemo(
     () =>
@@ -69,20 +72,20 @@ export default function LiveMapImpl({
   );
 
   return (
-    <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} style={{ height, width: "100%", borderRadius: 12 }} attributionControl>
+    <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} style={{ height, width: "100%", borderRadius: 4 }} attributionControl>
       <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} />
       {zones.map((z) => (
-        <Circle key={z.name} center={z.center} radius={z.radiusM} pathOptions={{ color: "#FFB81C", weight: 1, fillColor: "#FFB81C", fillOpacity: 0.15 }}>
+        <Circle key={z.name} center={z.center} radius={z.radiusM} pathOptions={{ color: "#1D3C8F", weight: 1.5, fillColor: "#1D3C8F", fillOpacity: 0.1 }}>
           <Tooltip>Zone ciblée : {z.name}</Tooltip>
         </Circle>
       ))}
       {fleet.map((v) => (
-        <Polyline key={`r-${v.vehicleId}`} positions={v.route} pathOptions={{ color: v.online ? "#0B6E4F" : "#B42318", weight: 4, opacity: v.online ? 0.75 : 0.5, dashArray: v.online ? undefined : "6 8" }} />
+        <Polyline key={`r-${v.vehicleId}`} positions={v.route} pathOptions={{ color: v.online ? "#A3192F" : "#5A5E66", weight: 4, opacity: v.online ? 0.8 : 0.6, dashArray: v.online ? undefined : "6 8" }} />
       ))}
       {fleet.map((v, i) => (
-        <CircleMarker key={`m-${v.vehicleId}`} center={positions[i]} radius={9} pathOptions={{ color: "#15171C", weight: 3, fillColor: v.online ? "#FFB81C" : "#B42318", fillOpacity: 1 }}>
+        <CircleMarker key={`m-${v.vehicleId}`} center={positions[i]} radius={9} pathOptions={{ color: "#16181D", weight: 3, fillColor: v.online ? "#FFFFFF" : "#5A5E66", fillOpacity: 1 }}>
           <Tooltip direction="top" offset={[0, -8]}>
-            <strong>{v.label}</strong> · {v.driver}
+            <strong>{v.label}</strong>, {v.driver}
             <br />
             {v.online ? `${v.kmToday} km aujourd'hui` : "Hors ligne"}
           </Tooltip>

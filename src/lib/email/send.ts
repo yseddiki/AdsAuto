@@ -19,7 +19,7 @@ export interface SendResult {
 
 const API_KEY = process.env.SENDGRID_API_KEY;
 const FROM_EMAIL = process.env.SENDGRID_FROM_EMAIL ?? "no-reply@adsmove.be";
-const FROM_NAME = process.env.SENDGRID_FROM_NAME ?? "Adsmove";
+const FROM_NAME = process.env.SENDGRID_FROM_NAME ?? "Ads Auto";
 
 if (API_KEY) sgMail.setApiKey(API_KEY);
 

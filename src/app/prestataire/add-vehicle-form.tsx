@@ -45,11 +45,11 @@ export function AddVehicleForm() {
 
   if (status === "done") {
     return (
-      <div className="flex items-center gap-4 rounded-2xl bg-route-soft p-6">
-        <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-route text-white"><CheckIcon size={26} /></span>
+      <div className="flex items-center gap-4 rounded-[4px] bg-ok-soft p-6">
+        <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-[4px] bg-ok text-paper"><CheckIcon size={26} /></span>
         <div className="flex flex-col">
           <strong className="text-lg">Véhicule envoyé pour vérification</strong>
-          <span className="text-muted">Il apparaîtra dans la galerie dès qu&apos;Adsmove l&apos;aura vérifié, sous 48 h.</span>
+          <span className="text-muted">Il apparaîtra dans la galerie dès qu&apos;Ads Auto l&apos;aura vérifié, sous 48 h.</span>
         </div>
       </div>
     );
@@ -71,17 +71,17 @@ export function AddVehicleForm() {
       </label>
       <label className="label">Activité<input name="trade" placeholder="ex. plombier, déménageur" className="field" /></label>
       <label className="label">Disponible à partir du<input name="availableFrom" type="date" className="field" /></label>
-      <div className="col-span-full flex items-center gap-3 rounded-[14px] border-2 border-dashed border-line bg-surface p-5 text-sm">
+      <div className="col-span-full flex items-center gap-3 rounded-[4px] bg-concrete p-5 text-sm">
         <CameraIcon />
         <span><strong>Photos du véhicule (4 côtés)</strong> : notre équipe vous les demandera par e-mail lors de la vérification.</span>
       </div>
       <label className="col-span-full flex items-start gap-2.5 text-sm">
-        <input type="checkbox" name="gpsConsent" className="mt-0.5 size-5 accent-asphalt" />
-        J&apos;accepte l&apos;installation d&apos;un boîtier GPS Adsmove pendant la durée des campagnes.
+        <input type="checkbox" name="gpsConsent" className="mt-0.5 size-5 accent-brand" />
+        J&apos;accepte l&apos;installation d&apos;un boîtier GPS Ads Auto pendant la durée des campagnes.
       </label>
       {errors.gpsConsent && <span className="col-span-full -mt-2 text-sm font-semibold text-danger">{errors.gpsConsent}</span>}
-      {errors.form && <p className="col-span-full rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-danger" role="alert">{errors.form}</p>}
-      <button type="submit" disabled={status === "sending"} className="btn btn-lg btn-signal col-span-full justify-self-start font-bold disabled:opacity-60">
+      {errors.form && <p className="col-span-full rounded-[4px] bg-danger-soft px-3 py-2 text-sm font-semibold text-danger" role="alert">{errors.form}</p>}
+      <button type="submit" disabled={status === "sending"} className="btn btn-lg btn-primary col-span-full justify-self-start disabled:opacity-60">
         {status === "sending" ? "Envoi…" : "Mettre mon véhicule en ligne"}
       </button>
     </form>

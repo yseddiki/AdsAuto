@@ -18,7 +18,7 @@ export function SignupForm() {
             ["prestataire", "Un prestataire", "J'ai une camionnette ou un camion qui roule"],
           ] as const
         ).map(([id, title, hint]) => (
-          <label key={id} className={`flex cursor-pointer flex-col gap-1 rounded-xl border-2 p-4 ${kind === id ? "border-signal bg-signal-soft" : "border-line hover:border-asphalt"}`}>
+          <label key={id} className={`flex cursor-pointer flex-col gap-1 rounded-[4px] border-2 p-4 ${kind === id ? "border-brand bg-brand-soft" : "border-line hover:border-ink"}`}>
             <input type="radio" name="kind" value={id} checked={kind === id} onChange={() => setKind(id)} className="sr-only" />
             <strong>{title}</strong>
             <span className="text-sm text-muted">{hint}</span>
@@ -37,7 +37,7 @@ export function SignupForm() {
         </div>
       )}
       <label className="label">Téléphone<input name="phone" type="tel" className="field" autoComplete="tel" /></label>
-      <button type="submit" disabled={pending} className="btn btn-lg btn-signal self-start font-bold disabled:opacity-60">
+      <button type="submit" disabled={pending} className="btn btn-lg btn-primary self-start disabled:opacity-60">
         {pending ? "Création…" : "Ouvrir mon espace"}
       </button>
     </form>

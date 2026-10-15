@@ -2,14 +2,14 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Adsmove — La pub qui roule", template: "%s · Adsmove" },
+  title: { default: "Ads Auto, la pub qui roule", template: "%s | Ads Auto" },
   description:
-    "Adsmove floque les camionnettes d'artisans et les camions de déménagement qui roulent déjà en Belgique. GPS sur chaque véhicule, objectifs dans le contrat, rapport chaque lundi.",
+    "Ads Auto floque les camionnettes d'artisans et les camions de déménagement qui roulent déjà en Belgique. GPS sur chaque véhicule, objectifs dans le contrat, rapport chaque lundi.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
-  openGraph: { siteName: "Adsmove", locale: "fr_BE", type: "website" },
+  openGraph: { siteName: "Ads Auto", locale: "fr_BE", type: "website" },
 };
 
-export const viewport: Viewport = { themeColor: "#FFFFFF" };
+export const viewport: Viewport = { themeColor: "#16181D" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

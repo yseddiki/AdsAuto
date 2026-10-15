@@ -6,6 +6,6 @@ import dynamic from "next/dynamic";
 export const LiveMap = dynamic(() => import("./live-map-impl"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[420px] w-full items-center justify-center rounded-xl bg-asphalt-2 text-sm text-muted-dark">Chargement de la carte…</div>
+    <div className="flex h-[420px] w-full items-center justify-center rounded-[4px] bg-ink-2 text-sm text-muted-dark">Chargement de la carte…</div>
   ),
 });

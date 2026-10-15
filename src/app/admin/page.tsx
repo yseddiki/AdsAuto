@@ -37,8 +37,8 @@ export default async function AdminPage() {
   const quotes = await db.select().from(s.quoteRequests).orderBy(desc(s.quoteRequests.createdAt)).limit(100);
 
   return (
-    <div className="min-h-screen bg-surface">
-      <header className="bg-asphalt text-surface">
+    <div className="min-h-screen bg-concrete">
+      <header className="bg-ink text-paper">
         <div className="container-page flex flex-wrap items-center justify-between gap-4 py-3.5">
           <Logo />
           <span className="font-semibold">Administration</span>
@@ -53,7 +53,7 @@ export default async function AdminPage() {
             ["GPS connectés", counts?.online ?? 0],
             ["Demandes de devis", quotes.length],
           ].map(([l, n]) => (
-            <div key={l} className="card flex flex-col p-5"><span className="text-sm text-muted">{l}</span><span className="font-display text-4xl font-black">{n}</span></div>
+            <div key={l} className="card flex flex-col p-5"><span className="text-sm text-muted">{l}</span><span className="font-display text-4xl font-bold tabular-nums">{n}</span></div>
           ))}
         </div>
 
@@ -67,7 +67,7 @@ export default async function AdminPage() {
                 <thead><tr className="text-left text-muted"><th className="py-2">Véhicule</th><th>Prestataire</th><th>Zone</th><th>Km/sem.</th><th>Déposé le</th><th /></tr></thead>
                 <tbody>
                   {pending.map(({ v, p }) => (
-                    <tr key={v.id} className="border-t border-line-soft align-top">
+                    <tr key={v.id} className="border-t border-line align-top">
                       <td className="py-3"><strong>{v.model}</strong><br /><span className="text-muted">{v.plate} · {v.code}</span></td>
                       <td className="py-3">{p ? `${p.firstName} ${p.lastName}` : "—"}<br /><span className="text-muted">{p?.email}{p?.phone ? ` · ${p.phone}` : ""}</span></td>
                       <td className="py-3">{v.city}</td>
@@ -89,12 +89,12 @@ export default async function AdminPage() {
         </section>
 
         <section className="card flex flex-col gap-3 p-6">
-          <h2 className="font-display text-2xl font-extrabold">Boîtiers GPS · véhicules en campagne</h2>
+          <h2 className="font-display text-2xl font-extrabold">Boîtiers GPS des véhicules en campagne</h2>
           <p className="text-sm text-muted">Chaque boîtier envoie ses positions à <code>/api/gps</code> avec sa clé. Régénérer une clé désactive l&apos;ancienne.</p>
           <ul className="flex flex-col">
             {inCampaign.map(({ v }) => (
-              <li key={v.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft py-3">
-                <span><strong>{v.code}</strong> · {v.model} {v.plate ? `· ${v.plate}` : ""} <span className={v.gpsOnline ? "text-route" : "text-danger"}>{v.gpsOnline ? "● en ligne" : "● hors ligne"}</span></span>
+              <li key={v.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3">
+                <span><strong>{v.code}</strong> · {v.model} {v.plate ? `· ${v.plate}` : ""} <span className={v.gpsOnline ? "text-ok" : "text-danger"}>{v.gpsOnline ? "● en ligne" : "● hors ligne"}</span></span>
                 <GpsKeyForm vehicleId={v.id} hasKey={Boolean(v.gpsDeviceKeyHash)} />
               </li>
             ))}
@@ -111,16 +111,16 @@ export default async function AdminPage() {
                 <thead><tr className="text-left text-muted"><th className="py-2">Reçue</th><th>Entreprise</th><th>Contact</th><th>Demande</th><th>Statut</th></tr></thead>
                 <tbody>
                   {quotes.map((q) => (
-                    <tr key={q.id} className="border-t border-line-soft align-top">
+                    <tr key={q.id} className="border-t border-line align-top">
                       <td className="py-3 whitespace-nowrap">{q.createdAt.toLocaleDateString("fr-BE")}</td>
                       <td className="py-3"><strong>{q.company}</strong></td>
-                      <td className="py-3">{q.contactName}<br /><a href={`mailto:${q.email}`} className="text-signal-ink underline">{q.email}</a>{q.phone ? <><br />{q.phone}</> : null}</td>
+                      <td className="py-3">{q.contactName}<br /><a href={`mailto:${q.email}`} className="link">{q.email}</a>{q.phone ? <><br />{q.phone}</> : null}</td>
                       <td className="py-3">{q.vehicleCount} véh. · {q.mix} · {q.duration}<br /><span className="text-muted">{q.cities.join(", ")} · {q.wrap}{q.vehicleCode ? ` · ${q.vehicleCode}` : ""}</span>{q.notes ? <><br /><em className="text-muted">{q.notes}</em></> : null}</td>
                       <td className="py-3">
                         <form action={setQuoteStatus} className="flex flex-wrap gap-1">
                           <input type="hidden" name="quoteId" value={q.id} />
                           {Object.entries(QUOTE_STATUS).map(([k, l]) => (
-                            <button key={k} name="status" value={k} className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${q.status === k ? "border-asphalt bg-asphalt text-surface" : "border-line"}`}>{l}</button>
+                            <button key={k} name="status" value={k} className={`rounded-[4px] border px-2.5 py-1 text-xs font-semibold ${q.status === k ? "border-ink bg-ink text-paper" : "border-line bg-paper hover:border-ink"}`}>{l}</button>
                           ))}
                         </form>
                       </td>

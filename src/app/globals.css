@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Adsmove — identité « la plaque » (voir team/brand.md). */
+/* Ads Auto — identité « la plaque » (voir team/brand.md). */
 @theme {
   /* Fonds */
   --color-paper: #ffffff; /* blanc plaque : fond principal, cartes */
@@ -87,6 +87,25 @@ body {
   .link {
     @apply font-semibold text-brand underline underline-offset-2 hover:text-brand-hover;
   }
+  /* Étiquette d'état : petit rectangle 4px, pas de pilule. */
+  .tag {
+    @apply inline-flex items-center gap-1.5 rounded-[4px] px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap;
+  }
+  /* Choix (filtres, options du devis) : bouton carré 4px. */
+  .choice {
+    @apply min-h-11 rounded-[4px] border px-4 text-[15px] font-semibold transition-colors;
+  }
+  .choice-on {
+    @apply border-ink bg-ink text-paper;
+  }
+  .choice-off {
+    @apply border-line bg-paper text-ink hover:border-ink;
+  }
+}
+
+h1,
+h2 {
+  text-wrap: balance;
 }
 
 /* Compteur kilométrique : les chiffres défilent une seule fois au chargement. */

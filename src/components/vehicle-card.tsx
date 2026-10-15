@@ -1,46 +1,55 @@
 import Link from "next/link";
 import type { Vehicle } from "@/lib/types";
 import { nf } from "@/lib/format";
-import { TruckArt, VanArt } from "./illustrations";
-import { PinIcon } from "./icons";
 
 const STATUS = {
-  disponible: { label: "Disponible", cls: "bg-route-soft text-route" },
-  "en-campagne": { label: "En campagne", cls: "bg-signal-soft text-signal-ink" },
-  bientot: { label: "Bientôt libre", cls: "bg-line-soft text-muted" },
-  "en-verification": { label: "En vérification", cls: "bg-line-soft text-muted" },
+  disponible: { label: "Disponible", cls: "bg-ok-soft text-ok" },
+  "en-campagne": { label: "En campagne", cls: "bg-band-soft text-band" },
+  bientot: { label: "Bientôt libre", cls: "bg-concrete text-muted" },
+  "en-verification": { label: "En vérification", cls: "bg-concrete text-muted" },
   refuse: { label: "Refusé", cls: "bg-danger-soft text-danger" },
 } as const;
 
-const BGS = ["bg-signal-soft", "bg-route-soft", "bg-line-soft"];
+/** Mini-plaque belge : bande bleue « B » et code véhicule en bordeaux. */
+export function PlateTag({ code }: { code: string }) {
+  return (
+    <span className="inline-flex h-9 items-stretch overflow-hidden rounded-[4px] border-2 border-brand bg-paper" aria-label={`Véhicule ${code}`}>
+      <span aria-hidden="true" className="flex w-5 items-end justify-center bg-band pb-0.5 text-[10px] leading-none font-bold text-paper">B</span>
+      <span aria-hidden="true" className="flex items-center px-2.5 font-display text-[22px] leading-none font-bold tracking-[0.06em] text-brand tabular-nums">{code}</span>
+    </span>
+  );
+}
 
-export function VehicleCard({ v, index = 0 }: { v: Vehicle; index?: number }) {
+/** Fiche plaque d'un véhicule de la galerie. */
+export function VehicleCard({ v }: { v: Vehicle; index?: number }) {
   const s = STATUS[v.status];
   return (
-    <article className="card flex flex-col overflow-hidden">
-      <div className={`${BGS[index % 3]} px-9 pt-6 pb-3`}>
-        {v.kind === "truck" ? <TruckArt className="block h-auto w-full" /> : <VanArt className="block h-auto w-full" />}
+    <article className="flex flex-col gap-4 rounded-[8px] border border-line bg-paper p-5">
+      <div className="flex items-center justify-between gap-3">
+        <PlateTag code={v.code} />
+        <span className={`tag ${s.cls}`}>{s.label}</span>
       </div>
-      <div className="flex flex-1 flex-col gap-3 px-5 pt-[18px] pb-5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-col">
-            <h3 className="text-[17px] font-bold">{v.model}</h3>
-            <span className="text-sm text-muted">{v.trade}</span>
-          </div>
-          <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${s.cls}`}>{s.label}</span>
+      <div className="flex flex-col gap-0.5">
+        <h3 className="font-display text-2xl leading-tight font-bold">{v.model}</h3>
+        <span className="text-muted">
+          {v.trade}, {v.city}
+        </span>
+      </div>
+      <dl className="grid grid-cols-2 border-y border-line">
+        <div className="flex flex-col py-3 pr-3">
+          <dt className="text-[13px] text-muted">Km par semaine</dt>
+          <dd className="font-display text-[28px] leading-none font-bold tabular-nums">~{nf.format(v.kmPerWeek)}</dd>
         </div>
-        <dl className="grid grid-cols-3 gap-2 border-y border-line-soft py-3">
-          <div className="flex flex-col"><dt className="text-xs text-muted">Zone</dt><dd className="text-sm font-semibold">{v.city}</dd></div>
-          <div className="flex flex-col"><dt className="text-xs text-muted">Km / sem.</dt><dd className="text-sm font-semibold">~{nf.format(v.kmPerWeek)}</dd></div>
-          <div className="flex flex-col"><dt className="text-xs text-muted">Surface</dt><dd className="text-sm font-semibold">{v.surfaceM2} m²</dd></div>
-        </dl>
-        <div className="mt-auto flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-route">
-            <PinIcon />
-            {v.gps ? "GPS actif" : "GPS installable"}
-          </span>
-          <Link href={`/devis?vehicule=${v.code}`} className="btn btn-dark min-h-11 px-4 text-sm">Réserver</Link>
+        <div className="flex flex-col border-l border-line py-3 pl-4">
+          <dt className="text-[13px] text-muted">Surface</dt>
+          <dd className="font-display text-[28px] leading-none font-bold tabular-nums">{v.surfaceM2} m²</dd>
         </div>
+      </dl>
+      <div className="mt-auto flex items-center justify-between gap-3">
+        <span className="text-[14px] text-muted">{v.gps ? "GPS actif" : "GPS installable"}</span>
+        <Link href={`/devis?vehicule=${v.code}`} className="btn btn-dark min-h-11 px-5 text-[15px]" aria-label={`Réserver le véhicule ${v.code}`}>
+          Réserver
+        </Link>
       </div>
     </article>
   );

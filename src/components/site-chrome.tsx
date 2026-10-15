@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { DEMO_MODE } from "@/lib/config";
 
-/** Logo plaque (public/brand/adsmove-plaque.svg) : fond blanc de plaque, lisible sur clair comme sur encre. */
+/** Logo plaque (public/brand/adsauto-plaque.svg, 390 × 110) : fond blanc de plaque, lisible sur clair comme sur encre. */
 export function Logo({ width = 132 }: { width?: number }) {
   return (
-    <Link href="/" className="inline-flex shrink-0" aria-label="Adsmove, accueil">
+    <Link href="/" className="inline-flex shrink-0" aria-label="Ads Auto, accueil">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/adsmove-plaque.svg" alt="Adsmove" width={width} height={Math.round((width * 110) / 365)} className="block h-auto" style={{ width }} />
+      <img src="/brand/adsauto-plaque.svg" alt="Ads Auto" width={width} height={Math.round((width * 110) / 390)} className="block h-auto" style={{ width }} />
     </Link>
   );
 }
@@ -45,9 +45,10 @@ export function SiteHeader({ active }: { active?: string }) {
                 {n.label}
               </Link>
             ))}
+            <Link href="/connexion" className="py-1 text-ink hover:text-brand sm:hidden">Se connecter</Link>
           </nav>
           <div className="flex items-center gap-4">
-            <Link href="/connexion" className="text-[15px] font-medium text-ink hover:text-brand">Se connecter</Link>
+            <Link href="/connexion" className="hidden text-[15px] font-medium text-muted hover:text-brand sm:inline">Se connecter</Link>
             <Link href="/devis" className="btn btn-primary min-h-10 px-4 text-[15px]">Demander un devis</Link>
           </div>
         </div>
@@ -79,7 +80,7 @@ export function SiteFooter() {
           <div className="flex flex-col gap-2">
             <strong className="text-paper">Contact</strong>
             <a href="mailto:contact@adsmove.be" className="hover:text-paper hover:underline">contact@adsmove.be</a>
-            <span className="text-muted-dark">© {new Date().getFullYear()} Adsmove, Belgique</span>
+            <span className="text-muted-dark">© {new Date().getFullYear()} Ads Auto</span>
           </div>
         </div>
       </div>
