@@ -50,6 +50,11 @@ body {
   outline-offset: 2px;
 }
 
+/* Sur les fonds encre, le bleu bande ne contraste pas assez : contour blanc. */
+.bg-ink :focus-visible {
+  outline-color: var(--color-paper);
+}
+
 @layer components {
   .container-page {
     @apply mx-auto w-full max-w-[1240px] px-4 sm:px-6;

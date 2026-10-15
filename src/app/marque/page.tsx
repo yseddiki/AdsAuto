@@ -149,10 +149,10 @@ export default async function BrandDashboard() {
           <ul className="flex flex-col">
             {c.fleet.map((f) => (
               <li key={f.vehicleId} className="flex items-center gap-2.5 border-b border-line-soft py-2.5 last:border-0">
-                <span className={`size-2.5 shrink-0 rounded-full ${f.online ? "bg-ok" : "bg-danger"}`} aria-label={f.online ? "En ligne" : "Hors ligne"} />
+                <span className={`size-2.5 shrink-0 rounded-full ${f.online ? "bg-ok" : "bg-muted"}`} aria-label={f.online ? "En ligne" : "Hors ligne"} />
                 <div className="flex flex-1 flex-col">
                   <strong className="text-sm">{f.label}, {f.driver}</strong>
-                  <span className={`text-[13px] ${f.online ? "text-muted" : "text-danger"}`}>{f.location}</span>
+                  <span className={`text-[13px] text-muted`}>{f.location}</span>
                 </div>
                 <span className="text-[13px] font-semibold tabular-nums">{f.kmToday} km</span>
               </li>

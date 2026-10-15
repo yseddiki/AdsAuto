@@ -13,7 +13,8 @@ const STATUS = {
 /** Mini-plaque belge : bande bleue « B » et code véhicule en bordeaux. */
 export function PlateTag({ code }: { code: string }) {
   return (
-    <span className="inline-flex h-9 items-stretch overflow-hidden rounded-[4px] border-2 border-brand bg-paper" aria-label={`Véhicule ${code}`}>
+    <span className="inline-flex h-9 items-stretch overflow-hidden rounded-[4px] border-2 border-brand bg-paper">
+      <span className="sr-only">Véhicule {code}</span>
       <span aria-hidden="true" className="flex w-5 items-end justify-center bg-band pb-0.5 text-[10px] leading-none font-bold text-paper">B</span>
       <span aria-hidden="true" className="flex items-center px-2.5 font-display text-[22px] leading-none font-bold tracking-[0.06em] text-brand tabular-nums">{code}</span>
     </span>
@@ -32,7 +33,7 @@ export function VehicleCard({ v }: { v: Vehicle; index?: number }) {
       <div className="flex flex-col gap-0.5">
         <h3 className="font-display text-2xl leading-tight font-bold">{v.model}</h3>
         <span className="text-muted">
-          {v.trade}, {v.city}
+          {[v.trade, v.city].filter(Boolean).join(", ")}
         </span>
       </div>
       <dl className="grid grid-cols-2 border-y border-line">
