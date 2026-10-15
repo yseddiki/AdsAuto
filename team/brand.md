@@ -1,4 +1,4 @@
-# Marque Adsmove — repères pour ads et social
+# Marque Ads Auto — repères pour ads et social
 
 Tiré des textes actuels du site. À compléter par l'humain (logo, couleurs exactes, interdits).
 
@@ -28,12 +28,12 @@ FR pour Bruxelles et la Wallonie ; NL pour Anvers, Gand, Louvain, Bruges (à fai
 
 ## Identité visuelle — « la plaque »
 
-Idée : ce qui identifie un véhicule belge, c'est sa **plaque** (blanche, caractères bordeaux, bande bleue « B »). Adsmove *est* une plaque : le logo, les compteurs et les étiquettes de véhicule en reprennent le langage. Pas de mascotte, pas de dessins de camionnettes, pas de dégradés.
+Idée : ce qui identifie un véhicule belge, c'est sa **plaque** (blanche, caractères bordeaux, bande bleue « B »). Ads Auto *est* une plaque (logo « ADS-AUTO ») : le logo, les compteurs et les étiquettes de véhicule en reprennent le langage. Pas de mascotte, pas de dessins de camionnettes, pas de dégradés.
 
 ### Logo (`public/brand/`)
-- `adsmove-plaque.svg` — logo principal : plaque blanche, bord et lettres bordeaux, bande bleue « B ». Toujours sur fond blanc de plaque, il marche donc sur fond clair comme foncé. Taille mini : 96 px de large.
-- `adsmove-mark.svg` — symbole carré (favicon, avatar Instagram/Facebook/TikTok, pastille d'app).
-- `adsmove-wordmark.svg` — mot seul en encre, pour les petits formats texte et le flocage discret.
+- `adsauto-plaque.svg` — logo principal : plaque blanche, bord et lettres bordeaux, bande bleue « B ». Toujours sur fond blanc de plaque, il marche donc sur fond clair comme foncé. Taille mini : 96 px de large.
+- `adsauto-mark.svg` — symbole carré (favicon, avatar Instagram/Facebook/TikTok, pastille d'app).
+- `adsauto-wordmark.svg` — mot seul en encre, pour les petits formats texte et le flocage discret.
 - Zone de protection : la largeur de la bande bleue tout autour. Ne pas déformer, recolorer, ni ajouter d'ombre.
 
 ### Couleurs

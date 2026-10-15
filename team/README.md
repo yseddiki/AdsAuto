@@ -1,4 +1,4 @@
-# Équipe Adsmove — protocole de communication
+# Équipe Ads Auto — protocole de communication
 
 ```
                      ┌──────────────────────┐

@@ -1,6 +1,6 @@
-# Adsmove — instructions pour Claude
+# Ads Auto — instructions pour Claude
 
-Adsmove (dépôt `AdsAuto`) : plateforme belge de publicité mobile. Des **prestataires** (artisans, livreurs, déménageurs) floquent leur véhicule ; des **marques** paient pour être vues ; un GPS prouve chaque kilomètre et valide les objectifs du contrat. Détails techniques : `README.md`.
+Ads Auto (dépôt `AdsAuto`, nom de marque « Ads Auto ») : plateforme belge de publicité mobile. Des **prestataires** (artisans, livreurs, déménageurs) floquent leur véhicule ; des **marques** paient pour être vues ; un GPS prouve chaque kilomètre et valide les objectifs du contrat. Détails techniques : `README.md`.
 
 Langue de travail : **français** (code commenté en français, textes du site en français ; le néerlandais viendra plus tard pour la Flandre).
 
@@ -36,7 +36,7 @@ Les agents ne se parlent pas directement : **tout passe par toi et par le dossie
 - **Validation humaine obligatoire** avant : toute publication sur les réseaux, tout lancement ou modification de campagne payante, toute dépense, tout envoi d'e-mail commercial (brouillons Gmail seulement), tout prix ou remise engagé, tout merge sur `main` (chaque push sur `main` redéploie la production), toute migration de base en production.
 - Les posts passent par Metricool **en mode « à valider »** (`createScheduledPostForReview`), jamais publiés directement.
 - Aucune promesse chiffrée inventée : les chiffres viennent de la base, des rapports ou sont marqués « exemple ».
-- Metricool : uniquement la marque Adsmove déclarée dans `team/outils.md`. **Ne jamais programmer de contenu Adsmove sur une autre marque du compte** (ex. `xvicalisthenics.be`).
+- Metricool : uniquement la marque Ads Auto déclarée dans `team/outils.md`. **Ne jamais programmer de contenu Ads Auto sur une autre marque du compte** (ex. `xvicalisthenics.be`).
 - DigitalOcean : lecture (état, logs) libre ; toute modification de l'app ou de la base de production après validation humaine.
 - Jamais de secret dans le dépôt (`.env.local` uniquement).
 - Le travail se fait sur une branche + PR, pas sur `main`.

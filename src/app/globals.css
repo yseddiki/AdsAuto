@@ -1,27 +1,35 @@
 @import "tailwindcss";
 
-/* Adsmove design tokens — source: Adsmove design system (tokens.json) */
+/* Adsmove — identité « la plaque » (voir team/brand.md). */
 @theme {
-  --color-surface: #f6f5f1;
-  --color-raised: #ffffff;
-  --color-line: #dad8d0;
-  --color-line-soft: #eceae4;
-  --color-asphalt: #15171c;
-  --color-asphalt-2: #23262d;
-  --color-muted: #5b5f67;
-  --color-muted-dark: #9ea2a9;
-  --color-signal: #ffb81c;
-  --color-signal-ink: #8a5a00;
-  --color-signal-soft: #fff1cc;
-  --color-route: #0b6e4f;
-  --color-route-soft: #e3f2ec;
-  --color-route-bright: #2bb37f;
+  /* Fonds */
+  --color-paper: #ffffff; /* blanc plaque : fond principal, cartes */
+  --color-concrete: #e6e7e2; /* béton : fonds secondaires, bandes de section */
+  --color-line: #cfd1cb;
+  --color-line-soft: #e6e7e2;
+
+  /* Texte */
+  --color-ink: #16181d; /* encre : texte, pied de page, section carte */
+  --color-ink-2: #262930; /* surfaces posées sur l'encre */
+  --color-ink-line: #3a3e47; /* filets sur l'encre */
+  --color-muted: #5a5e66;
+  --color-muted-dark: #a9adb5; /* texte secondaire sur l'encre */
+
+  /* Marque */
+  --color-brand: #a3192f; /* bordeaux plaque : boutons principaux, liens */
+  --color-brand-hover: #8a1427;
+  --color-brand-soft: #f6e8ea;
+  --color-band: #1d3c8f; /* bleu bande : accent rare, focus */
+  --color-band-soft: #e6eaf4;
+
+  /* États */
+  --color-ok: #1e7a4c; /* vert validé : uniquement « atteint » / « en ligne » */
+  --color-ok-soft: #e2f0e8;
   --color-danger: #b42318;
   --color-danger-soft: #fde8e6;
-  --color-sky: #cfe3f5;
 
-  --font-display: "Archivo", "Arial Black", system-ui, sans-serif;
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-sans: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 html {
@@ -29,14 +37,16 @@ html {
 }
 
 body {
-  background: var(--color-surface);
-  color: var(--color-asphalt);
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-signal);
+  outline: 3px solid var(--color-band);
   outline-offset: 2px;
 }
 
@@ -45,36 +55,55 @@ body {
     @apply mx-auto w-full max-w-[1240px] px-4 sm:px-6;
   }
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-5 font-semibold transition-colors;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[4px] px-5 text-center font-semibold transition-colors;
   }
   .btn-lg {
-    @apply min-h-14 px-7 text-[17px];
+    @apply min-h-13 px-6 text-[17px];
   }
-  .btn-signal {
-    @apply bg-signal text-asphalt hover:bg-[#ffc84d];
+  .btn-primary {
+    @apply bg-brand text-paper hover:bg-brand-hover;
   }
   .btn-dark {
-    @apply bg-asphalt text-surface hover:bg-asphalt-2;
+    @apply bg-ink text-paper hover:bg-ink-2;
   }
   .btn-outline-light {
-    @apply border border-surface text-surface hover:bg-asphalt-2;
+    @apply border-2 border-paper text-paper hover:bg-ink-2;
   }
   .btn-outline-dark {
-    @apply border border-asphalt text-asphalt hover:bg-line-soft;
-  }
-  .eyebrow {
-    @apply text-[13px] font-bold tracking-[0.06em] uppercase;
+    @apply border-2 border-ink text-ink hover:bg-concrete;
   }
   .h-display {
-    @apply font-display font-black tracking-[-0.03em];
+    @apply font-display leading-[1.0] font-extrabold tracking-[-0.005em];
   }
   .card {
-    @apply rounded-2xl border border-line bg-raised;
+    @apply rounded-lg border border-line bg-paper;
   }
   .field {
-    @apply min-h-11 rounded-md border border-line bg-raised px-3 font-normal text-asphalt;
+    @apply min-h-11 rounded-[4px] border border-line bg-paper px-3 font-normal text-ink;
   }
   .label {
-    @apply flex flex-col gap-1.5 text-sm font-semibold;
+    @apply flex flex-col gap-1.5 text-[15px] font-semibold;
+  }
+  .link {
+    @apply font-semibold text-brand underline underline-offset-2 hover:text-brand-hover;
+  }
+}
+
+/* Compteur kilométrique : les chiffres défilent une seule fois au chargement. */
+.odo-strip {
+  transform: translateY(calc(var(--d) * -1em));
+  animation: odo-roll var(--t, 1.4s) cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes odo-roll {
+  from {
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .odo-strip {
+    animation: none;
   }
 }

@@ -1,5 +1,5 @@
 ---
-description: Lance une mission de l'équipe Adsmove (orchestrateur + dev, qa, ads, social)
+description: Lance une mission de l'équipe Ads Auto (orchestrateur + dev, qa, ads, social)
 argument-hint: <objectif de la mission>
 ---
 

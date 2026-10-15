@@ -13,12 +13,12 @@
 
 ## Marque Metricool — à configurer
 
-Le compte Metricool contient aujourd'hui **une seule marque : `xvicalisthenics.be`** (Instagram/TikTok `xvi.calisthenics`, page Facebook associée). Aucune marque Adsmove, et Meta Ads / Google Ads n'y sont pas encore reliés.
+Le compte Metricool contient aujourd'hui **une seule marque : `xvicalisthenics.be`** (Instagram/TikTok `xvi.calisthenics`, page Facebook associée). Aucune marque Ads Auto, et Meta Ads / Google Ads n'y sont pas encore reliés.
 
 Règle : `social` et `ads` **n'utilisent que la marque indiquée ici**. Tant que la ligne ci-dessous est vide, ils préparent les contenus dans `team/social/` et `team/ads/` sans rien programmer.
 
 ```
-METRICOOL_BRAND_ADSMOVE_ID = (à renseigner après création de la marque Adsmove dans Metricool)
+METRICOOL_BRAND_ADSAUTO_ID = (à renseigner après création de la marque Ads Auto dans Metricool)
 ```
 
 ## Pour lancer des campagnes pub directement depuis Claude (optionnel)
