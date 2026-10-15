@@ -34,8 +34,8 @@ Schéma : `src/lib/db/schema.ts` — utilisateurs, marques, prestataires, véhic
 - Tant qu'Auth0 n'est pas configuré **et** que le mode démo est actif, `/connexion` propose deux comptes de démonstration (marque, prestataire). Ils disparaissent dès que les clés Auth0 sont renseignées.
 
 Configuration Auth0 : créer une application **Regular Web Application**, puis
-- Allowed Callback URLs : `https://adsmove.be/auth/callback` (et `http://localhost:3000/auth/callback`)
-- Allowed Logout URLs : `https://adsmove.be` (et `http://localhost:3000`)
+- Allowed Callback URLs : `https://adsauto.be/auth/callback` (et `http://localhost:3000/auth/callback`)
+- Allowed Logout URLs : `https://adsauto.be` (et `http://localhost:3000`)
 - Renseigner `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_SECRET` (`openssl rand -hex 32`), `APP_BASE_URL`.
 
 ## GPS
@@ -43,7 +43,7 @@ Configuration Auth0 : créer une application **Regular Web Application**, puis
 Chaque boîtier envoie ses positions avec la clé générée dans `/admin` :
 
 ```bash
-curl -X POST https://adsmove.be/api/gps \
+curl -X POST https://adsauto.be/api/gps \
   -H "Authorization: Bearer gps_xxx" -H "content-type: application/json" \
   -d '{"positions":[{"lat":50.846,"lng":4.352,"speedKmh":32,"recordedAt":"2026-10-12T08:15:00Z"}]}'
 ```
@@ -78,9 +78,9 @@ Stack : Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · D
 
 1. Créer l'app depuis ce dépôt : `doctl apps create --spec .do/app.yaml` (ou panneau DigitalOcean → Create App → GitHub `yseddiki/AdsAuto`, branche `main`, puis importer la spec). La spec crée la base Postgres, le job de migration et le service web. Chaque push sur `main` redéploie.
 2. App → Settings → Environment variables : renseigner les secrets `SENDGRID_API_KEY`, `CRON_SECRET`, et pour Auth0 `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_SECRET`.
-3. **Domaine (Infomaniak)** : DigitalOcean → Settings → Domains → `adsmove.be` ; chez Infomaniak (Zone DNS), créer les enregistrements indiqués (CNAME `www` → `<app>.ondigitalocean.app`, ALIAS/ANAME pour la racine, ou déléguer les DNS à DigitalOcean).
-4. **SendGrid** : authentifier le domaine `adsmove.be` (Sender Authentication) et ajouter les CNAME chez Infomaniak.
-5. **GitHub** → Settings → Secrets and variables → Actions : variable `APP_URL` (`https://adsmove.be`) et secret `CRON_SECRET` (même valeur que sur DigitalOcean).
+3. **Domaine (Infomaniak)** : DigitalOcean → Settings → Domains → `adsauto.be` ; chez Infomaniak (Zone DNS), créer les enregistrements indiqués (CNAME `www` → `<app>.ondigitalocean.app`, ALIAS/ANAME pour la racine, ou déléguer les DNS à DigitalOcean).
+4. **SendGrid** : authentifier le domaine `adsauto.be` (Sender Authentication) et ajouter les CNAME chez Infomaniak.
+5. **GitHub** → Settings → Secrets and variables → Actions : variable `APP_URL` (`https://adsauto.be`) et secret `CRON_SECRET` (même valeur que sur DigitalOcean).
 
 La carte utilise les tuiles OpenStreetMap ; pour du trafic réel, prendre un fournisseur (MapTiler, Stadia…) via `NEXT_PUBLIC_MAP_TILES_URL`.
 

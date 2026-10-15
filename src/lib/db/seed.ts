@@ -77,8 +77,8 @@ export async function seedDemo(db: DB, now = new Date()) {
     const [uBrand, uProv] = await tx
       .insert(s.users)
       .values([
-        { authSub: DEMO_SUBS.marque, email: "demo-marque@adsmove.be", name: "Démo Brasserie Nova", role: "marque" },
-        { authSub: DEMO_SUBS.prestataire, email: "demo-prestataire@adsmove.be", name: "Karim D.", role: "prestataire" },
+        { authSub: DEMO_SUBS.marque, email: "demo-marque@adsauto.be", name: "Démo Brasserie Nova", role: "marque" },
+        { authSub: DEMO_SUBS.prestataire, email: "demo-prestataire@adsauto.be", name: "Karim D.", role: "prestataire" },
       ])
       .returning();
 
@@ -88,7 +88,7 @@ export async function seedDemo(db: DB, now = new Date()) {
     const provRows = await tx
       .insert(s.providers)
       .values([
-        { userId: uProv.id, firstName: "Karim", lastName: "D.", email: "demo-prestataire@adsmove.be" },
+        { userId: uProv.id, firstName: "Karim", lastName: "D.", email: "demo-prestataire@adsauto.be" },
         { firstName: "Sofia", lastName: "M.", email: "sofia@example.com" },
         { firstName: "Paul", lastName: "Van Ost", email: "contact@vanost.example", company: "Déménagements Van Ost" },
         { firstName: "Luc", lastName: "P.", email: "luc@example.com" },
@@ -142,7 +142,7 @@ export async function seedDemo(db: DB, now = new Date()) {
         startDate: start,
         endDate: end,
         signedAt: new Date(`${addDays(start, -4)}T10:12:00Z`),
-        reportRecipients: ["demo-marque@adsmove.be"],
+        reportRecipients: ["demo-marque@adsauto.be"],
         targetCommunes: BXL_COMMUNES,
         zones: [
           { name: "Bruxelles-Centre", center: P.grandPlace, radiusM: 900 },

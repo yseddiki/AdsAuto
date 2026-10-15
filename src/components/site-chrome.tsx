@@ -79,7 +79,7 @@ export function SiteFooter() {
           </div>
           <div className="flex flex-col gap-2">
             <strong className="text-paper">Contact</strong>
-            <a href="mailto:contact@adsmove.be" className="hover:text-paper hover:underline">contact@adsmove.be</a>
+            <a href="mailto:contact@adsauto.be" className="hover:text-paper hover:underline">contact@adsauto.be</a>
             <span className="text-muted-dark">© {new Date().getFullYear()} Ads Auto</span>
           </div>
         </div>

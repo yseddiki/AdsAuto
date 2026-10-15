@@ -81,7 +81,7 @@ export async function POST(req: Request) {
   if (!created) return NextResponse.json({ ok: false, errors: { form: "Réessayez dans un instant." } }, { status: 503 });
 
   // TODO : téléversement des photos vers DigitalOcean Spaces.
-  const ops = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsmove.be";
+  const ops = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsauto.be";
   const lines = [`Code: ${created.code}`, ...Object.entries(data).map(([k, v]) => `${k}: ${v}`), `Prestataire: ${user.email}`];
   await sendEmail({
     to: ops,

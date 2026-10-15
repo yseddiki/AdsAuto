@@ -38,7 +38,7 @@ export async function POST(req: Request) {
   });
 
   // La demande est enregistrée : un échec d'e-mail ne la fait pas perdre (visible dans /admin).
-  const salesInbox = process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsmove.be";
+  const salesInbox = process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsauto.be";
   await Promise.all([sendEmail(quoteInternalEmail(q, salesInbox)), sendEmail(quoteConfirmationEmail(q))]);
   return NextResponse.json({ ok: true });
 }
