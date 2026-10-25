@@ -39,37 +39,43 @@ export default function LiveMapImpl({
   height = 420,
   zoom = 13,
   center = [50.846, 4.36],
+  animate = true,
 }: {
   fleet: FleetVehicle[];
   zones?: TargetZone[];
   height?: number;
   zoom?: number;
   center?: LatLng;
+  /** true : démonstration (les véhicules parcourent leur trajet). false : vraies données (dernière position). */
+  animate?: boolean;
 }) {
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
+    if (reduce || !animate) return;
     const id = window.setInterval(() => setTick((t) => t + 1), 800);
     return () => window.clearInterval(id);
-  }, []);
+  }, [animate]);
 
   const positions = useMemo(
     () =>
       fleet.map((v, i) => {
-        if (!v.online) return v.route[v.route.length - 1];
+        if (!v.online || !animate) return v.route[v.route.length - 1];
         // Chaque véhicule fait l'aller-retour sur son trajet à sa propre vitesse.
         const period = 90 + i * 17;
         const phase = ((tick + i * 23) % (period * 2)) / period;
         const f = phase <= 1 ? phase : 2 - phase;
         return pointAt(v.route, f);
       }),
-    [fleet, tick],
+    [fleet, tick, animate],
   );
 
+  // Vraies données : la carte cadre tous les trajets.
+  const fitPoints = animate ? [] : fleet.flatMap((v) => v.route);
+
   return (
-    <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} style={{ height, width: "100%", borderRadius: 12 }} attributionControl>
+    <MapContainer {...(fitPoints.length >= 2 ? { bounds: fitPoints, boundsOptions: { padding: [24, 24] } } : { center: fitPoints[0] ?? center, zoom })} scrollWheelZoom={false} style={{ height, width: "100%", borderRadius: 12 }} attributionControl>
       <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} />
       {zones.map((z) => (
         <Circle key={z.name} center={z.center} radius={z.radiusM} pathOptions={{ color: "#FFB81C", weight: 1, fillColor: "#FFB81C", fillOpacity: 0.15 }}>

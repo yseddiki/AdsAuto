@@ -27,7 +27,43 @@ const NAV = [
   { href: "/vehicules", label: "Véhicules", Icon: TruckIcon },
   { href: "/marque/rapport", label: "Dernier rapport", Icon: MailIcon },
   { href: "#contrat", label: "Contrat", Icon: FileIcon },
+  { href: "/commander", label: "Nouvelle campagne", Icon: GridIcon },
 ];
+
+const ORDER_STATUS: Record<string, string> = {
+  "a-signer": "Contrat à signer",
+  "a-payer": "Paiement à effectuer",
+  "en-preparation": "Flocage en préparation",
+  active: "Active",
+  terminee: "Terminée",
+  annulee: "Annulée",
+  brouillon: "Brouillon",
+};
+
+async function Orders({ brandId }: { brandId: string }) {
+  const db = await getDb();
+  const rows = await db.query.campaigns.findMany({
+    where: (c, { and, eq, inArray }) => and(eq(c.brandId, brandId), inArray(c.status, ["a-signer", "a-payer", "en-preparation"])),
+    orderBy: (c, { desc }) => [desc(c.createdAt)],
+  });
+  if (!rows.length) return null;
+  return (
+    <section className="card flex flex-col gap-2 rounded-[20px] p-5">
+      <h2 className="text-base font-bold">Mes commandes en cours</h2>
+      <ul className="flex flex-col">
+        {rows.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft py-2.5 last:border-0">
+            <span><strong>{c.contractRef}</strong> · {c.vehicleCount} véhicule{c.vehicleCount > 1 ? "s" : ""} · {c.cities.join(", ")}</span>
+            <span className="flex items-center gap-3">
+              <span className="rounded-full bg-signal-soft px-2.5 py-0.5 text-[13px] font-bold text-signal-ink">{ORDER_STATUS[c.status]}</span>
+              <Link href={`/commandes/${c.id}`} className="text-sm font-semibold text-signal-ink underline">Suivre</Link>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function Shell({ brand, initials, children }: { brand: string; initials: string; children: React.ReactNode }) {
   return (
@@ -73,13 +109,14 @@ export default async function BrandDashboard() {
         <div className="card flex max-w-2xl flex-col items-start gap-4 rounded-[20px] p-8">
           <h1 className="h-display text-4xl">Bienvenue, {brandName}.</h1>
           <p className="text-lg text-muted">
-            Vous n&apos;avez pas encore de campagne en cours. Dès que votre contrat est signé, vous verrez ici vos véhicules sur la carte, vos objectifs et vos kilomètres en temps réel.
+            Pas encore de campagne en route. Dès la pose du flocage, vous verrez ici vos véhicules sur la carte, vos objectifs et vos kilomètres en temps réel.
           </p>
           <div className="flex flex-wrap gap-3">
-            <Link href="/devis" className="btn btn-lg btn-signal font-bold">Demander un devis</Link>
+            <Link href="/commander" className="btn btn-lg btn-signal font-bold">Commander une campagne</Link>
             <Link href="/vehicules" className="btn btn-lg btn-outline-dark">Voir les véhicules</Link>
           </div>
         </div>
+        {user.brandId && <Orders brandId={user.brandId} />}
       </Shell>
     );
   }
@@ -107,6 +144,8 @@ export default async function BrandDashboard() {
           <Link href="/marque/rapport" prefetch={false} className="btn btn-dark">Voir le dernier rapport</Link>
         </div>
       </div>
+
+      {user.brandId && <Orders brandId={user.brandId} />}
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
         <div className="flex flex-col gap-1 rounded-2xl bg-signal p-5">
@@ -142,7 +181,7 @@ export default async function BrandDashboard() {
               <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-full border-2 border-surface bg-danger" />Hors ligne</span>
             </div>
           </div>
-          <LiveMap fleet={c.fleet.filter((f) => f.route.length > 0)} zones={c.zones} height={440} />
+          <LiveMap fleet={c.fleet.filter((f) => f.route.length > 0)} zones={c.zones} height={440} animate={user.isDemo} />
         </div>
         <div className="card flex min-w-0 flex-[1_1_300px] flex-col gap-1 rounded-[20px] p-[18px]">
           <strong className="mb-1 text-base">Flotte · temps réel</strong>

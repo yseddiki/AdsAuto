@@ -6,6 +6,9 @@ import { completeSignup, type SignupState } from "../actions";
 export function SignupForm() {
   const [kind, setKind] = useState<"marque" | "prestataire">("marque");
   const [state, action, pending] = useActionState<SignupState, FormData>(completeSignup, undefined);
+  // Champs contrôlés : React vide les formulaires après chaque envoi, même en cas d'erreur.
+  const [f, setF] = useState({ company: "", firstName: "", lastName: "", providerCompany: "", phone: "" });
+  const bind = (k: keyof typeof f) => ({ value: f[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value })) });
   const err = (k: string) => state?.errors?.[k] && <span className="font-semibold text-danger">{state.errors[k]}</span>;
 
   return (
@@ -28,15 +31,15 @@ export function SignupForm() {
       {err("kind")}
 
       {kind === "marque" ? (
-        <label className="label">Nom de l&apos;entreprise<input name="company" className="field" autoComplete="organization" />{err("company")}</label>
+        <label className="label">Nom de l&apos;entreprise<input name="company" {...bind("company")} className="field" autoComplete="organization" />{err("company")}</label>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="label">Prénom<input name="firstName" className="field" autoComplete="given-name" />{err("firstName")}</label>
-          <label className="label">Nom<input name="lastName" className="field" autoComplete="family-name" />{err("lastName")}</label>
-          <label className="label sm:col-span-2">Entreprise (facultatif)<input name="company" className="field" placeholder="ex. Déménagements Dupont" /></label>
+          <label className="label">Prénom<input name="firstName" {...bind("firstName")} className="field" autoComplete="given-name" />{err("firstName")}</label>
+          <label className="label">Nom<input name="lastName" {...bind("lastName")} className="field" autoComplete="family-name" />{err("lastName")}</label>
+          <label className="label sm:col-span-2">Entreprise (facultatif)<input name="company" {...bind("providerCompany")} className="field" placeholder="ex. Déménagements Dupont" /></label>
         </div>
       )}
-      <label className="label">Téléphone<input name="phone" type="tel" className="field" autoComplete="tel" /></label>
+      <label className="label">Téléphone<input name="phone" type="tel" {...bind("phone")} className="field" autoComplete="tel" /></label>
       <button type="submit" disabled={pending} className="btn btn-lg btn-signal self-start font-bold disabled:opacity-60">
         {pending ? "Création…" : "Ouvrir mon espace"}
       </button>

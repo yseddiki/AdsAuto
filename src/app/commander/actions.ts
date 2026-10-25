@@ -1,0 +1,83 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { eq, inArray } from "drizzle-orm";
+import { getCurrentUser } from "@/lib/auth";
+import { CITIES } from "@/lib/config";
+import { createBrandContract, nextCampaignRef } from "@/lib/contracts";
+import { getDb, schema as s } from "@/lib/db";
+import { addDays, todayBrussels } from "@/lib/format";
+import { MONTH_OPTIONS, PLANS, WRAP_DELAY_DAYS, type PlanId } from "@/lib/plans";
+import { MIXES, WRAPS } from "@/lib/quote";
+
+export type OrderState = { errors?: Record<string, string> } | undefined;
+
+const str = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** Crée la commande (campagne « à signer ») et son contrat, puis ouvre la page de suivi de commande. */
+export async function createOrder(_prev: OrderState, fd: FormData): Promise<OrderState> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/connexion?next=/commander");
+  if (user.role !== "marque" || !user.brandId) redirect(user.role ? "/espace" : "/inscription");
+
+  const errors: Record<string, string> = {};
+  const plan = fd.get("plan") as PlanId;
+  if (!(plan in PLANS)) errors.plan = "Choisissez une formule.";
+  const vehicleCount = Number(fd.get("vehicleCount"));
+  if (!Number.isInteger(vehicleCount) || vehicleCount < 1 || vehicleCount > 200) errors.vehicleCount = "Entre 1 et 200 véhicules.";
+  const months = Number(fd.get("months"));
+  if (!(MONTH_OPTIONS as readonly number[]).includes(months)) errors.months = "Choisissez une durée.";
+  const cities = fd.getAll("cities").filter((c): c is string => typeof c === "string" && (CITIES as readonly string[]).includes(c));
+  if (!cities.length) errors.cities = "Choisissez au moins une zone.";
+  const mix = MIXES.find((m) => m === fd.get("mix")) ?? "Mixte";
+  const wrap = WRAPS.find((w) => w === fd.get("wrap")) ?? "Flocage complet";
+  const company = str(fd.get("company"), 120);
+  const vatNumber = str(fd.get("vatNumber"), 40);
+  const address = str(fd.get("address"), 200);
+  const signerName = str(fd.get("signerName"), 120);
+  if (!company) errors.company = "Indiquez la raison sociale.";
+  if (!address) errors.address = "Indiquez l'adresse du siège.";
+  if (!signerName) errors.signerName = "Indiquez le nom du signataire.";
+  if (Object.keys(errors).length) return { errors };
+
+  const db = await getDb();
+  // Véhicules souhaités : seulement des codes existants et disponibles
+  const wanted = fd.getAll("preferred").filter((c): c is string => typeof c === "string" && /^V\d{3,5}$/.test(c)).slice(0, 50);
+  const preferred = wanted.length
+    ? (await db.select({ code: s.vehicles.code }).from(s.vehicles).where(inArray(s.vehicles.code, wanted))).map((v) => v.code)
+    : [];
+
+  await db.update(s.brands).set({ name: company, vatNumber: vatNumber || null, address }).where(eq(s.brands.id, user.brandId));
+
+  const start = addDays(todayBrussels(), WRAP_DELAY_DAYS);
+  let campaignId: string | null = null;
+  for (let attempt = 0; attempt < 3 && !campaignId; attempt++) {
+    const ref = await nextCampaignRef();
+    const [row] = await db
+      .insert(s.campaigns)
+      .values({
+        brandId: user.brandId,
+        name: `Campagne ${company} · ${cities.slice(0, 2).join(", ")}${cities.length > 2 ? "…" : ""}`,
+        contractRef: ref,
+        status: "a-signer",
+        startDate: start,
+        endDate: addDays(start, months * 30 - 1),
+        reportRecipients: [user.email],
+        plan,
+        vehicleCount,
+        months,
+        monthlyPriceCents: PLANS[plan].monthlyPriceCents,
+        cities,
+        vehicleMix: mix,
+        wrap,
+        preferredVehicleCodes: preferred,
+      })
+      .onConflictDoNothing({ target: s.campaigns.contractRef })
+      .returning({ id: s.campaigns.id });
+    campaignId = row?.id ?? null;
+  }
+  if (!campaignId) return { errors: { form: "Réessayez dans un instant." } };
+
+  await createBrandContract(campaignId, { name: signerName, email: user.email });
+  redirect(`/commandes/${campaignId}`);
+}

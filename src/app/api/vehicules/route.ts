@@ -5,11 +5,14 @@ import { nextVehicleCode } from "@/lib/data";
 import { getDb, schema as s } from "@/lib/db";
 import { sendEmail } from "@/lib/email/send";
 import { esc } from "@/lib/email/templates";
+import { putFile } from "@/lib/storage";
+import { eq } from "drizzle-orm";
 
 const KINDS: Record<string, "van" | "truck"> = { Camionnette: "van", Fourgon: "van", "Camion de déménagement": "truck" };
 const KM: Record<string, number> = { "Moins de 300 km": 250, "300 à 800 km": 550, "Plus de 800 km": 900 };
 const PLATE_RE = /^[0-9A-Z]{1,3}-?[A-Z]{3}-?[0-9]{3}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -20,11 +23,24 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, errors: { form: "Connectez-vous à votre espace prestataire." } }, { status: 401 });
   }
 
-  let b: Record<string, unknown>;
+  // Formulaire avec photos (multipart) ou JSON
+  let b: Record<string, unknown> = {};
+  let photos: File[] = [];
   try {
-    b = await req.json();
+    if ((req.headers.get("content-type") ?? "").includes("multipart/form-data")) {
+      const fd = await req.formData();
+      for (const [k, v] of fd.entries()) if (typeof v === "string") b[k] = v;
+      b.gpsConsent = fd.get("gpsConsent") === "true";
+      photos = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+    } else {
+      b = await req.json();
+    }
   } catch {
     return NextResponse.json({ ok: false, errors: { form: "Requête invalide." } }, { status: 400 });
+  }
+  if (photos.length > 4) return NextResponse.json({ ok: false, errors: { photos: "4 photos maximum." } }, { status: 422 });
+  for (const f of photos) {
+    if (!PHOTO_TYPES[f.type] || f.size > 10 * 1024 * 1024) return NextResponse.json({ ok: false, errors: { photos: "Photos JPG, PNG ou WebP de 10 Mo maximum." } }, { status: 422 });
   }
 
   const data = {
@@ -80,9 +96,16 @@ export async function POST(req: Request) {
   }
   if (!created) return NextResponse.json({ ok: false, errors: { form: "Réessayez dans un instant." } }, { status: 503 });
 
-  // TODO : téléversement des photos vers DigitalOcean Spaces.
+  // Photos → DigitalOcean Spaces (ou disque local en développement)
+  if (photos.length) {
+    const keys: string[] = [];
+    for (const [i, f] of photos.entries()) {
+      keys.push(await putFile(`vehicles/${created.code}/${i + 1}.${PHOTO_TYPES[f.type]}`, new Uint8Array(await f.arrayBuffer()), f.type));
+    }
+    await db.update(s.vehicles).set({ photoKeys: keys }).where(eq(s.vehicles.code, created.code));
+  }
   const ops = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsmove.be";
-  const lines = [`Code: ${created.code}`, ...Object.entries(data).map(([k, v]) => `${k}: ${v}`), `Prestataire: ${user.email}`];
+  const lines = [`Code: ${created.code}`, ...Object.entries(data).map(([k, v]) => `${k}: ${v}`), `Photos: ${photos.length}`, `Prestataire: ${user.email}`];
   await sendEmail({
     to: ops,
     subject: `Nouveau véhicule à vérifier : ${data.model} ${data.plate} (${city})`,

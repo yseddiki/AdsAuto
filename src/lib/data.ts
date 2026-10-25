@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { getDb, schema as s } from "./db";
 import type { Campaign, FleetVehicle, Objective, Provider, Vehicle } from "./types";
-import { WEEKDAYS_SHORT, addDays, daysBetween, mondayOf, todayBrussels } from "./format";
+import { WEEKDAYS_SHORT, addDays, brusselsMidnight, daysBetween, mondayOf, todayBrussels } from "./format";
 import { DEMO_MODE } from "./config";
 
 /** Un boîtier est « en ligne » s'il a envoyé une position dans les 30 dernières minutes. */
@@ -36,6 +36,7 @@ export async function listPublicVehicles(): Promise<Vehicle[]> {
     surfaceM2: v.surfaceM2,
     status: v.status,
     gps: v.status !== "disponible",
+    photo: v.photoKeys[0] ? `/media/${v.photoKeys[0]}` : null,
   }));
 }
 
@@ -257,7 +258,41 @@ export async function getProviderView(providerId: string, day = todayBrussels())
     firstName: p.firstName,
     lastName: p.lastName,
     email: p.email,
-    vehicles: vs.map((v) => ({ id: v.id, code: v.code, model: v.model, plate: v.plate, status: v.status, gpsOnline: isOnline(v) })),
+    vehicles: await Promise.all(
+      vs.map(async (v) => {
+        const [stat] = await db.select({ km: s.dailyStats.km }).from(s.dailyStats).where(and(eq(s.dailyStats.vehicleId, v.id), eq(s.dailyStats.day, day)));
+        const pts = v.trackingDeviceId || v.gpsDeviceKeyHash
+          ? await db
+              .select({ lat: s.gpsPositions.lat, lng: s.gpsPositions.lng })
+              .from(s.gpsPositions)
+              .where(and(eq(s.gpsPositions.vehicleId, v.id), gte(s.gpsPositions.recordedAt, brusselsMidnight(day))))
+              .orderBy(asc(s.gpsPositions.recordedAt))
+              .limit(2000)
+          : [];
+        return {
+          id: v.id,
+          code: v.code,
+          model: v.model,
+          plate: v.plate,
+          status: v.status,
+          gpsOnline: isOnline(v),
+          trackingDeviceId: v.trackingDeviceId,
+          trackingMode: v.trackingMode,
+          lastSeenAt: v.lastSeenAt ? v.lastSeenAt.toISOString() : null,
+          kmToday: Math.round((stat?.km ?? 0) * 10) / 10,
+          routeToday: pts.map((p) => [p.lat, p.lng] as [number, number]),
+        };
+      }),
+    ),
+    contracts: (
+      await db
+        .select({ c: s.contracts, brand: s.brands.name })
+        .from(s.contracts)
+        .innerJoin(s.campaigns, eq(s.campaigns.id, s.contracts.campaignId))
+        .innerJoin(s.brands, eq(s.brands.id, s.campaigns.brandId))
+        .where(eq(s.contracts.providerId, providerId))
+        .orderBy(desc(s.contracts.createdAt))
+    ).map(({ c, brand }) => ({ id: c.id, reference: c.reference, status: c.status, brand, signedAt: c.signedAt ? c.signedAt.toISOString() : null })),
     active,
     todayObjectives,
     weekDone,
@@ -265,7 +300,7 @@ export async function getProviderView(providerId: string, day = todayBrussels())
     monthObjectivesDone: monthDone,
     monthObjectivesTotal: monthTotal,
     pendingOffer: offer[0]
-      ? { id: offer[0].offer.id, brand: offer[0].brand.name, duration: offer[0].offer.duration, area: offer[0].offer.area, objectives: offer[0].offer.objectivesSummary }
+      ? { id: offer[0].offer.id, brand: offer[0].brand.name, duration: offer[0].offer.duration, area: offer[0].offer.area, objectives: offer[0].offer.objectivesSummary, monthlyAmountCents: offer[0].offer.monthlyAmountCents }
       : null,
   };
 }

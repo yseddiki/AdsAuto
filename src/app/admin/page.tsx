@@ -6,6 +6,8 @@ import { requireRole } from "@/lib/auth";
 import { getDb, schema as s } from "@/lib/db";
 import { setQuoteStatus, setVehicleStatus } from "../actions";
 import { GpsKeyForm } from "./gps-key-form";
+import { CampaignsSection } from "./campaigns-section";
+import { TrackingSection } from "./tracking-section";
 
 export const metadata: Metadata = { title: "Administration" };
 export const dynamic = "force-dynamic";
@@ -57,6 +59,8 @@ export default async function AdminPage() {
           ))}
         </div>
 
+        <CampaignsSection />
+
         <section className="card flex flex-col gap-3 p-6">
           <h2 className="font-display text-2xl font-extrabold">Véhicules à vérifier</h2>
           {pending.length === 0 ? (
@@ -88,8 +92,10 @@ export default async function AdminPage() {
           )}
         </section>
 
+        <TrackingSection />
+
         <section className="card flex flex-col gap-3 p-6">
-          <h2 className="font-display text-2xl font-extrabold">Boîtiers GPS · véhicules en campagne</h2>
+          <h2 className="font-display text-2xl font-extrabold">Clés API GPS (boîtiers connectés directement)</h2>
           <p className="text-sm text-muted">Chaque boîtier envoie ses positions à <code>/api/gps</code> avec sa clé. Régénérer une clé désactive l&apos;ancienne.</p>
           <ul className="flex flex-col">
             {inCampaign.map(({ v }) => (

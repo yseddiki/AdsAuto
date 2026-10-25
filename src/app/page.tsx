@@ -7,6 +7,7 @@ import { LiveMap } from "@/components/live-map";
 import { formatObjectiveValue, isReached, nf, objectiveProgress } from "@/lib/format";
 import { showcase } from "@/lib/showcase";
 import { listPublicVehicles } from "@/lib/data";
+import { PLAN_LIST, euro } from "@/lib/plans";
 
 const STEPS = [
   { n: "1", title: "Devis en 2 minutes", text: "Vous choisissez vos communes, le nombre de véhicules et la durée. Réponse sous 24 h." },
@@ -151,6 +152,41 @@ export default async function Home() {
                 </tbody>
               </table>
             </div>
+          </div>
+        </section>
+
+        {/* PLANS */}
+        <section id="formules" className="scroll-mt-6 pb-28">
+          <div className="container-page flex flex-col gap-10">
+            <div className="flex max-w-[760px] flex-col gap-4">
+              <span className="eyebrow text-signal-ink">Formules</span>
+              <h2 className="h-display text-[clamp(34px,4vw,52px)] leading-[1.02]">Un prix par véhicule et par mois. Tout est inclus.</h2>
+              <p className="text-lg text-muted">Conception, impression, pose et retrait du flocage, suivi GPS et rapports. Contrat signé en ligne, paiement mensuel.</p>
+            </div>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-6">
+              {PLAN_LIST.map((p, i) => (
+                <div key={p.id} className={`flex flex-col gap-5 rounded-[24px] p-8 ${i === 1 ? "bg-asphalt text-surface" : "card"}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-col gap-1">
+                      <h3 className="font-display text-3xl font-black">{p.name}</h3>
+                      <span className={i === 1 ? "text-line" : "text-muted"}>{p.tagline}</span>
+                    </div>
+                    {i === 1 && <span className="rounded-full bg-signal px-3 py-1 text-xs font-bold text-asphalt">Le plus complet</span>}
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className={`font-display text-5xl font-black ${i === 1 ? "text-signal" : ""}`}>{euro(p.monthlyPriceCents)}</span>
+                    <span className={i === 1 ? "text-line" : "text-muted"}>HTVA / véhicule / mois</span>
+                  </div>
+                  <ul className="flex flex-col gap-2.5">
+                    {p.features.map((f) => (
+                      <li key={f} className="flex gap-2.5"><CheckIcon className={`mt-0.5 shrink-0 ${i === 1 ? "text-route-bright" : "text-route"}`} />{f}</li>
+                    ))}
+                  </ul>
+                  <Link href={`/commander?formule=${p.id}`} prefetch={false} className={`btn btn-lg mt-auto font-bold ${i === 1 ? "btn-signal" : "btn-dark"}`}>Commander {p.name}</Link>
+                </div>
+              ))}
+            </div>
+            <p className="text-sm text-muted">Besoin d&apos;une flotte nationale ou de plus de 20 véhicules ? <Link href="/devis" className="font-semibold text-signal-ink underline">Demandez un devis sur mesure</Link>.</p>
           </div>
         </section>
 

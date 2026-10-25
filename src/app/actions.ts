@@ -8,6 +8,8 @@ import { and, eq, inArray } from "drizzle-orm";
 import { DEMO_COOKIE, getCurrentUser, getIdentity, homeFor } from "@/lib/auth";
 import { DEMO_LOGIN } from "@/lib/config";
 import { getDb, schema as s } from "@/lib/db";
+import { createProviderContract, markCampaignPaid } from "@/lib/contracts";
+import { addDays, todayBrussels } from "@/lib/format";
 
 const str = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -79,10 +81,34 @@ export async function respondToOffer(formData: FormData) {
   const db = await getDb();
   const mine = await db.select({ id: s.vehicles.id }).from(s.vehicles).where(eq(s.vehicles.providerId, user.providerId));
   if (!mine.length) return;
-  await db
-    .update(s.offers)
-    .set({ status: accept ? "acceptee" : "refusee", respondedAt: new Date() })
-    .where(and(eq(s.offers.id, offerId), eq(s.offers.status, "proposee"), inArray(s.offers.vehicleId, mine.map((v) => v.id))));
+  const offer = await db.query.offers.findFirst({
+    where: and(eq(s.offers.id, offerId), eq(s.offers.status, "proposee"), inArray(s.offers.vehicleId, mine.map((v) => v.id))),
+  });
+  if (!offer) return;
+  if (!accept) {
+    await db.update(s.offers).set({ status: "refusee", respondedAt: new Date() }).where(eq(s.offers.id, offer.id));
+    revalidatePath("/prestataire");
+    return;
+  }
+  // Accepter = signer la convention ; l'offre passe à « acceptée » une fois signée.
+  const contract = await createProviderContract(offer.id);
+  redirect(`/contrats/${contract.id}/signer`);
+}
+
+/** Le prestataire active le suivi par l'application Traccar Client pour l'un de ses véhicules. */
+export async function enableAppTracking(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user?.providerId) redirect("/connexion");
+  const vehicleId = str(formData.get("vehicleId"), 40);
+  const db = await getDb();
+  const v = await db.query.vehicles.findFirst({ where: and(eq(s.vehicles.id, vehicleId), eq(s.vehicles.providerId, user.providerId)) });
+  if (!v || v.trackingMode === "boitier") return;
+  if (!v.trackingDeviceId) {
+    await db
+      .update(s.vehicles)
+      .set({ trackingMode: "app", trackingDeviceId: `am-${randomBytes(9).toString("base64url").toLowerCase().replace(/[^a-z0-9]/g, "x")}` })
+      .where(eq(s.vehicles.id, v.id));
+  }
   revalidatePath("/prestataire");
 }
 
@@ -128,3 +154,88 @@ export async function generateGpsKey(_prev: GpsKeyState, formData: FormData): Pr
   if (!updated.length) return { error: "Véhicule introuvable." };
   return { vehicleId, key };
 }
+
+/* ---------- Admin : campagnes ---------- */
+
+/** Paiement reçu par virement (hors Stripe). */
+export async function adminMarkPaid(formData: FormData) {
+  await requireAdmin();
+  await markCampaignPaid(str(formData.get("campaignId"), 40));
+  revalidatePath("/admin");
+}
+
+/** Flocage posé : la campagne démarre aujourd'hui pour la durée du contrat. */
+export async function adminStartCampaign(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("campaignId"), 40);
+  const db = await getDb();
+  const c = await db.query.campaigns.findFirst({ where: eq(s.campaigns.id, id) });
+  if (!c || c.status !== "en-preparation") return;
+  const start = todayBrussels();
+  await db.update(s.campaigns).set({ status: "active", startDate: start, endDate: addDays(start, c.months * 30 - 1) }).where(eq(s.campaigns.id, id));
+  revalidatePath("/admin");
+}
+
+/** Propose la campagne au prestataire d'un véhicule (il accepte et signe sa convention). */
+export async function adminProposeVehicle(formData: FormData) {
+  await requireAdmin();
+  const campaignId = str(formData.get("campaignId"), 40);
+  const code = str(formData.get("vehicleCode"), 10).toUpperCase();
+  const amount = Number(str(formData.get("monthlyAmount"), 10).replace(",", "."));
+  const objectives = str(formData.get("objectives"), 300) || "Circulation habituelle dans les zones de la campagne";
+  const db = await getDb();
+  const [c, v] = await Promise.all([
+    db.query.campaigns.findFirst({ where: eq(s.campaigns.id, campaignId) }),
+    db.query.vehicles.findFirst({ where: eq(s.vehicles.code, code) }),
+  ]);
+  if (!c || !v || !v.providerId) return;
+  await db
+    .insert(s.offers)
+    .values({
+      campaignId: c.id,
+      vehicleId: v.id,
+      duration: `${c.months} mois`,
+      area: c.cities.join(", ") || v.city,
+      objectivesSummary: objectives,
+      monthlyAmountCents: Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : null,
+    })
+    .onConflictDoNothing();
+  revalidatePath("/admin");
+}
+
+const OBJ_TYPES = ["trajet", "stationnement", "km", "passages"] as const;
+
+export async function adminAddObjective(formData: FormData) {
+  await requireAdmin();
+  const campaignId = str(formData.get("campaignId"), 40);
+  const code = str(formData.get("vehicleCode"), 10).toUpperCase();
+  const type = OBJ_TYPES.find((t) => t === formData.get("type"));
+  const period = formData.get("period") === "jour" ? "jour" : "semaine";
+  const label = str(formData.get("label"), 160);
+  const target = Number(formData.get("target"));
+  if (!type || !label || !Number.isInteger(target) || target < 1) return;
+  const unit = type === "km" ? "km" : type === "stationnement" ? "min" : type === "trajet" ? (period === "jour" ? "trajet" : "trajets") : "passages";
+  const db = await getDb();
+  const v = await db.query.vehicles.findFirst({ where: eq(s.vehicles.code, code) });
+  if (!v) return;
+  await db.insert(s.objectives).values({ campaignId, vehicleId: v.id, type, period, label, target, unit });
+  revalidatePath("/admin");
+}
+
+/** Appareil de suivi : IMEI d'un boîtier (serveur Traccar) ou identifiant de l'application. */
+export async function adminSetTracking(formData: FormData) {
+  await requireAdmin();
+  const vehicleId = str(formData.get("vehicleId"), 40);
+  const mode = formData.get("mode") === "boitier" ? "boitier" : "app";
+  let deviceId = str(formData.get("deviceId"), 40).replace(/\s+/g, "");
+  if (!deviceId && mode === "app") deviceId = `am-${randomBytes(9).toString("base64url").toLowerCase().replace(/[^a-z0-9]/g, "x")}`;
+  if (!/^[A-Za-z0-9_-]{8,40}$/.test(deviceId)) return;
+  const db = await getDb();
+  try {
+    await db.update(s.vehicles).set({ trackingMode: mode, trackingDeviceId: deviceId }).where(eq(s.vehicles.id, vehicleId));
+  } catch {
+    return; // identifiant déjà attribué à un autre véhicule
+  }
+  revalidatePath("/admin");
+}
+

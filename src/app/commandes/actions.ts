@@ -1,0 +1,44 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { and, eq } from "drizzle-orm";
+import { getCurrentUser } from "@/lib/auth";
+import { DEMO_MODE, SITE_URL, STRIPE_CONFIGURED } from "@/lib/config";
+import { markCampaignPaid } from "@/lib/contracts";
+import { getDb, schema as s } from "@/lib/db";
+import { PLANS } from "@/lib/plans";
+import { createCampaignCheckout } from "@/lib/stripe";
+
+/** Démarre le paiement d'une commande signée : Stripe Checkout, ou paiement de démonstration. */
+export async function startPayment(fd: FormData) {
+  const user = await getCurrentUser();
+  if (user?.role !== "marque" || !user.brandId) redirect("/connexion");
+  const id = String(fd.get("campaignId") ?? "");
+  const db = await getDb();
+  const camp = await db.query.campaigns.findFirst({ where: and(eq(s.campaigns.id, id), eq(s.campaigns.brandId, user.brandId)), with: { brand: true } });
+  if (!camp || camp.status !== "a-payer" || camp.paymentStatus === "paye" || !camp.plan) redirect(`/commandes/${id}`);
+
+  if (STRIPE_CONFIGURED) {
+    const session = await createCampaignCheckout({
+      campaignId: camp.id,
+      contractRef: camp.contractRef,
+      customerEmail: user.email,
+      customerId: camp.brand.stripeCustomerId,
+      planName: PLANS[camp.plan].name,
+      unitAmountCents: camp.monthlyPriceCents ?? PLANS[camp.plan].monthlyPriceCents,
+      vehicleCount: camp.vehicleCount,
+      months: camp.months,
+      successUrl: `${SITE_URL}/commandes/${camp.id}?paiement=ok&session_id={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `${SITE_URL}/commandes/${camp.id}?paiement=annule`,
+    });
+    await db.update(s.campaigns).set({ stripeCheckoutSessionId: session.id }).where(eq(s.campaigns.id, camp.id));
+    redirect(session.url!);
+  }
+
+  if (DEMO_MODE) {
+    // Sans Stripe, en démonstration : paiement simulé.
+    await markCampaignPaid(camp.id);
+    redirect(`/commandes/${camp.id}?paiement=ok`);
+  }
+  redirect(`/commandes/${camp.id}?paiement=virement`);
+}

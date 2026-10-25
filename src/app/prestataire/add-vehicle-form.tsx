@@ -14,21 +14,14 @@ export function AddVehicleForm() {
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const payload = {
-      kind: fd.get("kind"),
-      model: fd.get("model"),
-      plate: fd.get("plate"),
-      color: fd.get("color"),
-      zone: fd.get("zone"),
-      km: fd.get("km"),
-      trade: fd.get("trade"),
-      availableFrom: fd.get("availableFrom"),
-      gpsConsent: fd.get("gpsConsent") === "on",
-    };
+    fd.set("gpsConsent", fd.get("gpsConsent") === "on" ? "true" : "false");
+    const photos = fd.getAll("photos").filter((f) => f instanceof File && f.size > 0) as File[];
+    if (photos.length > 4) return setErrors({ photos: "4 photos maximum." });
+    if (photos.some((f) => f.size > 10 * 1024 * 1024)) return setErrors({ photos: "10 Mo maximum par photo." });
     setStatus("sending");
     setErrors({});
     try {
-      const res = await fetch("/api/vehicules", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      const res = await fetch("/api/vehicules", { method: "POST", body: fd });
       const json = await res.json();
       if (!json.ok) {
         setErrors(json.errors ?? { form: "Une erreur est survenue." });
@@ -71,13 +64,16 @@ export function AddVehicleForm() {
       </label>
       <label className="label">Activité<input name="trade" placeholder="ex. plombier, déménageur" className="field" /></label>
       <label className="label">Disponible à partir du<input name="availableFrom" type="date" className="field" /></label>
-      <div className="col-span-full flex items-center gap-3 rounded-[14px] border-2 border-dashed border-line bg-surface p-5 text-sm">
+      <label className="label col-span-full items-center gap-2.5 rounded-[14px] border-2 border-dashed border-line bg-surface p-6 text-center">
         <CameraIcon />
-        <span><strong>Photos du véhicule (4 côtés)</strong> : notre équipe vous les demandera par e-mail lors de la vérification.</span>
-      </div>
+        Photos du véhicule (jusqu&apos;à 4 : avant, arrière, deux côtés)
+        <span className="font-normal text-muted">JPG, PNG ou WebP, 10 Mo maximum par photo</span>
+        <input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp" className="text-sm font-normal" />
+        {err("photos")}
+      </label>
       <label className="col-span-full flex items-start gap-2.5 text-sm">
         <input type="checkbox" name="gpsConsent" className="mt-0.5 size-5 accent-asphalt" />
-        J&apos;accepte l&apos;installation d&apos;un boîtier GPS Adsmove pendant la durée des campagnes.
+        J&apos;accepte que le véhicule soit suivi par GPS pendant les campagnes (application sur mon téléphone ou boîtier installé par Adsmove).
       </label>
       {errors.gpsConsent && <span className="col-span-full -mt-2 text-sm font-semibold text-danger">{errors.gpsConsent}</span>}
       {errors.form && <p className="col-span-full rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-danger" role="alert">{errors.form}</p>}

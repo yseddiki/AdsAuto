@@ -9,7 +9,10 @@ import { requireRole } from "@/lib/auth";
 import { getProviderView } from "@/lib/data";
 import { formatObjectiveValue, frDay, isReached } from "@/lib/format";
 import type { VehicleStatus } from "@/lib/types";
-import { respondToOffer } from "../actions";
+import { enableAppTracking, respondToOffer } from "../actions";
+import { LiveMap } from "@/components/live-map";
+import { SITE_URL } from "@/lib/config";
+import { euro } from "@/lib/plans";
 import { AddVehicleForm } from "./add-vehicle-form";
 
 export const metadata: Metadata = { title: "Espace prestataire" };
@@ -23,7 +26,8 @@ const STATUS: Record<VehicleStatus, { label: string; cls: string }> = {
   refuse: { label: "Refusé", cls: "bg-danger-soft text-danger" },
 };
 
-export default async function ProviderSpace() {
+export default async function ProviderSpace({ searchParams }: { searchParams: Promise<{ contrat?: string; signature?: string }> }) {
+  const { contrat, signature } = await searchParams;
   const user = await requireRole("prestataire", "/prestataire");
   const p = user.providerId ? await getProviderView(user.providerId) : null;
   if (!p) return null;
@@ -63,6 +67,9 @@ export default async function ProviderSpace() {
           </div>
           <Link href="#ajouter" className="btn btn-signal min-h-12 font-bold"><PlusIcon />Ajouter un véhicule</Link>
         </div>
+
+        {contrat === "signe" && <p className="rounded-xl bg-route-soft p-4 font-semibold text-route">Convention signée, merci ! Nous vous contactons pour planifier la pose du flocage.</p>}
+        {signature && signature !== "signing_complete" && <p className="rounded-xl bg-signal-soft p-4 text-signal-ink">La signature n&apos;a pas été finalisée. Vous pouvez la reprendre depuis « Campagnes ».</p>}
 
         {p.active ? (
           <div className="flex flex-wrap items-start gap-5">
@@ -133,20 +140,70 @@ export default async function ProviderSpace() {
         )}
 
         <section id="vehicules" className="card flex scroll-mt-6 flex-col gap-3 rounded-[20px] p-6">
-          <h2 className="font-display text-[22px] font-extrabold">Mes véhicules</h2>
-          {p.vehicles.length === 0 ? (
-            <p className="text-muted">Aucun véhicule pour l&apos;instant.</p>
-          ) : (
+          <h2 className="font-display text-[22px] font-extrabold">Mes véhicules et leur suivi GPS</h2>
+          {p.vehicles.length === 0 && <p className="text-muted">Aucun véhicule pour l&apos;instant : ajoutez-en un ci-dessous.</p>}
+          {p.vehicles.map((v) => (
+            <article key={v.id} className="flex flex-col gap-3 border-t border-line-soft pt-4 first-of-type:border-0 first-of-type:pt-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span><strong>{v.model}</strong>{v.plate ? ` · ${v.plate}` : ""} <span className="text-sm text-muted">({v.code})</span></span>
+                <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${STATUS[v.status].cls}`}>{STATUS[v.status].label}</span>
+              </div>
+              {v.status !== "refuse" &&
+                (v.trackingMode === "boitier" ? (
+                  <p className="text-sm text-muted">Suivi par boîtier GPS installé{v.lastSeenAt ? ` · dernière position ${new Date(v.lastSeenAt).toLocaleString("fr-BE", { timeZone: "Europe/Brussels" })}` : ""}.</p>
+                ) : v.trackingDeviceId ? (
+                  <div className="flex flex-wrap gap-4 rounded-2xl bg-surface p-4">
+                    <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2 text-sm">
+                      <strong className="text-base">Suivi par téléphone (Traccar Client)</strong>
+                      <ol className="list-decimal space-y-1 pl-5">
+                        <li>Installez l&apos;app gratuite <strong>Traccar Client</strong> (App Store / Google Play).</li>
+                        <li>Dans les réglages : <em>Server URL</em> = <code className="rounded bg-raised px-1.5 py-0.5 select-all">{SITE_URL}/api/traccar/osmand</code></li>
+                        <li><em>Device identifier</em> = <code className="rounded bg-raised px-1.5 py-0.5 font-bold select-all">{v.trackingDeviceId}</code></li>
+                        <li>Précision : haute · Fréquence : 30 s · puis activez le service au départ.</li>
+                      </ol>
+                      <div className="mt-1 flex flex-wrap gap-4">
+                        <span className={v.gpsOnline ? "font-semibold text-route" : "font-semibold text-muted"}>{v.gpsOnline ? "● Suivi actif" : "○ En attente de positions"}</span>
+                        <span>Aujourd&apos;hui : <strong>{v.kmToday} km</strong></span>
+                        {v.lastSeenAt && <span className="text-muted">Dernière position : {new Date(v.lastSeenAt).toLocaleTimeString("fr-BE", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit" })}</span>}
+                      </div>
+                    </div>
+                    {v.routeToday.length > 0 && (
+                      <div className="min-w-0 flex-[1_1_320px]">
+                        <LiveMap animate={false} height={240} zoom={13} fleet={[{ vehicleId: v.code, label: v.model, driver: `${p.firstName} ${p.lastName}`, online: v.gpsOnline, location: "", kmToday: v.kmToday, route: v.routeToday }]} />
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <form action={enableAppTracking} className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-4 text-sm">
+                    <input type="hidden" name="vehicleId" value={v.id} />
+                    <span className="flex-1">Suivez ce véhicule avec votre téléphone : pas de boîtier à installer.</span>
+                    <button className="btn btn-dark min-h-10 px-4 text-sm">Activer le suivi par téléphone</button>
+                  </form>
+                ))}
+            </article>
+          ))}
+        </section>
+
+        {p.contracts.length > 0 && (
+          <section className="card flex flex-col gap-3 rounded-[20px] p-6">
+            <h2 className="font-display text-[22px] font-extrabold">Mes conventions</h2>
             <ul className="flex flex-col">
-              {p.vehicles.map((v) => (
-                <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft py-3 last:border-0">
-                  <span><strong>{v.model}</strong>{v.plate ? ` · ${v.plate}` : ""} <span className="text-sm text-muted">({v.code})</span></span>
-                  <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${STATUS[v.status].cls}`}>{STATUS[v.status].label}</span>
+              {p.contracts.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft py-3 last:border-0">
+                  <span><strong>{c.brand}</strong> <span className="text-sm text-muted">· {c.reference}</span></span>
+                  <span className="flex items-center gap-3">
+                    {c.status === "a-signer" ? (
+                      <Link href={`/contrats/${c.id}/signer`} prefetch={false} className="btn btn-signal min-h-9 px-3 text-sm font-bold">Signer</Link>
+                    ) : (
+                      <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${c.status === "signe" ? "bg-route-soft text-route" : "bg-danger-soft text-danger"}`}>{c.status === "signe" ? "Signée" : "Refusée"}</span>
+                    )}
+                    <a href={`/contrats/${c.id}/pdf`} className="text-sm font-semibold text-signal-ink underline">PDF</a>
+                  </span>
                 </li>
               ))}
             </ul>
-          )}
-        </section>
+          </section>
+        )}
 
         {p.pendingOffer && (
           <section id="contrats" className="flex scroll-mt-6 flex-wrap items-center justify-between gap-5 rounded-[20px] bg-signal p-6">
@@ -154,13 +211,14 @@ export default async function ProviderSpace() {
               <span className="eyebrow">Nouvelle campagne proposée</span>
               <h2 className="font-display text-[26px] leading-[30px] font-black">{p.pendingOffer.brand} · {p.pendingOffer.duration} · {p.pendingOffer.area}</h2>
               <span>Objectifs : {p.pendingOffer.objectives}.</span>
+              {p.pendingOffer.monthlyAmountCents && <span className="font-bold">Rémunération : {euro(p.pendingOffer.monthlyAmountCents)} par mois</span>}
             </div>
             <form action={respondToOffer} className="flex flex-wrap gap-2.5">
               <input type="hidden" name="offerId" value={p.pendingOffer.id} />
               <button type="submit" name="decision" value="refuse" className="btn btn-lg btn-outline-dark">Refuser</button>
-              <button type="submit" name="decision" value="accept" className="btn btn-lg btn-dark font-bold">Accepter</button>
+              <button type="submit" name="decision" value="accept" className="btn btn-lg btn-dark font-bold">Accepter et signer</button>
             </form>
-            <p className="w-full text-sm">Après acceptation, le contrat avec les objectifs vous est envoyé pour signature électronique.</p>
+            <p className="w-full text-sm">« Accepter » ouvre la convention à signer en ligne. La campagne démarre à la pose du flocage, à nos frais.</p>
           </section>
         )}
 

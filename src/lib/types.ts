@@ -14,6 +14,8 @@ export interface Vehicle {
   surfaceM2: number;
   status: VehicleStatus;
   gps: boolean;
+  /** Première photo (URL interne), si le prestataire en a envoyé */
+  photo: string | null;
 }
 
 export type LatLng = [number, number];
@@ -81,6 +83,20 @@ export interface ProviderVehicle {
   plate: string | null;
   status: VehicleStatus;
   gpsOnline: boolean;
+  trackingDeviceId: string | null;
+  trackingMode: "app" | "boitier" | null;
+  lastSeenAt: string | null;
+  kmToday: number;
+  /** Positions du jour (pour la carte de suivi) */
+  routeToday: LatLng[];
+}
+
+export interface ProviderContract {
+  id: string;
+  reference: string;
+  status: "a-signer" | "signe" | "refuse" | "annule";
+  brand: string;
+  signedAt: string | null;
 }
 
 export interface Provider {
@@ -101,5 +117,6 @@ export interface Provider {
   weekTotal: number;
   monthObjectivesDone: number;
   monthObjectivesTotal: number;
-  pendingOffer: { id: string; brand: string; duration: string; area: string; objectives: string } | null;
+  pendingOffer: { id: string; brand: string; duration: string; area: string; objectives: string; monthlyAmountCents: number | null } | null;
+  contracts: ProviderContract[];
 }

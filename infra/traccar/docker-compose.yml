@@ -1,0 +1,18 @@
+# Serveur Traccar pour les boîtiers GPS (Teltonika…), sur un Droplet DigitalOcean.
+# Les positions sont renvoyées à Adsmove (/api/traccar/forward), voir conf/traccar.xml.
+# L'application mobile Traccar Client n'a PAS besoin de ce serveur : elle parle directement à adsmove.be.
+#
+#   docker compose up -d        → interface web sur http://<ip-du-droplet>:8082
+services:
+  traccar:
+    # Épinglez la version installée après le premier démarrage (ex. traccar/traccar:6.x.y)
+    image: traccar/traccar:latest
+    restart: unless-stopped
+    ports:
+      - "8082:8082"         # interface web Traccar (à protéger : pare-feu / mot de passe admin)
+      - "5027:5027/tcp"     # Teltonika
+      - "5027:5027/udp"
+    volumes:
+      - ./conf/traccar.xml:/opt/traccar/conf/traccar.xml:ro
+      - ./data:/opt/traccar/data
+      - ./logs:/opt/traccar/logs

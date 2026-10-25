@@ -22,6 +22,7 @@ export function DemoBanner() {
 
 const NAV = [
   { href: "/vehicules", label: "Véhicules en ligne" },
+  { href: "/#formules", label: "Formules" },
   { href: "/#marques", label: "Marques" },
   { href: "/#prestataires", label: "Prestataires" },
   { href: "/#tracking", label: "Tracking" },

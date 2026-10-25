@@ -91,6 +91,81 @@ services:
         type: SECRET
         scope: RUN_TIME
 
+      # Formules : prix HTVA par véhicule et par mois (en euros)
+      - key: PLAN_ESSENTIEL_EUR
+        value: "249"
+        scope: RUN_AND_BUILD_TIME
+      - key: PLAN_PRO_EUR
+        value: "349"
+        scope: RUN_AND_BUILD_TIME
+      - key: WRAP_DELAY_DAYS
+        value: "21"
+        scope: RUN_TIME
+
+      # Société (reprise dans les contrats)
+      - key: COMPANY_LEGAL_FORM
+        value: "SRL"
+        scope: RUN_TIME
+      - key: COMPANY_ADDRESS
+        type: SECRET
+        scope: RUN_TIME
+      - key: COMPANY_VAT
+        type: SECRET
+        scope: RUN_TIME
+      - key: COMPANY_SIGNATORY
+        value: Youssef Seddiki
+        scope: RUN_TIME
+
+      # DigitalOcean Spaces (contrats PDF, photos des véhicules)
+      - key: SPACES_ENDPOINT
+        value: https://ams3.digitaloceanspaces.com
+        scope: RUN_TIME
+      - key: SPACES_REGION
+        value: ams3
+        scope: RUN_TIME
+      - key: SPACES_BUCKET
+        value: adsmove-files
+        scope: RUN_TIME
+      - key: SPACES_KEY
+        type: SECRET
+        scope: RUN_TIME
+      - key: SPACES_SECRET
+        type: SECRET
+        scope: RUN_TIME
+
+      # Stripe
+      - key: STRIPE_SECRET_KEY
+        type: SECRET
+        scope: RUN_TIME
+      - key: STRIPE_WEBHOOK_SECRET
+        type: SECRET
+        scope: RUN_TIME
+
+      # DocuSign (JWT)
+      - key: DOCUSIGN_ENV
+        value: demo
+        scope: RUN_TIME
+      - key: DOCUSIGN_INTEGRATION_KEY
+        type: SECRET
+        scope: RUN_TIME
+      - key: DOCUSIGN_USER_ID
+        type: SECRET
+        scope: RUN_TIME
+      - key: DOCUSIGN_ACCOUNT_ID
+        type: SECRET
+        scope: RUN_TIME
+      - key: DOCUSIGN_PRIVATE_KEY
+        type: SECRET
+        scope: RUN_TIME
+      - key: DOCUSIGN_HMAC_SECRET
+        type: SECRET
+        scope: RUN_TIME
+
+      # Traccar (renvoi des positions des boîtiers par le serveur Traccar)
+      - key: TRACCAR_FORWARD_SECRET
+        type: SECRET
+        scope: RUN_TIME
+
 domains:
   - domain: adsmove.be
     type: PRIMARY

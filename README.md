@@ -10,13 +10,29 @@ Adsmove relie des **prestataires** (artisans, livreurs, agences de déménagemen
 | --- | --- | --- |
 | `/` | public | Accueil (l'aperçu « tracking » est un exemple illustratif) |
 | `/vehicules` | public | Galerie des véhicules validés, filtres type / ville / disponibilité |
-| `/devis` | public | Demande de devis → enregistrée en base + e-mails |
+| `/#formules` | public | Formules Essentiel (suivi par l'app du chauffeur) et Pro GPS (boîtier), prix par véhicule et par mois |
+| `/commander` | marque | Commande : formule, zones, nombre de véhicules (et véhicules souhaités), durée, société |
+| `/commandes/[id]` | marque | Suivi de commande : signer le contrat → payer (Stripe) → flocage → campagne active |
+| `/contrats/[id]/signer` · `/pdf` | parties au contrat | Signature (DocuSign intégré, ou signature électronique simple) · PDF du contrat, signé s'il l'est |
+| `/devis` | public | Demande de devis sur mesure → enregistrée en base + e-mails |
 | `/connexion`, `/inscription`, `/espace` | — | Connexion (Auth0 ou démo), choix du rôle à la première connexion, redirection vers son espace |
 | `/marque` | marque | Tableau de bord : KPI de la semaine, carte des véhicules, objectifs du contrat, km/jour, contrat |
 | `/marque/rapport` | marque | Dernier rapport hebdomadaire (même contenu que l'e-mail du lundi) |
-| `/prestataire` | prestataire | Objectifs du jour, statistiques, véhicule floqué, mes véhicules, campagne proposée (accepter / refuser), ajout de véhicule |
-| `/admin` | admin | Validation des véhicules, clés des boîtiers GPS, suivi des demandes de devis |
+| `/prestataire` | prestataire | Objectifs du jour, véhicules avec suivi GPS par téléphone (Traccar Client) et carte du jour, campagne proposée → convention à signer, conventions signées, ajout de véhicule avec photos |
+| `/admin` | admin | Commandes et campagnes (paiement par virement, démarrage, véhicules proposés, objectifs), validation des véhicules, appareils de suivi, demandes de devis |
 | `/apercu-emails/{prestataire,marque,objectif-atteint}` | mode démo | Aperçu des e-mails sur les données d'exemple |
+
+## Mise en route de l'infrastructure
+
+Voir **[INFRA.md](INFRA.md)** : DigitalOcean (app, PostgreSQL, Spaces), domaine Infomaniak, Auth0, Stripe, DocuSign, SendGrid, Traccar — étape par étape, avec les variables à renseigner.
+
+## Parcours de commande
+
+1. La marque choisit sa formule et ses zones sur `/commander` → une campagne « à signer » et son contrat PDF sont créés.
+2. Signature : DocuSign (intégré au site) si configuré, sinon signature électronique simple (nom saisi + case, certificat avec date, IP et empreinte du document ajouté au PDF).
+3. Paiement : abonnement mensuel Stripe (carte, Bancontact, SEPA) limité à la durée du contrat. Webhook `/api/stripe/webhook`.
+4. Adsmove propose la campagne aux prestataires depuis l'admin ; chacun accepte et signe sa convention, son véhicule rejoint la campagne.
+5. Flocage posé → l'admin démarre la campagne ; le suivi GPS alimente le tableau de bord et les rapports.
 
 ## Données (Postgres + Drizzle)
 
@@ -40,7 +56,11 @@ Configuration Auth0 : créer une application **Regular Web Application**, puis
 
 ## GPS
 
-Chaque boîtier envoie ses positions avec la clé générée dans `/admin` :
+Trois entrées, une seule logique de traitement (`src/lib/gps.ts`) :
+
+- **Application Traccar Client** (téléphone du chauffeur) → `/api/traccar/osmand` (protocole OsmAnd, paramètres d'URL ou JSON), identifiant `am-…` du véhicule.
+- **Boîtiers via serveur Traccar** → `/api/traccar/forward?secret=…` (`forward.type=json`), véhicule retrouvé par l'IMEI. Docker : `infra/traccar/`.
+- **API directe** avec une clé générée dans `/admin` :
 
 ```bash
 curl -X POST https://adsmove.be/api/gps \
@@ -89,8 +109,10 @@ La carte utilise les tuiles OpenStreetMap ; pour du trafic réel, prendre un fou
 - [x] Auth0 : comptes marque / prestataire / admin
 - [x] Postgres : véhicules, campagnes, objectifs, statistiques, positions GPS, devis
 - [x] API GPS + validation automatique des objectifs « km »
+- [x] Formules, commande en ligne, contrat PDF, signature DocuSign / simple, paiement Stripe
+- [x] DigitalOcean Spaces : contrats et photos des véhicules
+- [x] Traccar : application mobile et boîtiers ; admin des campagnes, propositions, objectifs
 - [ ] Objectifs trajet / stationnement / passages : zones géographiques et détection automatique
-- [ ] Création des campagnes et objectifs depuis `/admin` (aujourd'hui : en base)
-- [ ] DigitalOcean Spaces : photos des véhicules, visuels de flocage, PDF signés
-- [ ] DocuSign : envoi du contrat à la signature après acceptation, webhook « signé »
+- [ ] Faire relire les modèles de contrat (`src/lib/contract-pdf.ts`) par un juriste
+- [ ] Retirer les données de démonstration avant les premiers vrais clients
 - [ ] Metricool : marque Adsmove pour publier les campagnes sur les réseaux

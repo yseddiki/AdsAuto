@@ -20,7 +20,13 @@ import {
 export const roleEnum = pgEnum("role", ["marque", "prestataire", "admin"]);
 export const vehicleKindEnum = pgEnum("vehicle_kind", ["van", "truck"]);
 export const vehicleStatusEnum = pgEnum("vehicle_status", ["en-verification", "disponible", "en-campagne", "bientot", "refuse"]);
-export const campaignStatusEnum = pgEnum("campaign_status", ["brouillon", "a-signer", "active", "terminee"]);
+export const campaignStatusEnum = pgEnum("campaign_status", ["brouillon", "a-signer", "active", "terminee", "a-payer", "en-preparation", "annulee"]);
+export const planEnum = pgEnum("plan", ["essentiel", "pro"]);
+export const trackingModeEnum = pgEnum("tracking_mode", ["app", "boitier"]);
+export const paymentStatusEnum = pgEnum("payment_status", ["en-attente", "paye", "impaye", "annule"]);
+export const contractKindEnum = pgEnum("contract_kind", ["marque", "prestataire"]);
+export const contractStatusEnum = pgEnum("contract_status", ["a-signer", "signe", "refuse", "annule"]);
+export const signatureProviderEnum = pgEnum("signature_provider", ["docusign", "simple"]);
 export const objectiveTypeEnum = pgEnum("objective_type", ["trajet", "stationnement", "km", "passages"]);
 export const objectivePeriodEnum = pgEnum("objective_period", ["jour", "semaine"]);
 export const offerStatusEnum = pgEnum("offer_status", ["proposee", "acceptee", "refusee"]);
@@ -43,6 +49,9 @@ export const brands = pgTable("brands", {
   ownerUserId: uuid("owner_user_id").references(() => users.id, { onDelete: "set null" }),
   name: text("name").notNull(),
   phone: text("phone"),
+  vatNumber: text("vat_number"),
+  address: text("address"),
+  stripeCustomerId: text("stripe_customer_id"),
   createdAt: createdAt(),
 });
 
@@ -77,6 +86,9 @@ export const vehicles = pgTable(
     photoKeys: text("photo_keys").array().notNull().default(sql`'{}'::text[]`),
     /** Empreinte SHA-256 de la clé secrète du boîtier GPS (jamais la clé en clair). */
     gpsDeviceKeyHash: text("gps_device_key_hash").unique(),
+    /** Identifiant de l'appareil de suivi : celui saisi dans l'app Traccar Client, ou l'IMEI du boîtier. */
+    trackingDeviceId: text("tracking_device_id").unique(),
+    trackingMode: trackingModeEnum("tracking_mode"),
     gpsOnline: boolean("gps_online").notNull().default(false),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
     lastLocationLabel: text("last_location_label"),
@@ -102,8 +114,52 @@ export const campaigns = pgTable("campaigns", {
   reportRecipients: text("report_recipients").array().notNull().default(sql`'{}'::text[]`),
   targetCommunes: text("target_communes").array().notNull().default(sql`'{}'::text[]`),
   zones: jsonb("zones").$type<Zone[]>().notNull().default([]),
+  /* Commande */
+  plan: planEnum("plan"),
+  vehicleCount: integer("vehicle_count").notNull().default(0),
+  months: integer("months").notNull().default(3),
+  /** Prix mensuel par véhicule, HTVA, en centimes */
+  monthlyPriceCents: integer("monthly_price_cents"),
+  cities: text("cities").array().notNull().default(sql`'{}'::text[]`),
+  vehicleMix: text("vehicle_mix"),
+  wrap: text("wrap"),
+  preferredVehicleCodes: text("preferred_vehicle_codes").array().notNull().default(sql`'{}'::text[]`),
+  wrapDeadline: date("wrap_deadline"),
+  /* Paiement (Stripe) */
+  paymentStatus: paymentStatusEnum("payment_status").notNull().default("en-attente"),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  stripeCheckoutSessionId: text("stripe_checkout_session_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
   createdAt: createdAt(),
 });
+
+/** Contrat à signer (marque ou prestataire), via DocuSign ou signature électronique simple. */
+export const contracts = pgTable(
+  "contracts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: contractKindEnum("kind").notNull(),
+    reference: text("reference").notNull().unique(),
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    offerId: uuid("offer_id").references(() => offers.id, { onDelete: "set null" }),
+    brandId: uuid("brand_id").references(() => brands.id, { onDelete: "cascade" }),
+    providerId: uuid("provider_id").references(() => providers.id, { onDelete: "cascade" }),
+    status: contractStatusEnum("status").notNull().default("a-signer"),
+    signerName: text("signer_name").notNull(),
+    signerEmail: text("signer_email").notNull(),
+    signatureProvider: signatureProviderEnum("signature_provider"),
+    docusignEnvelopeId: text("docusign_envelope_id").unique(),
+    pdfKey: text("pdf_key").notNull(),
+    signedPdfKey: text("signed_pdf_key"),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    /** Preuve de la signature simple : IP, navigateur, nom saisi */
+    signatureEvidence: jsonb("signature_evidence").$type<Record<string, string>>(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("contracts_campaign_idx").on(t.campaignId)],
+);
 
 export const campaignVehicles = pgTable(
   "campaign_vehicles",
@@ -255,6 +311,11 @@ export const objectivesRelations = relations(objectives, ({ one, many }) => ({
 }));
 export const objectiveProgressRelations = relations(objectiveProgress, ({ one }) => ({
   objective: one(objectives, { fields: [objectiveProgress.objectiveId], references: [objectives.id] }),
+}));
+export const contractsRelations = relations(contracts, ({ one }) => ({
+  campaign: one(campaigns, { fields: [contracts.campaignId], references: [campaigns.id] }),
+  brand: one(brands, { fields: [contracts.brandId], references: [brands.id] }),
+  provider: one(providers, { fields: [contracts.providerId], references: [providers.id] }),
 }));
 export const offersRelations = relations(offers, ({ one }) => ({
   campaign: one(campaigns, { fields: [offers.campaignId], references: [campaigns.id] }),

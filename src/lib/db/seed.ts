@@ -15,6 +15,8 @@ export const DEMO_SUBS = { marque: "demo|marque", prestataire: "demo|prestataire
 
 /** Clé GPS du véhicule démo V001 (pour tester /api/gps). Uniquement sur les données de démonstration. */
 export const DEMO_GPS_KEY = "gps_demo_master04";
+/** Identifiant Traccar Client du véhicule démo V001 (pour tester /api/traccar/osmand). */
+export const DEMO_TRACKING_ID = "am-demo-karim01";
 
 function rng(seed: number) {
   let x = seed;
@@ -108,11 +110,11 @@ export async function seedDemo(db: DB, now = new Date()) {
       V009: { model: "Peugeot Boxer", kind: "van", trade: "Menuisier", ownerLabel: "Nadia B.", providerId: nadia.id, city: "Bruxelles", status: "en-campagne" },
     };
     const vehicleValues: (typeof s.vehicles.$inferInsert)[] = [];
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 72; i++) {
       const code = `V${String(i + 1).padStart(3, "0")}`;
       const kind = i % 4 === 1 ? "truck" : "van";
       const roll = r();
-      const status = roll < 0.62 ? "disponible" : roll < 0.9 ? "en-campagne" : "bientot";
+      const status = roll < 0.78 ? "disponible" : roll < 0.93 ? "en-campagne" : "bientot";
       const km = kind === "truck" ? 700 + Math.round(r() * 600) : 350 + Math.round(r() * 700);
       vehicleValues.push({
         code,
@@ -120,7 +122,7 @@ export async function seedDemo(db: DB, now = new Date()) {
         model: kind === "truck" ? pick(TRUCK_MODELS) : pick(VAN_MODELS),
         trade: kind === "truck" ? "Agence de déménagement" : pick(TRADES),
         ownerLabel: kind === "truck" ? pick(MOVERS) : `${pick(FIRST)} ${String.fromCharCode(65 + Math.floor(r() * 26))}.`,
-        city: i < 18 ? (i % 2 === 0 ? "Bruxelles" : pick(CITIES)) : pick(CITIES),
+        city: i < 24 ? (i % 2 === 0 ? "Bruxelles" : pick(CITIES)) : pick(CITIES),
         kmPerWeek: Math.round(km / 10) * 10,
         surfaceM2: kind === "truck" ? 18 + Math.round(r() * 4) : 6 + Math.round(r() * 3),
         status,
@@ -143,6 +145,15 @@ export async function seedDemo(db: DB, now = new Date()) {
         endDate: end,
         signedAt: new Date(`${addDays(start, -4)}T10:12:00Z`),
         reportRecipients: ["demo-marque@adsmove.be"],
+        plan: "pro",
+        vehicleCount: 6,
+        months: 3,
+        monthlyPriceCents: 34900,
+        cities: ["Bruxelles"],
+        vehicleMix: "Mixte",
+        wrap: "Flocage complet",
+        paymentStatus: "paye",
+        paidAt: new Date(`${addDays(start, -3)}T09:00:00Z`),
         targetCommunes: BXL_COMMUNES,
         zones: [
           { name: "Bruxelles-Centre", center: P.grandPlace, radiusM: 900 },
@@ -173,6 +184,8 @@ export async function seedDemo(db: DB, now = new Date()) {
           lastSeenAt: f.online ? now : new Date(now.getTime() - 2 * 3600_000),
           lastLocationLabel: f.location,
           gpsDeviceKeyHash: f.code === "V001" ? createHash("sha256").update(DEMO_GPS_KEY).digest("hex") : null,
+          trackingMode: f.code === "V002" ? "boitier" : "app",
+          trackingDeviceId: f.code === "V001" ? DEMO_TRACKING_ID : `am-demo-${f.code.toLowerCase()}`,
         })
         .where(eq(s.vehicles.id, byCode[f.code].id));
     }
@@ -243,7 +256,7 @@ export async function seedDemo(db: DB, now = new Date()) {
     /* Campagne proposée au prestataire démo */
     const [lumenCamp] = await tx
       .insert(s.campaigns)
-      .values({ brandId: lumen.id, name: "Lancement Café Lumen", contractRef: `AM-${year}-021`, status: "a-signer", startDate: addDays(end, 1), endDate: addDays(end, 91) })
+      .values({ brandId: lumen.id, name: "Lancement Café Lumen", contractRef: `AM-${year}-021`, status: "en-preparation", startDate: addDays(end, 1), endDate: addDays(end, 91), plan: "essentiel", vehicleCount: 4, months: 3, monthlyPriceCents: 24900, cities: ["Bruxelles", "Louvain"], paymentStatus: "paye" })
       .returning();
     await tx.insert(s.offers).values({
       campaignId: lumenCamp.id,

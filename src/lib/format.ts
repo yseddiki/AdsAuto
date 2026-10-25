@@ -44,3 +44,10 @@ export function frDay(day: string, opts: Intl.DateTimeFormatOptions = { day: "nu
 }
 
 export const WEEKDAYS_SHORT = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+
+/** Instant de minuit (heure de Bruxelles) pour un jour AAAA-MM-JJ. */
+export function brusselsMidnight(day: string): Date {
+  const utcMidnight = new Date(`${day}T00:00:00Z`);
+  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Brussels", hour: "2-digit", hour12: false }).format(utcMidnight));
+  return new Date(utcMidnight.getTime() - (h % 24) * 3_600_000);
+}
