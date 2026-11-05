@@ -4,6 +4,7 @@
  *   2. npm run db:purge-demo -- --confirm     (avec DATABASE_URL de production)
  *
  * Données de démo = comptes « demo|… », marques sans compte réel, prestataires sans compte,
+ * prospects / floqueurs aux adresses « .example », propositions « demo-… »,
  * et tout ce qui leur est rattaché (véhicules, campagnes, contrats, positions…).
  */
 import fs from "node:fs";
@@ -20,6 +21,10 @@ const SQL = {
       (select count(*) from campaigns c join brands b on b.id = c.brand_id left join users u on u.id = b.owner_user_id
         where b.owner_user_id is null or u.auth_sub like 'demo|%')::int as campaigns`,
   purge: [
+    // Outil de vente : prospects, propositions et floqueurs d'exemple (adresses en .example, jeton « demo-… »)
+    `delete from proposals where token like 'demo-%' or prospect_id in (select id from prospects where email like '%.example' or brand_id in (select b.id from brands b left join users u on u.id = b.owner_user_id where b.owner_user_id is null or u.auth_sub like 'demo|%'))`,
+    `delete from prospects where email like '%.example' or brand_id in (select b.id from brands b left join users u on u.id = b.owner_user_id where b.owner_user_id is null or u.auth_sub like 'demo|%')`,
+    `delete from wrappers where email like '%.example'`,
     `delete from campaigns where brand_id in (select b.id from brands b left join users u on u.id = b.owner_user_id where b.owner_user_id is null or u.auth_sub like 'demo|%')`,
     `delete from brands where id in (select b.id from brands b left join users u on u.id = b.owner_user_id where b.owner_user_id is null or u.auth_sub like 'demo|%')`,
     `delete from vehicles where id in (select v.id from vehicles v left join providers p on p.id = v.provider_id left join users u on u.id = p.user_id where p.id is null or p.user_id is null or u.auth_sub like 'demo|%')`,

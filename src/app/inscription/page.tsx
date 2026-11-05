@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { getCurrentUser, homeFor } from "@/lib/auth";
+import { getCurrentUser, homeFor, safeNext } from "@/lib/auth";
 import { SignupForm } from "./signup-form";
 
 export const metadata: Metadata = { title: "Créer mon espace" };
 export const dynamic = "force-dynamic";
 
-export default async function InscriptionPage() {
+export default async function InscriptionPage({ searchParams }: { searchParams: Promise<{ next?: string; role?: string }> }) {
+  const { next, role } = await searchParams;
+  const dest = safeNext(next, "");
   const user = await getCurrentUser();
-  if (!user) redirect("/connexion?next=/inscription");
-  if (user.role) redirect(homeFor(user.role));
+  if (!user) redirect(`/connexion?next=${encodeURIComponent(`/inscription${dest ? `?next=${encodeURIComponent(dest)}` : role === "prestataire" ? "?role=prestataire" : ""}`)}`);
+  if (user.role) redirect(dest || homeFor(user.role));
 
   return (
     <>
@@ -21,7 +23,7 @@ export default async function InscriptionPage() {
             <h1 className="h-display text-4xl">Bienvenue sur Adsmove</h1>
             <p className="text-muted">Connecté avec {user.email}. Dites-nous qui vous êtes pour ouvrir le bon espace.</p>
           </div>
-          <SignupForm />
+          <SignupForm next={dest} initialKind={role === "prestataire" ? "prestataire" : "marque"} />
         </div>
       </main>
       <SiteFooter />

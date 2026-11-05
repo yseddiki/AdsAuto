@@ -8,6 +8,7 @@ import { formatObjectiveValue, isReached, nf, objectiveProgress } from "@/lib/fo
 import { showcase } from "@/lib/showcase";
 import { listPublicVehicles } from "@/lib/data";
 import { PLAN_LIST, euro } from "@/lib/plans";
+import { COMPANY, SITE_URL } from "@/lib/config";
 
 const STEPS = [
   { n: "1", title: "Devis en 2 minutes", text: "Vous choisissez vos communes, le nombre de véhicules et la durée. Réponse sous 24 h." },
@@ -25,6 +26,27 @@ const COMPARE: [string, string, string, string][] = [
 
 export const dynamic = "force-dynamic";
 
+/** Données structurées Organization (schema.org). Les valeurs encore à compléter (entre crochets) sont omises. */
+function organizationJsonLd() {
+  const known = (v: string) => (v && !v.startsWith("[") ? v : undefined);
+  const url = SITE_URL.replace(/\/$/, "");
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: COMPANY.name,
+    url,
+    logo: `${url}/favicon.svg`,
+    email: COMPANY.email,
+    slogan: "La pub qui roule. Chaque kilomètre prouvé.",
+    description:
+      "Publicité mobile en Belgique : camionnettes d'artisans et camions de déménagement floqués, suivi GPS de chaque kilomètre et rapport hebdomadaire.",
+    areaServed: { "@type": "Country", name: "Belgique" },
+    address: known(COMPANY.address) ? { "@type": "PostalAddress", streetAddress: COMPANY.address, addressCountry: "BE" } : undefined,
+    vatID: known(COMPANY.vat),
+    contactPoint: { "@type": "ContactPoint", contactType: "customer service", email: COMPANY.email, availableLanguage: "fr" },
+  };
+}
+
 export default async function Home() {
   const vehicles = await listPublicVehicles();
   const preview = vehicles.filter((v) => v.status === "disponible").slice(0, 3);
@@ -36,6 +58,7 @@ export default async function Home() {
     <>
       <SiteHeader />
       <main>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd()).replace(/</g, "\\u003c") }} />
         {/* HERO */}
         <section className="overflow-hidden bg-asphalt pt-16 pb-28 text-surface">
           <div className="container-page flex flex-wrap items-center gap-14">
@@ -57,7 +80,7 @@ export default async function Home() {
               </p>
               <div className="flex flex-wrap gap-3.5">
                 <Link href="/devis" className="btn btn-lg btn-signal font-bold">Demander un devis</Link>
-                <Link href="/prestataire" className="btn btn-lg btn-outline-light">J&apos;ai un véhicule</Link>
+                <Link href="/proprietaires" className="btn btn-lg btn-outline-light" data-testid="home-hero-owners">J&apos;ai un véhicule</Link>
               </div>
               <ul className="flex flex-wrap gap-6 text-sm text-line">
                 {["GPS sur chaque véhicule", "Contrat signé en ligne", "Rapport chaque lundi"].map((t) => (
@@ -259,7 +282,12 @@ export default async function Home() {
                     <li key={t} className="flex gap-2.5"><CheckIcon size={22} className="shrink-0" />{t}</li>
                   ))}
                 </ul>
-                <Link href="/prestataire" className="btn btn-lg btn-dark self-start font-bold">Mettre mon véhicule en ligne</Link>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                  <Link href="/proprietaires" className="btn btn-lg btn-dark font-bold" data-testid="home-owners-cta">Mettre mon véhicule en ligne</Link>
+                  <Link href="/proprietaires#simulateur" className="font-semibold underline underline-offset-4 hover:no-underline" data-testid="home-owners-simulator">
+                    Estimer mes gains
+                  </Link>
+                </div>
               </div>
               <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-3.5 rounded-[20px] bg-raised p-6 shadow-[0_24px_48px_rgba(21,23,28,0.18)]">
                 <div className="flex items-center justify-between gap-2"><strong>Vos objectifs du jour</strong><span className="text-[13px] text-muted">E-mail de 7 h</span></div>

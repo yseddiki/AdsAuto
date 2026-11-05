@@ -14,6 +14,9 @@ import { LiveMap } from "@/components/live-map";
 import { SITE_URL } from "@/lib/config";
 import { euro } from "@/lib/plans";
 import { AddVehicleForm } from "./add-vehicle-form";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { getDb, schema as s } from "@/lib/db";
+import { providerPayouts } from "@/lib/payouts";
 
 export const metadata: Metadata = { title: "Espace prestataire" };
 export const dynamic = "force-dynamic";
@@ -32,6 +35,23 @@ export default async function ProviderSpace({ searchParams }: { searchParams: Pr
   const p = user.providerId ? await getProviderView(user.providerId) : null;
   if (!p) return null;
 
+  const db = await getDb();
+  const [appointments, payouts] = await Promise.all([
+    p.vehicles.length
+      ? db
+          .select({ l: s.campaignVehicles, v: s.vehicles, b: s.brands, w: s.wrappers })
+          .from(s.campaignVehicles)
+          .innerJoin(s.vehicles, eq(s.vehicles.id, s.campaignVehicles.vehicleId))
+          .innerJoin(s.campaigns, eq(s.campaigns.id, s.campaignVehicles.campaignId))
+          .innerJoin(s.brands, eq(s.brands.id, s.campaigns.brandId))
+          .leftJoin(s.wrappers, eq(s.wrappers.id, s.campaignVehicles.wrapperId))
+          .where(and(inArray(s.campaignVehicles.vehicleId, p.vehicles.map((v) => v.id)), eq(s.campaignVehicles.wrapStatus, "planifie")))
+          .orderBy(asc(s.campaignVehicles.wrapScheduledAt))
+      : Promise.resolve([]),
+    providerPayouts(p.id),
+  ]);
+  const paidTotal = payouts.filter((x) => x.p.status === "paye").reduce((a, x) => a + x.p.amountCents, 0);
+
   const left = p.todayObjectives.filter((o) => !isReached(o)).length;
   const today = new Date().toLocaleDateString("fr-BE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Brussels" });
   const title = !p.active
@@ -47,9 +67,10 @@ export default async function ProviderSpace({ searchParams }: { searchParams: Pr
         <div className="container-page flex flex-wrap items-center justify-between gap-4 py-3">
           <Logo dark={false} size={24} />
           <nav aria-label="Espace prestataire" className="flex flex-wrap gap-1.5 text-[15px] font-semibold">
-            <Link href="#" aria-current="page" className="inline-flex min-h-10 items-center rounded-full bg-asphalt px-3.5 text-surface">Aujourd&apos;hui</Link>
+            <Link href="/prestataire" aria-current="page" className="inline-flex min-h-10 items-center rounded-full bg-asphalt px-3.5 text-surface">Aujourd&apos;hui</Link>
             <Link href="#vehicules" className="inline-flex min-h-10 items-center rounded-full px-3.5 hover:bg-line-soft">Mes véhicules</Link>
             <Link href="#contrats" className="inline-flex min-h-10 items-center rounded-full px-3.5 hover:bg-line-soft">Campagnes</Link>
+            <Link href="#paiements" className="inline-flex min-h-10 items-center rounded-full px-3.5 hover:bg-line-soft">Paiements</Link>
           </nav>
           <div className="flex items-center gap-3">
             <span className="inline-flex size-10 items-center justify-center rounded-full bg-signal font-extrabold">{p.firstName[0]}{p.lastName[0]}</span>
@@ -70,6 +91,19 @@ export default async function ProviderSpace({ searchParams }: { searchParams: Pr
 
         {contrat === "signe" && <p className="rounded-xl bg-route-soft p-4 font-semibold text-route">Convention signée, merci ! Nous vous contactons pour planifier la pose du flocage.</p>}
         {signature && signature !== "signing_complete" && <p className="rounded-xl bg-signal-soft p-4 text-signal-ink">La signature n&apos;a pas été finalisée. Vous pouvez la reprendre depuis « Campagnes ».</p>}
+
+        {appointments.map(({ l, v, b, w }) => (
+          <section key={`${l.campaignId}-${v.id}`} className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] bg-asphalt p-6 text-surface" data-testid="wrap-appointment">
+            <div className="flex flex-col gap-1">
+              <span className="eyebrow text-signal">Rendez-vous flocage · {b.name}</span>
+              <strong className="font-display text-2xl font-black first-letter:uppercase">
+                {l.wrapScheduledAt?.toLocaleString("fr-BE", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" })}
+              </strong>
+              <span className="text-line">{l.wrapAddress} · {v.model}{w ? ` · floqueur : ${w.name}` : ""}</span>
+            </div>
+            <span className="max-w-xs text-sm text-line">Venez avec le véhicule lavé et sec. Comptez 2 à 4 heures.{w?.phone ? <> Contact : <a href={`tel:${w.phone}`} className="font-semibold text-signal underline">{w.phone}</a></> : null}</span>
+          </section>
+        ))}
 
         {p.active ? (
           <div className="flex flex-wrap items-start gap-5">
@@ -182,6 +216,28 @@ export default async function ProviderSpace({ searchParams }: { searchParams: Pr
                 ))}
             </article>
           ))}
+        </section>
+
+        <section id="paiements" className="card flex scroll-mt-6 flex-col gap-3 rounded-[20px] p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-[22px] font-extrabold">Mes paiements</h2>
+            {paidTotal > 0 && <span className="text-sm text-muted">Déjà reçu : <strong className="text-asphalt">{euro(paidTotal)}</strong></span>}
+          </div>
+          {payouts.length === 0 ? (
+            <p className="text-muted">Vos paiements apparaîtront ici : chaque début de mois, Adsmove vire le montant de votre convention pour le mois écoulé.</p>
+          ) : (
+            <ul className="flex flex-col">
+              {payouts.map(({ p: x, brand, vehicle }) => (
+                <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft py-3 last:border-0">
+                  <span><strong className="first-letter:uppercase">{frDay(x.month, { month: "long", year: "numeric" })}</strong> <span className="text-sm text-muted">· {brand} · {vehicle} · {x.days} jours</span></span>
+                  <span className="flex items-center gap-3">
+                    <strong className="tabular-nums">{euro(x.amountCents)}</strong>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${x.status === "paye" ? "bg-route-soft text-route" : "bg-signal-soft text-signal-ink"}`}>{x.status === "paye" ? "Versé" : "En préparation"}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         {p.contracts.length > 0 && (

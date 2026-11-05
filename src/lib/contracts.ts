@@ -8,6 +8,8 @@ import { DOCUSIGN_CONFIGURED, SITE_URL } from "./config";
 import { addDays, frDay, todayBrussels } from "./format";
 import { PLANS, WRAP_DELAY_DAYS, euro, orderTotals } from "./plans";
 import { getFile, putFile } from "./storage";
+import { sendEmail } from "./email/send";
+import { campaignReadyInternalEmail } from "./email/sales-templates";
 import type { CurrentUser } from "./auth";
 
 type Contract = typeof s.contracts.$inferSelect;
@@ -26,6 +28,23 @@ export async function nextCampaignRef() {
 }
 
 /* ---------------- Création ---------------- */
+
+type NewCampaign = Omit<typeof s.campaigns.$inferInsert, "contractRef">;
+
+/** Insère une campagne avec la prochaine référence libre (réessaie si deux commandes arrivent en même temps). */
+export async function insertCampaignWithRef(values: NewCampaign): Promise<string | null> {
+  const db = await getDb();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ref = await nextCampaignRef();
+    const [row] = await db
+      .insert(s.campaigns)
+      .values({ ...values, contractRef: ref })
+      .onConflictDoNothing({ target: s.campaigns.contractRef })
+      .returning({ id: s.campaigns.id });
+    if (row) return row.id;
+  }
+  return null;
+}
 
 export async function createBrandContract(campaignId: string, signer: { name: string; email: string }) {
   const db = await getDb();
@@ -186,6 +205,7 @@ async function markSigned(contractId: string, v: { signedPdfKey: string; signedA
         .update(s.campaigns)
         .set({ signedAt: v.signedAt, status: paid ? "en-preparation" : "a-payer", ...(paid ? { wrapDeadline: addDays(todayBrussels(), WRAP_DELAY_DAYS) } : {}) })
         .where(eq(s.campaigns.id, camp.id));
+      if (paid) await notifyReadyForWrap(camp.id);
     }
   } else if (c.offerId) {
     const offer = await db.query.offers.findFirst({ where: eq(s.offers.id, c.offerId), with: { vehicle: true } });
@@ -203,12 +223,22 @@ async function markSigned(contractId: string, v: { signedPdfKey: string; signedA
 
 /* ---------------- Paiement ---------------- */
 
+/** Signé et payé : prévenir Adsmove qu'il faut proposer les véhicules et planifier le floqueur. */
+async function notifyReadyForWrap(campaignId: string) {
+  const db = await getDb();
+  const c = await db.query.campaigns.findFirst({ where: eq(s.campaigns.id, campaignId), with: { brand: true } });
+  if (!c) return;
+  const to = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsmove.be";
+  await sendEmail(campaignReadyInternalEmail({ brand: c.brand.name, contractRef: c.contractRef, vehicleCount: c.vehicleCount, wrapDeadline: c.wrapDeadline }, to));
+}
+
 /** Paiement confirmé (Stripe, ou manuellement par l'admin pour un virement). */
 export async function markCampaignPaid(campaignId: string, extra: { stripeSubscriptionId?: string | null; stripeCheckoutSessionId?: string | null } = {}) {
   const db = await getDb();
   const camp = await db.query.campaigns.findFirst({ where: eq(s.campaigns.id, campaignId) });
   if (!camp) return;
   const signed = camp.status === "a-payer" || camp.signedAt !== null;
+  const becomesReady = signed && (camp.status === "a-payer" || camp.status === "a-signer");
   await db
     .update(s.campaigns)
     .set({
@@ -219,4 +249,5 @@ export async function markCampaignPaid(campaignId: string, extra: { stripeSubscr
       ...(signed && (camp.status === "a-payer" || camp.status === "a-signer") ? { status: "en-preparation", wrapDeadline: addDays(todayBrussels(), WRAP_DELAY_DAYS) } : {}),
     })
     .where(eq(s.campaigns.id, campaignId));
+  if (becomesReady) await notifyReadyForWrap(campaignId);
 }

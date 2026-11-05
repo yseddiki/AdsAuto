@@ -1,143 +1,160 @@
 import type { Metadata } from "next";
-import { desc, eq, inArray, sql } from "drizzle-orm";
-import { Logo } from "@/components/site-chrome";
-import { LogoutButton } from "@/components/logout";
-import { requireRole } from "@/lib/auth";
+import Link from "next/link";
+import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { getDb, schema as s } from "@/lib/db";
-import { setQuoteStatus, setVehicleStatus } from "../actions";
-import { GpsKeyForm } from "./gps-key-form";
-import { CampaignsSection } from "./campaigns-section";
-import { TrackingSection } from "./tracking-section";
+import { frDay, todayBrussels } from "@/lib/format";
+import { PROSPECT_STATUS, PROSPECT_STATUSES, effectiveStatus } from "@/lib/sales";
+import { computePayouts, previousMonth } from "@/lib/payouts";
+import { Empty, PageHead, Pill, Section, Stat, money } from "./ui";
 
-export const metadata: Metadata = { title: "Administration" };
+export const metadata: Metadata = { title: "Aujourd'hui" };
 export const dynamic = "force-dynamic";
 
-const QUOTE_STATUS = { nouvelle: "Nouvelle", "en-cours": "En cours", gagnee: "Gagnée", perdue: "Perdue" } as const;
+type Todo = { href: string; title: string; detail: string; tone: "danger" | "signal" | "default"; testId: string };
 
-export default async function AdminPage() {
-  await requireRole("admin", "/admin");
+export default async function AdminHome() {
   const db = await getDb();
+  const today = todayBrussels();
 
-  const [counts] = await db
-    .select({
-      vehicles: sql<number>`count(*) filter (where ${s.vehicles.status} in ('disponible','en-campagne','bientot'))::int`,
-      pending: sql<number>`count(*) filter (where ${s.vehicles.status} = 'en-verification')::int`,
-      online: sql<number>`count(*) filter (where ${s.vehicles.gpsOnline})::int`,
-    })
-    .from(s.vehicles);
-  const pending = await db
-    .select({ v: s.vehicles, p: s.providers })
-    .from(s.vehicles)
-    .leftJoin(s.providers, eq(s.providers.id, s.vehicles.providerId))
-    .where(eq(s.vehicles.status, "en-verification"))
-    .orderBy(desc(s.vehicles.createdAt));
-  const inCampaign = await db
-    .select({ v: s.vehicles })
-    .from(s.vehicles)
-    .where(inArray(s.vehicles.status, ["en-campagne"]))
-    .orderBy(s.vehicles.code);
-  const quotes = await db.select().from(s.quoteRequests).orderBy(desc(s.quoteRequests.createdAt)).limit(100);
+  const [active, prospects, proposals, prepCampaigns, unpaid, pendingVehicles, newQuotes, toPay, available, activity] = await Promise.all([
+    db.select().from(s.campaigns).where(eq(s.campaigns.status, "active")),
+    db.select().from(s.prospects).orderBy(s.prospects.nextActionOn),
+    db.select().from(s.proposals).orderBy(desc(s.proposals.createdAt)),
+    db.query.campaigns.findMany({ where: eq(s.campaigns.status, "en-preparation"), with: { brand: true, vehicles: true } }),
+    db.query.campaigns.findMany({ where: eq(s.campaigns.status, "a-payer"), with: { brand: true } }),
+    db.select({ n: sql<number>`count(*)::int` }).from(s.vehicles).where(eq(s.vehicles.status, "en-verification")),
+    db.select({ n: sql<number>`count(*)::int` }).from(s.quoteRequests).where(eq(s.quoteRequests.status, "nouvelle")),
+    db.select({ n: sql<number>`count(*)::int`, cents: sql<number>`coalesce(sum(${s.payouts.amountCents}),0)::int` }).from(s.payouts).where(eq(s.payouts.status, "a-payer")),
+    db.select({ n: sql<number>`count(*)::int` }).from(s.vehicles).where(eq(s.vehicles.status, "disponible")),
+    db
+      .select({ a: s.prospectActivities, company: s.prospects.company, pid: s.prospects.id })
+      .from(s.prospectActivities)
+      .innerJoin(s.prospects, eq(s.prospects.id, s.prospectActivities.prospectId))
+      .orderBy(desc(s.prospectActivities.createdAt))
+      .limit(8),
+  ]);
+
+  // Revenus et coûts mensuels des campagnes actives
+  const activeIds = active.map((c) => c.id);
+  const offerCosts = activeIds.length
+    ? await db
+        .select({ cents: sql<number>`coalesce(sum(${s.offers.monthlyAmountCents}),0)::int` })
+        .from(s.offers)
+        .where(and(inArray(s.offers.campaignId, activeIds), eq(s.offers.status, "acceptee")))
+    : [{ cents: 0 }];
+  const mrr = active.reduce((a, c) => a + (c.monthlyPriceCents ?? 0) * c.vehicleCount, 0);
+  const ownerCost = offerCosts[0]?.cents ?? 0;
+  const openProposals = proposals.filter((p) => ["envoyee", "vue"].includes(effectiveStatus(p, today)));
+  const pipeline = openProposals.reduce((a, p) => a + p.monthlyPriceCents * p.vehicleCount, 0);
+  const answered = proposals.filter((p) => p.status === "acceptee" || p.status === "refusee");
+  const winRate = answered.length ? Math.round((answered.filter((p) => p.status === "acceptee").length / answered.length) * 100) : null;
+
+  // Liste des choses à faire, de la plus urgente à la moins urgente
+  const todos: Todo[] = [];
+  for (const c of prepCampaigns) {
+    const linked = c.vehicles.length;
+    const toPlan = c.vehicles.filter((v) => v.wrapStatus === "a-planifier").length;
+    const late = c.wrapDeadline && c.wrapDeadline < today;
+    if (linked < c.vehicleCount)
+      todos.push({ href: `/admin/campagnes/${c.id}`, title: `${c.brand.name} : trouver ${c.vehicleCount - linked} véhicule(s)`, detail: `Signé et payé · ${linked}/${c.vehicleCount} véhicules${c.wrapDeadline ? ` · pose avant le ${frDay(c.wrapDeadline, { day: "numeric", month: "short" })}` : ""}`, tone: late ? "danger" : "signal", testId: "todo-vehicles" });
+    if (toPlan)
+      todos.push({ href: `/admin/campagnes/${c.id}#flocage`, title: `${c.brand.name} : planifier ${toPlan} flocage(s)`, detail: "Choisir le floqueur, la date et le lieu", tone: late ? "danger" : "signal", testId: "todo-wrap" });
+    if (linked >= c.vehicleCount && c.vehicles.every((v) => v.wrapStatus === "pose"))
+      todos.push({ href: `/admin/campagnes/${c.id}`, title: `${c.brand.name} : démarrer la campagne`, detail: "Tous les flocages sont posés", tone: "signal", testId: "todo-start" });
+  }
+  for (const p of prospects.filter((p) => p.nextActionOn && p.nextActionOn <= today && !["gagne", "perdu"].includes(p.status)).slice(0, 8)) {
+    todos.push({ href: `/admin/prospects/${p.id}`, title: `${p.company} : ${p.nextAction ?? "relancer"}`, detail: `${PROSPECT_STATUS[p.status].label}${p.nextActionOn! < today ? ` · en retard depuis le ${frDay(p.nextActionOn!, { day: "numeric", month: "short" })}` : " · aujourd'hui"}${p.phone ? ` · ${p.phone}` : ""}`, tone: p.nextActionOn! < today ? "danger" : "default", testId: "todo-prospect" });
+  }
+  for (const p of openProposals.filter((p) => p.status === "vue").slice(0, 5)) {
+    todos.push({ href: `/admin/propositions/${p.id}`, title: `${p.company} a consulté ${p.reference}`, detail: `Vue ${p.viewCount} fois · appeler pour conclure`, tone: "signal", testId: "todo-viewed" });
+  }
+  for (const c of unpaid) todos.push({ href: `/admin/campagnes/${c.id}`, title: `${c.brand.name} : paiement en attente`, detail: `Contrat signé ${c.signedAt ? `le ${c.signedAt.toLocaleDateString("fr-BE")}` : ""} · relancer ou noter le virement`, tone: "default", testId: "todo-unpaid" });
+  if (newQuotes[0]?.n) todos.push({ href: "/admin/devis", title: `${newQuotes[0].n} demande(s) de devis à traiter`, detail: "Les transformer en prospects et répondre sous 24 h", tone: "signal", testId: "todo-quotes" });
+  if (pendingVehicles[0]?.n) todos.push({ href: "/admin/vehicules", title: `${pendingVehicles[0].n} véhicule(s) à vérifier`, detail: "Photos, plaque, zone : valider ou refuser", tone: "default", testId: "todo-check" });
+  const lastMonth = previousMonth();
+  const due = await computePayouts(lastMonth);
+  const recorded = await db.select({ n: sql<number>`count(*)::int` }).from(s.payouts).where(eq(s.payouts.month, lastMonth));
+  if (due.length && !recorded[0]?.n) todos.push({ href: `/admin/versements?mois=${lastMonth}`, title: `Préparer les versements de ${frDay(lastMonth, { month: "long" })}`, detail: `${due.length} véhicule(s) · ${money(due.reduce((a, d) => a + d.amountCents, 0))}`, tone: "signal", testId: "todo-payouts" });
+  if (toPay[0]?.n) todos.push({ href: "/admin/versements", title: `${toPay[0].n} versement(s) à effectuer`, detail: `${money(toPay[0].cents)} à virer aux propriétaires`, tone: "default", testId: "todo-pay" });
+
+  const funnel = PROSPECT_STATUSES.map((st) => ({ st, n: prospects.filter((p) => p.status === st).length }));
+  const funnelMax = Math.max(1, ...funnel.map((f) => f.n));
 
   return (
-    <div className="min-h-screen bg-surface">
-      <header className="bg-asphalt text-surface">
-        <div className="container-page flex flex-wrap items-center justify-between gap-4 py-3.5">
-          <Logo />
-          <span className="font-semibold">Administration</span>
-          <LogoutButton className="text-sm text-line underline" />
-        </div>
-      </header>
-      <main className="container-page flex flex-col gap-8 py-8">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-          {[
-            ["Véhicules en ligne", counts?.vehicles ?? 0],
-            ["À vérifier", counts?.pending ?? 0],
-            ["GPS connectés", counts?.online ?? 0],
-            ["Demandes de devis", quotes.length],
-          ].map(([l, n]) => (
-            <div key={l} className="card flex flex-col p-5"><span className="text-sm text-muted">{l}</span><span className="font-display text-4xl font-black">{n}</span></div>
-          ))}
-        </div>
+    <>
+      <PageHead eyebrow={frDay(today, { weekday: "long", day: "numeric", month: "long" })} title="Aujourd'hui" actions={
+        <>
+          <Link href="/admin/prospects#nouveau" className="btn btn-outline-dark" data-testid="cta-new-prospect">Nouveau prospect</Link>
+          <Link href="/admin/propositions/nouvelle" className="btn btn-signal font-bold" data-testid="cta-new-proposal">Créer une proposition</Link>
+        </>
+      }>
+        Prospecter les marques, leur envoyer une proposition, placer les véhicules, envoyer le floqueur, payer les propriétaires.
+      </PageHead>
 
-        <CampaignsSection />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat tone="dark" label="Revenu mensuel (campagnes actives)" value={money(mrr)} hint={`${active.length} campagne(s) · HTVA`} href="/admin/campagnes" />
+        <Stat label="Marge mensuelle estimée" value={money(mrr - ownerCost)} hint={mrr ? `${Math.round(((mrr - ownerCost) / mrr) * 100)} % après rémunération des propriétaires` : "Hors coûts de flocage"} />
+        <Stat tone="signal" label="Propositions en cours" value={money(pipeline)} hint={`${openProposals.length} ouverte(s) · par mois${winRate !== null ? ` · ${winRate} % signées` : ""}`} href="/admin/propositions" />
+        <Stat label="Véhicules disponibles" value={available[0]?.n ?? 0} hint="Prêts à être proposés" href="/admin/vehicules" />
+      </div>
 
-        <section className="card flex flex-col gap-3 p-6">
-          <h2 className="font-display text-2xl font-extrabold">Véhicules à vérifier</h2>
-          {pending.length === 0 ? (
-            <p className="text-muted">Rien à vérifier.</p>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <Section title="À faire" description="Trié par urgence. Chaque ligne mène à l'endroit où agir.">
+          {todos.length === 0 ? (
+            <Empty action={<Link href="/admin/prospects#nouveau" className="btn btn-dark">Ajouter des prospects</Link>}>Rien d&apos;urgent. Bon moment pour prospecter de nouvelles marques.</Empty>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm">
-                <thead><tr className="text-left text-muted"><th className="py-2">Véhicule</th><th>Prestataire</th><th>Zone</th><th>Km/sem.</th><th>Déposé le</th><th /></tr></thead>
-                <tbody>
-                  {pending.map(({ v, p }) => (
-                    <tr key={v.id} className="border-t border-line-soft align-top">
-                      <td className="py-3"><strong>{v.model}</strong><br /><span className="text-muted">{v.plate} · {v.code}</span></td>
-                      <td className="py-3">{p ? `${p.firstName} ${p.lastName}` : "—"}<br /><span className="text-muted">{p?.email}{p?.phone ? ` · ${p.phone}` : ""}</span></td>
-                      <td className="py-3">{v.city}</td>
-                      <td className="py-3">~{v.kmPerWeek}</td>
-                      <td className="py-3">{v.createdAt.toLocaleDateString("fr-BE")}</td>
-                      <td className="py-3">
-                        <form action={setVehicleStatus} className="flex gap-2">
-                          <input type="hidden" name="vehicleId" value={v.id} />
-                          <button name="status" value="disponible" className="btn btn-dark min-h-9 px-3 text-sm">Valider</button>
-                          <button name="status" value="refuse" className="btn btn-outline-dark min-h-9 px-3 text-sm">Refuser</button>
-                        </form>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="flex flex-col divide-y divide-line-soft" data-testid="todo-list">
+              {todos.map((t, i) => (
+                <li key={i}>
+                  <Link href={t.href} data-testid={t.testId} className="group flex items-center gap-3 py-3">
+                    <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${t.tone === "danger" ? "bg-danger" : t.tone === "signal" ? "bg-signal" : "bg-line"}`} />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <strong className="truncate group-hover:underline">{t.title}</strong>
+                      <span className="truncate text-sm text-muted">{t.detail}</span>
+                    </span>
+                    <span aria-hidden className="text-muted transition-transform group-hover:translate-x-0.5">→</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
-        </section>
+        </Section>
 
-        <TrackingSection />
+        <div className="flex flex-col gap-6">
+          <Section title="Prospection" actions={<Link href="/admin/prospects" className="text-sm font-semibold underline">Tout voir</Link>}>
+            <ul className="flex flex-col gap-2.5">
+              {funnel.map(({ st, n }) => (
+                <li key={st} className="grid grid-cols-[130px_1fr_32px] items-center gap-3 text-sm">
+                  <span className="truncate">{PROSPECT_STATUS[st].label}</span>
+                  <span className="h-2.5 overflow-hidden rounded-full bg-line-soft">
+                    <span className={`block h-full rounded-full ${st === "gagne" ? "bg-route" : st === "perdu" ? "bg-danger" : "bg-asphalt"}`} style={{ width: `${(n / funnelMax) * 100}%` }} />
+                  </span>
+                  <span className="text-right font-bold tabular-nums">{n}</span>
+                </li>
+              ))}
+            </ul>
+          </Section>
 
-        <section className="card flex flex-col gap-3 p-6">
-          <h2 className="font-display text-2xl font-extrabold">Clés API GPS (boîtiers connectés directement)</h2>
-          <p className="text-sm text-muted">Chaque boîtier envoie ses positions à <code>/api/gps</code> avec sa clé. Régénérer une clé désactive l&apos;ancienne.</p>
-          <ul className="flex flex-col">
-            {inCampaign.map(({ v }) => (
-              <li key={v.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft py-3">
-                <span><strong>{v.code}</strong> · {v.model} {v.plate ? `· ${v.plate}` : ""} <span className={v.gpsOnline ? "text-route" : "text-danger"}>{v.gpsOnline ? "● en ligne" : "● hors ligne"}</span></span>
-                <GpsKeyForm vehicleId={v.id} hasKey={Boolean(v.gpsDeviceKeyHash)} />
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="card flex flex-col gap-3 p-6">
-          <h2 className="font-display text-2xl font-extrabold">Demandes de devis</h2>
-          {quotes.length === 0 ? (
-            <p className="text-muted">Aucune demande pour l&apos;instant.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-sm">
-                <thead><tr className="text-left text-muted"><th className="py-2">Reçue</th><th>Entreprise</th><th>Contact</th><th>Demande</th><th>Statut</th></tr></thead>
-                <tbody>
-                  {quotes.map((q) => (
-                    <tr key={q.id} className="border-t border-line-soft align-top">
-                      <td className="py-3 whitespace-nowrap">{q.createdAt.toLocaleDateString("fr-BE")}</td>
-                      <td className="py-3"><strong>{q.company}</strong></td>
-                      <td className="py-3">{q.contactName}<br /><a href={`mailto:${q.email}`} className="text-signal-ink underline">{q.email}</a>{q.phone ? <><br />{q.phone}</> : null}</td>
-                      <td className="py-3">{q.vehicleCount} véh. · {q.mix} · {q.duration}<br /><span className="text-muted">{q.cities.join(", ")} · {q.wrap}{q.vehicleCode ? ` · ${q.vehicleCode}` : ""}</span>{q.notes ? <><br /><em className="text-muted">{q.notes}</em></> : null}</td>
-                      <td className="py-3">
-                        <form action={setQuoteStatus} className="flex flex-wrap gap-1">
-                          <input type="hidden" name="quoteId" value={q.id} />
-                          {Object.entries(QUOTE_STATUS).map(([k, l]) => (
-                            <button key={k} name="status" value={k} className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${q.status === k ? "border-asphalt bg-asphalt text-surface" : "border-line"}`}>{l}</button>
-                          ))}
-                        </form>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </main>
-    </div>
+          <Section title="Derniers échanges">
+            {activity.length === 0 ? (
+              <p className="text-sm text-muted">Aucun échange noté pour l&apos;instant.</p>
+            ) : (
+              <ul className="flex flex-col gap-3 text-sm">
+                {activity.map(({ a, company, pid }) => (
+                  <li key={a.id} className="flex flex-col">
+                    <Link href={`/admin/prospects/${pid}`} className="font-semibold hover:underline">{company}</Link>
+                    <span className="text-muted">{a.body}</span>
+                    <span className="text-xs text-muted">{a.createdAt.toLocaleString("fr-BE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" })}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+      </div>
+      <p className="text-xs text-muted">
+        <Pill cls="bg-line-soft text-muted">Info</Pill> La marge ne compte que la rémunération des propriétaires ; le coût de flocage est affiché par campagne.
+      </p>
+    </>
   );
 }

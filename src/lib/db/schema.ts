@@ -31,6 +31,10 @@ export const objectiveTypeEnum = pgEnum("objective_type", ["trajet", "stationnem
 export const objectivePeriodEnum = pgEnum("objective_period", ["jour", "semaine"]);
 export const offerStatusEnum = pgEnum("offer_status", ["proposee", "acceptee", "refusee"]);
 export const quoteStatusEnum = pgEnum("quote_status", ["nouvelle", "en-cours", "gagnee", "perdue"]);
+export const prospectStatusEnum = pgEnum("prospect_status", ["a-contacter", "contacte", "rdv", "proposition", "gagne", "perdu"]);
+export const proposalStatusEnum = pgEnum("proposal_status", ["brouillon", "envoyee", "vue", "acceptee", "refusee", "expiree"]);
+export const wrapStatusEnum = pgEnum("wrap_status", ["a-planifier", "planifie", "pose", "retire"]);
+export const payoutStatusEnum = pgEnum("payout_status", ["a-payer", "paye"]);
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -125,6 +129,8 @@ export const campaigns = pgTable("campaigns", {
   wrap: text("wrap"),
   preferredVehicleCodes: text("preferred_vehicle_codes").array().notNull().default(sql`'{}'::text[]`),
   wrapDeadline: date("wrap_deadline"),
+  /** Visuels envoyés par la marque (fichiers privés) */
+  artworkKeys: text("artwork_keys").array().notNull().default(sql`'{}'::text[]`),
   /* Paiement (Stripe) */
   paymentStatus: paymentStatusEnum("payment_status").notNull().default("en-attente"),
   paidAt: timestamp("paid_at", { withTimezone: true }),
@@ -174,6 +180,17 @@ export const campaignVehicles = pgTable(
     wrappedOn: date("wrapped_on"),
     removalOn: date("removal_on"),
     photoDue: date("photo_due"),
+    /* Flocage */
+    wrapStatus: wrapStatusEnum("wrap_status").notNull().default("a-planifier"),
+    wrapperId: uuid("wrapper_id").references(() => wrappers.id, { onDelete: "set null" }),
+    wrapScheduledAt: timestamp("wrap_scheduled_at", { withTimezone: true }),
+    wrapAddress: text("wrap_address"),
+    wrapNotes: text("wrap_notes"),
+    /** Coût du flocage facturé par le floqueur, HTVA, en centimes */
+    wrapCostCents: integer("wrap_cost_cents"),
+    /** Jeton de la fiche d'intervention envoyée au floqueur (/flocage/<jeton>) */
+    wrapToken: text("wrap_token").unique(),
+    wrapPhotoKeys: text("wrap_photo_keys").array().notNull().default(sql`'{}'::text[]`),
   },
   (t) => [primaryKey({ columns: [t.campaignId, t.vehicleId] })],
 );
@@ -195,6 +212,10 @@ export const objectives = pgTable(
     detail: text("detail"),
     target: integer("target").notNull(),
     unit: text("unit").notNull(),
+    /** Zone de l'objectif (stationnement, passages) ou zone de départ A (trajet) */
+    zone: jsonb("zone").$type<Zone>(),
+    /** Zone d'arrivée B (trajet) */
+    zoneTo: jsonb("zone_to").$type<Zone>(),
     sortOrder: integer("sort_order").notNull().default(0),
   },
   (t) => [index("objectives_campaign_idx").on(t.campaignId), index("objectives_vehicle_idx").on(t.vehicleId)],
@@ -209,6 +230,8 @@ export const objectiveProgress = pgTable(
       .references(() => objectives.id, { onDelete: "cascade" }),
     periodStart: date("period_start").notNull(),
     done: integer("done").notNull().default(0),
+    /** Cumul précis (minutes de stationnement, passages…) : done = partie entière */
+    acc: real("acc").notNull().default(0),
     reachedAt: timestamp("reached_at", { withTimezone: true }),
     notifiedAt: timestamp("notified_at", { withTimezone: true }),
   },
@@ -286,6 +309,125 @@ export const quoteRequests = pgTable("quote_requests", {
   createdAt: createdAt(),
 });
 
+/** Marque prospectée par Adsmove (CRM). */
+export const prospects = pgTable(
+  "prospects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    company: text("company").notNull(),
+    sector: text("sector"),
+    city: text("city"),
+    contactName: text("contact_name"),
+    contactRole: text("contact_role"),
+    email: text("email"),
+    phone: text("phone"),
+    website: text("website"),
+    status: prospectStatusEnum("status").notNull().default("a-contacter"),
+    source: text("source").notNull().default("prospection"),
+    /** Budget mensuel estimé, en centimes */
+    budgetCents: integer("budget_cents"),
+    nextAction: text("next_action"),
+    nextActionOn: date("next_action_on"),
+    notes: text("notes"),
+    quoteRequestId: uuid("quote_request_id").references(() => quoteRequests.id, { onDelete: "set null" }),
+    brandId: uuid("brand_id").references(() => brands.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("prospects_status_idx").on(t.status), index("prospects_next_idx").on(t.nextActionOn)],
+);
+
+/** Historique des échanges avec un prospect. */
+export const prospectActivities = pgTable(
+  "prospect_activities",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    prospectId: uuid("prospect_id")
+      .notNull()
+      .references(() => prospects.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("prospect_activities_idx").on(t.prospectId, t.createdAt)],
+);
+
+/** Proposition commerciale envoyée à une marque : page publique /proposition/<jeton>. */
+export const proposals = pgTable(
+  "proposals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    token: text("token").notNull().unique(),
+    reference: text("reference").notNull().unique(),
+    prospectId: uuid("prospect_id").references(() => prospects.id, { onDelete: "set null" }),
+    status: proposalStatusEnum("status").notNull().default("brouillon"),
+    company: text("company").notNull(),
+    contactName: text("contact_name"),
+    email: text("email"),
+    title: text("title").notNull(),
+    message: text("message"),
+    plan: planEnum("plan").notNull(),
+    vehicleCount: integer("vehicle_count").notNull(),
+    months: integer("months").notNull(),
+    /** Prix mensuel par véhicule proposé, HTVA, en centimes */
+    monthlyPriceCents: integer("monthly_price_cents").notNull(),
+    cities: text("cities").array().notNull().default(sql`'{}'::text[]`),
+    vehicleMix: text("vehicle_mix").notNull().default("Mixte"),
+    wrap: text("wrap").notNull().default("Flocage complet"),
+    vehicleCodes: text("vehicle_codes").array().notNull().default(sql`'{}'::text[]`),
+    validUntil: date("valid_until").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    viewedAt: timestamp("viewed_at", { withTimezone: true }),
+    viewCount: integer("view_count").notNull().default(0),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    declineReason: text("decline_reason"),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("proposals_prospect_idx").on(t.prospectId)],
+);
+
+/** Floqueur partenaire (pose et retrait des flocages). */
+export const wrappers = pgTable("wrappers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  company: text("company"),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  cities: text("cities").array().notNull().default(sql`'{}'::text[]`),
+  /** Tarif habituel par véhicule, HTVA, en centimes */
+  defaultCostCents: integer("default_cost_cents"),
+  notes: text("notes"),
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+});
+
+/** Versement mensuel au prestataire pour un véhicule en campagne. */
+export const payouts = pgTable(
+  "payouts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    providerId: uuid("provider_id")
+      .notNull()
+      .references(() => providers.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    vehicleId: uuid("vehicle_id")
+      .notNull()
+      .references(() => vehicles.id, { onDelete: "cascade" }),
+    /** Premier jour du mois concerné */
+    month: date("month").notNull(),
+    days: integer("days").notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    status: payoutStatusEnum("status").notNull().default("a-payer"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    paymentRef: text("payment_ref"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("payouts_unique_idx").on(t.campaignId, t.vehicleId, t.month), index("payouts_provider_idx").on(t.providerId)],
+);
+
 /* Relations (pour db.query.*) */
 export const usersRelations = relations(users, ({ many }) => ({ brands: many(brands), providers: many(providers) }));
 export const brandsRelations = relations(brands, ({ one, many }) => ({ owner: one(users, { fields: [brands.ownerUserId], references: [users.id] }), campaigns: many(campaigns) }));
@@ -303,6 +445,7 @@ export const campaignsRelations = relations(campaigns, ({ one, many }) => ({
 export const campaignVehiclesRelations = relations(campaignVehicles, ({ one }) => ({
   campaign: one(campaigns, { fields: [campaignVehicles.campaignId], references: [campaigns.id] }),
   vehicle: one(vehicles, { fields: [campaignVehicles.vehicleId], references: [vehicles.id] }),
+  wrapper: one(wrappers, { fields: [campaignVehicles.wrapperId], references: [wrappers.id] }),
 }));
 export const objectivesRelations = relations(objectives, ({ one, many }) => ({
   campaign: one(campaigns, { fields: [objectives.campaignId], references: [campaigns.id] }),
@@ -320,4 +463,21 @@ export const contractsRelations = relations(contracts, ({ one }) => ({
 export const offersRelations = relations(offers, ({ one }) => ({
   campaign: one(campaigns, { fields: [offers.campaignId], references: [campaigns.id] }),
   vehicle: one(vehicles, { fields: [offers.vehicleId], references: [vehicles.id] }),
+}));
+export const prospectsRelations = relations(prospects, ({ one, many }) => ({
+  brand: one(brands, { fields: [prospects.brandId], references: [brands.id] }),
+  activities: many(prospectActivities),
+  proposals: many(proposals),
+}));
+export const prospectActivitiesRelations = relations(prospectActivities, ({ one }) => ({
+  prospect: one(prospects, { fields: [prospectActivities.prospectId], references: [prospects.id] }),
+}));
+export const proposalsRelations = relations(proposals, ({ one }) => ({
+  prospect: one(prospects, { fields: [proposals.prospectId], references: [prospects.id] }),
+  campaign: one(campaigns, { fields: [proposals.campaignId], references: [campaigns.id] }),
+}));
+export const payoutsRelations = relations(payouts, ({ one }) => ({
+  provider: one(providers, { fields: [payouts.providerId], references: [providers.id] }),
+  campaign: one(campaigns, { fields: [payouts.campaignId], references: [campaigns.id] }),
+  vehicle: one(vehicles, { fields: [payouts.vehicleId], references: [vehicles.id] }),
 }));

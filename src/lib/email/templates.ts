@@ -8,7 +8,7 @@ import type { OutgoingEmail } from "./send";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-const C = {
+export const C = {
   surface: "#F6F5F1",
   line: "#DAD8D0",
   lineSoft: "#ECEAE4",
@@ -26,10 +26,10 @@ export function esc(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-const FONT = "font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif;";
-const DISPLAY = "font-family:Archivo,'Arial Black',Helvetica,Arial,sans-serif;font-weight:900;";
+export const FONT = "font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif;";
+export const DISPLAY = "font-family:Archivo,'Arial Black',Helvetica,Arial,sans-serif;font-weight:900;";
 
-function layout({ preheader, heroHtml, bodyHtml, footer }: { preheader: string; heroHtml: string; bodyHtml: string; footer: string }) {
+export function layout({ preheader, heroHtml, bodyHtml, footer }: { preheader: string; heroHtml: string; bodyHtml: string; footer: string }) {
   return `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Adsmove</title></head>
 <body style="margin:0;padding:0;background:${C.lineSoft};${FONT}color:${C.asphalt};">
@@ -46,7 +46,7 @@ ${heroHtml}
 </table></td></tr></table></body></html>`;
 }
 
-function button(href: string, label: string, dark = false) {
+export function button(href: string, label: string, dark = false) {
   return `<a href="${esc(href)}" style="display:inline-block;padding:14px 24px;border-radius:10px;background:${dark ? C.asphalt : C.signal};color:${dark ? C.surface : C.asphalt};font-weight:700;text-decoration:none;">${esc(label)}</a>`;
 }
 

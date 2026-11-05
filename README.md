@@ -14,12 +14,16 @@ Adsmove relie des **prestataires** (artisans, livreurs, agences de déménagemen
 | `/commander` | marque | Commande : formule, zones, nombre de véhicules (et véhicules souhaités), durée, société |
 | `/commandes/[id]` | marque | Suivi de commande : signer le contrat → payer (Stripe) → flocage → campagne active |
 | `/contrats/[id]/signer` · `/pdf` | parties au contrat | Signature (DocuSign intégré, ou signature électronique simple) · PDF du contrat, signé s'il l'est |
-| `/devis` | public | Demande de devis sur mesure → enregistrée en base + e-mails |
+| `/devis` | public | Demande de devis sur mesure → enregistrée en base + e-mails, et prospect créé automatiquement dans le back-office |
+| `/proprietaires` | public | Recrutement des propriétaires : simulateur de gains, étapes, conditions, FAQ |
+| `/proposition/[jeton]` · `/accepter` | lien privé | Proposition commerciale envoyée à une marque : flotte, zones, visibilité estimée, prix ; acceptation en ligne → contrat → paiement |
+| `/flocage/[jeton]` | lien privé | Fiche d'intervention du floqueur : rendez-vous, visuels, validation de la pose avec photos |
+| `/mentions-legales`, `/conditions-generales`, `/confidentialite` | public | Pages légales (à faire relire par un juriste) |
 | `/connexion`, `/inscription`, `/espace` | — | Connexion (Auth0 ou démo), choix du rôle à la première connexion, redirection vers son espace |
 | `/marque` | marque | Tableau de bord : KPI de la semaine, carte des véhicules, objectifs du contrat, km/jour, contrat |
 | `/marque/rapport` | marque | Dernier rapport hebdomadaire (même contenu que l'e-mail du lundi) |
-| `/prestataire` | prestataire | Objectifs du jour, véhicules avec suivi GPS par téléphone (Traccar Client) et carte du jour, campagne proposée → convention à signer, conventions signées, ajout de véhicule avec photos |
-| `/admin` | admin | Commandes et campagnes (paiement par virement, démarrage, véhicules proposés, objectifs), validation des véhicules, appareils de suivi, demandes de devis |
+| `/prestataire` | prestataire | Objectifs du jour, rendez-vous de flocage, véhicules avec suivi GPS par téléphone (Traccar Client) et carte du jour, campagne proposée → convention à signer, conventions signées, paiements reçus, ajout de véhicule avec photos |
+| `/admin` | admin | Back-office Adsmove (voir ci-dessous) |
 | `/apercu-emails/{prestataire,marque,objectif-atteint}` | mode démo | Aperçu des e-mails sur les données d'exemple |
 
 ## Mise en route de l'infrastructure
@@ -104,6 +108,25 @@ Stack : Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · D
 
 La carte utilise les tuiles OpenStreetMap ; pour du trafic réel, prendre un fournisseur (MapTiler, Stadia…) via `NEXT_PUBLIC_MAP_TILES_URL`.
 
+## Back-office (`/admin`) : l'outil de vente et d'exploitation
+
+Le modèle : Adsmove prospecte les marques, place les véhicules des propriétaires, envoie le floqueur et paie les propriétaires chaque mois.
+
+| Page | Sert à |
+| --- | --- |
+| **Aujourd'hui** | Revenu mensuel, marge, propositions en cours, et la liste des choses à faire triée par urgence (relances, flocages à planifier, paiements…) |
+| **Prospects** | CRM des marques : statut (à contacter → contacté → rendez-vous → proposition → gagné/perdu), prochaine action datée, historique des échanges |
+| **Propositions** | Création d'une offre (formule, véhicules, zones, durée, prix négocié, véhicules montrés) avec total, remise et visibilité estimée ; envoi par e-mail ou lien ; notification quand la marque l'ouvre ; acceptation en ligne |
+| **Campagnes** | De la signature au démarrage : paiement, véhicules proposés aux propriétaires, planification du floqueur, objectifs (km, passages, stationnement, trajets A → B placés sur une carte), marge de la campagne |
+| **Flocage** | Rendez-vous à planifier / planifiés / retraits, et la liste des floqueurs partenaires |
+| **Véhicules** | Validation des nouveaux véhicules, flotte disponible, suivi GPS, clés API |
+| **Versements** | Montant dû à chaque propriétaire pour le mois (prorata des jours floqués), « viré » → e-mail au propriétaire |
+| **Demandes de devis** | Demandes du site, à suivre comme prospects |
+
+En mode démo, `/connexion` propose aussi « Entrer comme Adsmove (admin, démo) ».
+
+**Objectifs géographiques** (`src/lib/zones.ts`) : chaque position GPS reçue met à jour les objectifs « passages » (entrées dans la zone, avec une marge contre le bruit GPS), « stationnement » (minutes à l'arrêt dans la zone) et « trajet A → B » (arrivée en B moins de 4 h après un passage en A).
+
 ## Prochaines étapes
 
 - [x] Auth0 : comptes marque / prestataire / admin
@@ -112,7 +135,10 @@ La carte utilise les tuiles OpenStreetMap ; pour du trafic réel, prendre un fou
 - [x] Formules, commande en ligne, contrat PDF, signature DocuSign / simple, paiement Stripe
 - [x] DigitalOcean Spaces : contrats et photos des véhicules
 - [x] Traccar : application mobile et boîtiers ; admin des campagnes, propositions, objectifs
-- [ ] Objectifs trajet / stationnement / passages : zones géographiques et détection automatique
+- [x] Objectifs trajet / stationnement / passages : zones géographiques et détection automatique
+- [x] Outil de vente : prospects, propositions en ligne, flocage (floqueurs, fiches d'intervention), versements aux propriétaires
+- [x] Pages propriétaires, légales, 404, sitemap, robots
+- [ ] Purge automatique des positions GPS après 13 mois (annoncée dans la politique de confidentialité)
 - [ ] Faire relire les modèles de contrat (`src/lib/contract-pdf.ts`) par un juriste
 - [ ] Retirer les données de démonstration avant les premiers vrais clients
 - [ ] Metricool : marque Adsmove pour publier les campagnes sur les réseaux

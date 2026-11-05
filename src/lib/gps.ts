@@ -1,10 +1,11 @@
 import "server-only";
-import { and, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { getDb, schema as s } from "./db";
 import { getProviderView } from "./data";
 import { mondayOf, todayBrussels } from "./format";
 import { sendEmail } from "./email/send";
 import { objectiveReachedEmail } from "./email/templates";
+import { TRIP_WINDOW_H, detectZoneEvents, type Pt } from "./zones";
 
 /**
  * Réception commune des positions GPS, quelle que soit la source :
@@ -81,7 +82,7 @@ export async function ingestPositions(vehicleId: string, input: GpsPoint[]) {
     await tx.update(s.vehicles).set({ gpsOnline: true, lastSeenAt: last!.recordedAt }).where(eq(s.vehicles.id, vehicleId));
   });
 
-  const reached = await updateKmObjectives(vehicleId);
+  const reached = [...(await updateKmObjectives(vehicleId)), ...(await updateZoneObjectives(vehicleId, prev ?? null, fresh))];
   return { stored: fresh.length, km: Object.fromEntries([...perDay].map(([d, a]) => [d, Math.round(a.km * 10) / 10])), reached };
 }
 
@@ -113,17 +114,82 @@ async function updateKmObjectives(vehicleId: string) {
         set: { done, reachedAt: isReached ? sql`coalesce(${s.objectiveProgress.reachedAt}, now())` : null },
       });
 
-    if (isReached) {
-      const claimed = await db
-        .update(s.objectiveProgress)
-        .set({ notifiedAt: new Date() })
-        .where(and(eq(s.objectiveProgress.objectiveId, o.id), eq(s.objectiveProgress.periodStart, from), isNull(s.objectiveProgress.notifiedAt)))
+    if (isReached && (await notifyReachedOnce(o, from, done, vehicleId))) reachedLabels.push(o.label);
+  }
+  return reachedLabels;
+}
+
+type ObjectiveRow = typeof s.objectives.$inferSelect;
+
+/** Objectif atteint : e-mail au prestataire, une seule fois par période. */
+async function notifyReachedOnce(o: ObjectiveRow, periodStart: string, done: number, vehicleId: string) {
+  const db = await getDb();
+  const claimed = await db
+    .update(s.objectiveProgress)
+    .set({ notifiedAt: new Date() })
+    .where(and(eq(s.objectiveProgress.objectiveId, o.id), eq(s.objectiveProgress.periodStart, periodStart), isNull(s.objectiveProgress.notifiedAt)))
+    .returning();
+  if (!claimed.length) return false;
+  const v = await db.query.vehicles.findFirst({ where: eq(s.vehicles.id, vehicleId) });
+  const p = v?.providerId ? await getProviderView(v.providerId) : null;
+  if (p) await sendEmail(objectiveReachedEmail(p, { id: o.id, type: o.type, label: o.label, vehicleId: v!.code, target: o.target, done, unit: o.unit }));
+  return true;
+}
+
+/**
+ * Objectifs géographiques (passages, stationnement, trajet A → B) : événements détectés
+ * sur les nouvelles positions (avec les positions précédentes comme contexte), cumulés par période.
+ */
+async function updateZoneObjectives(vehicleId: string, prev: { lat: number; lng: number; speedKmh: number | null; recordedAt: Date } | null, fresh: GpsPoint[]) {
+  const db = await getDb();
+  const objs = await db
+    .select({ o: s.objectives })
+    .from(s.objectives)
+    .innerJoin(s.campaigns, and(eq(s.campaigns.id, s.objectives.campaignId), eq(s.campaigns.status, "active")))
+    .where(and(eq(s.objectives.vehicleId, vehicleId), inArray(s.objectives.type, ["passages", "stationnement", "trajet"]), isNotNull(s.objectives.zone)));
+  if (!objs.length || !fresh.length) return [];
+
+  const countFrom = fresh[0]!.recordedAt;
+  const short: Pt[] = [...(prev ? [prev] : []), ...fresh];
+  // Trajets : il faut savoir si le véhicule est passé par A dans les heures précédentes.
+  const needsHistory = objs.some(({ o }) => o.type === "trajet");
+  const long: Pt[] = needsHistory
+    ? await db
+        .select({ lat: s.gpsPositions.lat, lng: s.gpsPositions.lng, speedKmh: s.gpsPositions.speedKmh, recordedAt: s.gpsPositions.recordedAt })
+        .from(s.gpsPositions)
+        .where(and(eq(s.gpsPositions.vehicleId, vehicleId), gte(s.gpsPositions.recordedAt, new Date(countFrom.getTime() - TRIP_WINDOW_H * 3_600_000)), lte(s.gpsPositions.recordedAt, fresh.at(-1)!.recordedAt)))
+        .orderBy(asc(s.gpsPositions.recordedAt))
+        .limit(10_000)
+    : [];
+
+  const reachedLabels: string[] = [];
+  for (const { o } of objs) {
+    const type = o.type as "passages" | "stationnement" | "trajet";
+    const events = detectZoneEvents(type, o.zone!, o.zoneTo ?? null, type === "trajet" ? long : short, countFrom);
+    if (!events.length) continue;
+    const perPeriod = new Map<string, number>();
+    for (const e of events) {
+      const day = todayBrussels(e.at);
+      const key = o.period === "jour" ? day : mondayOf(day);
+      perPeriod.set(key, (perPeriod.get(key) ?? 0) + e.value);
+    }
+    for (const [periodStart, inc] of perPeriod) {
+      const [row] = await db
+        .insert(s.objectiveProgress)
+        .values({ objectiveId: o.id, periodStart, acc: inc, done: Math.floor(inc) })
+        .onConflictDoUpdate({
+          target: [s.objectiveProgress.objectiveId, s.objectiveProgress.periodStart],
+          set: { acc: sql`${s.objectiveProgress.acc} + ${inc}`, done: sql`floor(${s.objectiveProgress.acc} + ${inc})::int` },
+        })
         .returning();
-      if (claimed.length) {
-        reachedLabels.push(o.label);
-        const v = await db.query.vehicles.findFirst({ where: eq(s.vehicles.id, vehicleId) });
-        const p = v?.providerId ? await getProviderView(v.providerId) : null;
-        if (p) await sendEmail(objectiveReachedEmail(p, { id: o.id, type: o.type, label: o.label, vehicleId: v!.code, target: o.target, done, unit: o.unit }));
+      if (row && row.done >= o.target) {
+        if (!row.reachedAt) {
+          await db
+            .update(s.objectiveProgress)
+            .set({ reachedAt: new Date() })
+            .where(and(eq(s.objectiveProgress.objectiveId, o.id), eq(s.objectiveProgress.periodStart, periodStart), isNull(s.objectiveProgress.reachedAt)));
+        }
+        if (await notifyReachedOnce(o, periodStart, row.done, vehicleId)) reachedLabels.push(o.label);
       }
     }
   }

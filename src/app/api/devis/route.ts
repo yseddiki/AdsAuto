@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { parseQuote } from "@/lib/quote";
 import { getDb, schema as s } from "@/lib/db";
+import { todayBrussels } from "@/lib/format";
 import { sendEmail } from "@/lib/email/send";
 import { quoteConfirmationEmail, quoteInternalEmail } from "@/lib/email/templates";
 
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
   const q = parsed.data;
 
   const db = await getDb();
-  await db.insert(s.quoteRequests).values({
+  const [quote] = await db.insert(s.quoteRequests).values({
     goal: q.goal,
     cities: q.cities,
     vehicleCount: q.count,
@@ -35,7 +36,30 @@ export async function POST(req: Request) {
     phone: q.phone || null,
     notes: q.notes || null,
     vehicleCode: q.vehicleId ?? null,
-  });
+  }).returning({ id: s.quoteRequests.id });
+
+  // Chaque demande devient un prospect à rappeler aujourd'hui (outil de vente du back-office).
+  try {
+    const [p] = await db
+      .insert(s.prospects)
+      .values({
+        company: q.company,
+        contactName: q.name,
+        email: q.email.toLowerCase(),
+        phone: q.phone || null,
+        city: q.cities[0] ?? null,
+        source: "devis",
+        status: "a-contacter",
+        quoteRequestId: quote!.id,
+        nextAction: "Rappeler et envoyer une proposition (sous 24 h)",
+        nextActionOn: todayBrussels(),
+        notes: [`Demande : ${q.count} véh. · ${q.mix} · ${q.duration} · ${q.cities.join(", ")} · ${q.wrap}`, q.notes].filter(Boolean).join("\n"),
+      })
+      .returning({ id: s.prospects.id });
+    await db.insert(s.prospectActivities).values({ prospectId: p!.id, kind: "note", body: "Demande de devis reçue depuis le site." });
+  } catch (err) {
+    console.error("[devis] prospect non créé", err);
+  }
 
   // La demande est enregistrée : un échec d'e-mail ne la fait pas perdre (visible dans /admin).
   const salesInbox = process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsmove.be";

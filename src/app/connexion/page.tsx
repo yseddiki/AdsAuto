@@ -1,22 +1,21 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, safeNext as safe } from "@/lib/auth";
 import { AUTH0_CONFIGURED, DEMO_LOGIN } from "@/lib/config";
 import { demoLogin } from "../actions";
 
 export const metadata: Metadata = { title: "Connexion" };
 export const dynamic = "force-dynamic";
 
-/** Seuls les chemins internes sont acceptés comme destination après connexion. */
-function safeNext(next?: string) {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/espace";
-}
+const safeNext = (next?: string) => safe(next);
 
 export default async function ConnexionPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
   const user = await getCurrentUser();
-  if (user) redirect(user.role ? safeNext(next) : "/inscription");
+  if (user) redirect(user.role ? safeNext(next) : next?.startsWith("/inscription") ? safeNext(next) : `/inscription${next ? `?next=${encodeURIComponent(safeNext(next))}` : ""}`);
+  // Après création du compte Auth0 : choix du rôle, puis retour à la page demandée.
+  const signupReturn = next?.startsWith("/inscription") ? safeNext(next) : `/inscription${next ? `?next=${encodeURIComponent(safeNext(next))}` : ""}`;
   const returnTo = encodeURIComponent(safeNext(next));
 
   return (
@@ -33,7 +32,7 @@ export default async function ConnexionPage({ searchParams }: { searchParams: Pr
             <div className="flex flex-col gap-3">
               {/* Liens <a> simples : pas de préchargement Next sur les routes Auth0. */}
               <a href={`/auth/login?returnTo=${returnTo}`} className="btn btn-lg btn-dark font-bold">Se connecter</a>
-              <a href="/auth/login?screen_hint=signup&returnTo=%2Finscription" className="btn btn-lg btn-signal font-bold">Créer un compte</a>
+              <a href={`/auth/login?screen_hint=signup&returnTo=${encodeURIComponent(signupReturn)}`} className="btn btn-lg btn-signal font-bold" data-testid="signup">Créer un compte</a>
             </div>
           )}
 
@@ -43,8 +42,10 @@ export default async function ConnexionPage({ searchParams }: { searchParams: Pr
                 Mode démonstration : choisissez un compte d&apos;exemple. La vraie connexion (Auth0) s&apos;active dès que ses clés sont configurées.
               </p>
               <form action={demoLogin} className="contents">
-                <button name="role" value="marque" className="btn btn-lg btn-dark font-bold">Entrer comme marque (démo)</button>
-                <button name="role" value="prestataire" className="btn btn-lg btn-signal font-bold">Entrer comme prestataire (démo)</button>
+                <input type="hidden" name="next" value={next && !next.startsWith("/inscription") ? safeNext(next) : ""} />
+                <button name="role" value="marque" className="btn btn-lg btn-dark font-bold" data-testid="demo-login-marque">Entrer comme marque (démo)</button>
+                <button name="role" value="prestataire" className="btn btn-lg btn-signal font-bold" data-testid="demo-login-prestataire">Entrer comme prestataire (démo)</button>
+                <button name="role" value="admin" className="btn btn-lg btn-outline-dark font-bold" data-testid="demo-login-admin">Entrer comme Adsmove (admin, démo)</button>
               </form>
             </div>
           )}

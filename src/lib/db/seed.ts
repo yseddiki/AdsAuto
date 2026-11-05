@@ -11,7 +11,7 @@ import { addDays, daysBetween, mondayOf, todayBrussels } from "../format";
 
 type DB = PostgresJsDatabase<typeof s>;
 
-export const DEMO_SUBS = { marque: "demo|marque", prestataire: "demo|prestataire" } as const;
+export const DEMO_SUBS = { marque: "demo|marque", prestataire: "demo|prestataire", admin: "demo|admin" } as const;
 
 /** Clé GPS du véhicule démo V001 (pour tester /api/gps). Uniquement sur les données de démonstration. */
 export const DEMO_GPS_KEY = "gps_demo_master04";
@@ -81,6 +81,7 @@ export async function seedDemo(db: DB, now = new Date()) {
       .values([
         { authSub: DEMO_SUBS.marque, email: "demo-marque@adsmove.be", name: "Démo Brasserie Nova", role: "marque" },
         { authSub: DEMO_SUBS.prestataire, email: "demo-prestataire@adsmove.be", name: "Karim D.", role: "prestataire" },
+        { authSub: DEMO_SUBS.admin, email: "demo-admin@adsmove.be", name: "Admin démo", role: "admin" },
       ])
       .returning();
 
@@ -173,7 +174,7 @@ export async function seedDemo(db: DB, now = new Date()) {
     ];
 
     await tx.insert(s.campaignVehicles).values(
-      fleet.map((f) => ({ campaignId: camp.id, vehicleId: byCode[f.code].id, label: f.label, wrappedOn: addDays(start, 1), removalOn: end, photoDue: addDays(today, 3) })),
+      fleet.map((f) => ({ campaignId: camp.id, vehicleId: byCode[f.code].id, label: f.label, wrapStatus: "pose" as const, wrappedOn: addDays(start, 1), removalOn: end, photoDue: addDays(today, 3) })),
     );
 
     for (const f of fleet) {
@@ -264,6 +265,64 @@ export async function seedDemo(db: DB, now = new Date()) {
       duration: "3 mois",
       area: "Bruxelles & Louvain",
       objectivesSummary: "2 trajets Bruxelles → Louvain par semaine, 500 km / semaine",
+    });
+
+    /* Conventions acceptées de la flotte Brasserie Nova (rémunération des propriétaires) */
+    await tx.insert(s.offers).values(
+      fleet.map((f, i) => ({
+        campaignId: camp.id,
+        vehicleId: byCode[f.code].id,
+        status: "acceptee" as const,
+        duration: "3 mois",
+        area: "Bruxelles",
+        objectivesSummary: "Circulation habituelle dans les 19 communes",
+        monthlyAmountCents: [12000, 11000, 16000, 10000, 9000, 11000][i],
+        respondedAt: new Date(`${start}T10:00:00Z`),
+      })),
+    );
+
+    /* Outil de vente : floqueurs, prospects, proposition */
+    await tx.insert(s.wrappers).values([
+      { name: "Yannick Peeters", company: "Wrap & Co Bruxelles", email: "atelier@wrapco.example", phone: "+32 470 12 34 56", cities: ["Bruxelles", "Louvain"], defaultCostCents: 45000, notes: "Atelier à Anderlecht, 2 véhicules par jour" },
+      { name: "Sarah Lambert", company: "Covering Wallonie", email: "sarah@covering-wallonie.example", phone: "+32 471 98 76 54", cities: ["Liège", "Namur", "Charleroi"], defaultCostCents: 42000, notes: "Se déplace chez le propriétaire" },
+    ]);
+    const pros = await tx
+      .insert(s.prospects)
+      .values([
+        { company: "Boulangerie Dewaele", sector: "Commerce de détail", city: "Bruxelles", contactName: "Marc Dewaele", contactRole: "Gérant", phone: "+32 2 511 22 33", email: "marc@dewaele.example", status: "a-contacter", source: "prospection", nextAction: "Premier appel", nextActionOn: today, notes: "3 boutiques (Ixelles, Uccle, Etterbeek). Ouvre une 4e au printemps." },
+        { company: "FitZone Gyms", sector: "Sport & bien-être", city: "Anvers", contactName: "Lotte Janssens", contactRole: "Marketing manager", email: "lotte@fitzone.example", status: "contacte", source: "salon", budgetCents: 200000, nextAction: "Relancer après le salon", nextActionOn: addDays(today, -1) },
+        { company: "Immo Horizon", sector: "Immobilier", city: "Namur", contactName: "Julien Masson", email: "julien@immohorizon.example", phone: "+32 81 22 33 44", status: "rdv", source: "recommandation", budgetCents: 120000, nextAction: "Rendez-vous à l'agence", nextActionOn: addDays(today, 2) },
+        { company: "Pizzeria Bella Vita", sector: "Restauration & cafés", city: "Bruxelles", contactName: "Giulia Rossi", email: "giulia@bellavita.example", status: "proposition", source: "prospection", budgetCents: 80000, nextAction: "Relancer la proposition", nextActionOn: today },
+        { company: "Brasserie Nova", sector: "Brasserie & boissons", city: "Bruxelles", contactName: "Démo Brasserie Nova", status: "gagne", source: "entrant", brandId: brand.id },
+      ])
+      .returning();
+    await tx.insert(s.prospectActivities).values([
+      { prospectId: pros[1]!.id, kind: "rdv", body: "Rencontrée au salon Retail Belgium. Intéressée pour l'ouverture de 2 clubs à Anvers.", createdAt: new Date(now.getTime() - 3 * 86_400_000) },
+      { prospectId: pros[2]!.id, kind: "appel", body: "Veut être vu autour de ses 3 biens en vente à Namur. Rendez-vous fixé.", createdAt: new Date(now.getTime() - 2 * 86_400_000) },
+      { prospectId: pros[3]!.id, kind: "email", body: "Proposition PROP envoyée : 3 camionnettes, 3 mois, livraisons du soir.", createdAt: new Date(now.getTime() - 86_400_000) },
+    ]);
+    await tx.insert(s.proposals).values({
+      token: "demo-proposition-bellavita-01",
+      reference: `PROP-${today.slice(0, 4)}-001`,
+      prospectId: pros[3]!.id,
+      status: "vue",
+      company: "Pizzeria Bella Vita",
+      contactName: "Giulia Rossi",
+      email: "giulia@bellavita.example",
+      title: "Bella Vita, vue dans tout Bruxelles chaque soir",
+      message: "Bonjour Giulia,\n\nComme convenu, trois camionnettes qui roulent dans Ixelles, Saint-Gilles et le centre aux heures des commandes du soir. Vos clients voient votre nom juste avant de choisir leur dîner.",
+      plan: "essentiel",
+      vehicleCount: 3,
+      months: 3,
+      monthlyPriceCents: 22900,
+      cities: ["Bruxelles"],
+      vehicleMix: "Camionnettes",
+      wrap: "Panneaux latéraux",
+      vehicleCodes: vRows.filter((v) => v.status === "disponible" && v.city === "Bruxelles" && v.kind === "van").slice(0, 3).map((v) => v.code),
+      validUntil: addDays(today, 12),
+      sentAt: new Date(now.getTime() - 86_400_000),
+      viewedAt: new Date(now.getTime() - 3 * 3_600_000),
+      viewCount: 2,
     });
   });
 }

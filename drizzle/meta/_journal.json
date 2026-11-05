@@ -15,6 +15,13 @@
       "when": 1792954962621,
       "tag": "0001_commandes_contrats_suivi",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793889366735,
+      "tag": "0002_crm_flocage_versements",
+      "breakpoints": true
     }
   ]
 }

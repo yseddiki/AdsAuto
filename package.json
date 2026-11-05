@@ -11,7 +11,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "tsx scripts/db.ts seed",
-    "db:purge-demo": "node scripts/purge-demo.mjs"
+    "db:purge-demo": "node scripts/purge-demo.mjs",
+    "test:flow": "tsx --conditions=react-server scripts/flow-test.ts"
   },
   "dependencies": {
     "@auth0/nextjs-auth0": "4.30.0",

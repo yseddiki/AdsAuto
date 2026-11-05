@@ -20,8 +20,8 @@
   --color-danger-soft: #fde8e6;
   --color-sky: #cfe3f5;
 
-  --font-display: "Archivo", "Arial Black", system-ui, sans-serif;
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-archivo), "Archivo", "Arial Black", system-ui, sans-serif;
+  --font-sans: var(--font-inter), "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 html {

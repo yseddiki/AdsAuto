@@ -11,6 +11,11 @@ function Wheel({ cx, cy, rim = "#DAD8D0" }: { cx: number; cy: number; rim?: stri
   );
 }
 
+/** Taille du nom floqué : 16 jusqu'à 12 caractères, puis réduite pour tenir sur le panneau (minimum 10). */
+function labelSize(label: string) {
+  return label.length <= 12 ? 16 : Math.max(10, Math.floor((16 * 12) / label.length));
+}
+
 export function VanArt({ wrap = null, className, label }: { wrap?: Wrap; className?: string; label?: string }) {
   return (
     <svg viewBox="0 0 260 130" className={className} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
@@ -18,13 +23,13 @@ export function VanArt({ wrap = null, className, label }: { wrap?: Wrap; classNa
       {wrap === "placeholder" && (
         <>
           <rect x="22" y="28" width="140" height="58" rx="6" fill="#FFF1CC" stroke="#FFB81C" strokeWidth="2.5" strokeDasharray="7 5" />
-          <text x="92" y="62" textAnchor="middle" fontFamily="Archivo, sans-serif" fontWeight="900" fontSize="14" fill="#8A5A00" textLength="116" lengthAdjust="spacingAndGlyphs">VOTRE MARQUE ICI</text>
+          <text x="92" y="62" textAnchor="middle" style={{ fontFamily: "var(--font-display)" }} fontWeight="900" fontSize="14" fill="#8A5A00" textLength="116" lengthAdjust="spacingAndGlyphs">VOTRE MARQUE ICI</text>
         </>
       )}
       {wrap && wrap !== "placeholder" && (
         <>
           <rect x="22" y="28" width="140" height="58" rx="6" fill={wrap.fill} />
-          <text x="92" y="63" textAnchor="middle" fontFamily="Archivo, sans-serif" fontWeight="900" fontSize="16" fill={wrap.text} textLength={Math.min(120, wrap.label.length * 10)} lengthAdjust="spacingAndGlyphs">{wrap.label}</text>
+          <text x="92" y="63" textAnchor="middle" style={{ fontFamily: "var(--font-display)" }} fontWeight="900" fontSize={labelSize(wrap.label)} fill={wrap.text} textLength={Math.min(120, wrap.label.length * labelSize(wrap.label) * 0.625)} lengthAdjust="spacingAndGlyphs">{wrap.label}</text>
         </>
       )}
       <path d="M176 38 H214 Q224 38 230 48 L246 76 Q250 82 250 90 V100 H176 Z" fill="#FFFFFF" stroke="#15171C" strokeWidth="3" strokeLinejoin="round" />

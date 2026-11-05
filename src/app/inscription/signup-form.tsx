@@ -3,8 +3,8 @@
 import { useActionState, useState } from "react";
 import { completeSignup, type SignupState } from "../actions";
 
-export function SignupForm() {
-  const [kind, setKind] = useState<"marque" | "prestataire">("marque");
+export function SignupForm({ next = "", initialKind = "marque" }: { next?: string; initialKind?: "marque" | "prestataire" }) {
+  const [kind, setKind] = useState<"marque" | "prestataire">(initialKind);
   const [state, action, pending] = useActionState<SignupState, FormData>(completeSignup, undefined);
   // Champs contrôlés : React vide les formulaires après chaque envoi, même en cas d'erreur.
   const [f, setF] = useState({ company: "", firstName: "", lastName: "", providerCompany: "", phone: "" });
@@ -12,7 +12,8 @@ export function SignupForm() {
   const err = (k: string) => state?.errors?.[k] && <span className="font-semibold text-danger">{state.errors[k]}</span>;
 
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form action={action} className="flex flex-col gap-5" data-testid="signup-form">
+      <input type="hidden" name="next" value={next} />
       <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-semibold">Je suis…</legend>
         {(

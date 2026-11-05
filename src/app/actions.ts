@@ -5,11 +5,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
-import { DEMO_COOKIE, getCurrentUser, getIdentity, homeFor } from "@/lib/auth";
+import { DEMO_COOKIE, getCurrentUser, getIdentity, homeFor, safeNext } from "@/lib/auth";
 import { DEMO_LOGIN } from "@/lib/config";
 import { getDb, schema as s } from "@/lib/db";
 import { createProviderContract, markCampaignPaid } from "@/lib/contracts";
-import { addDays, todayBrussels } from "@/lib/format";
+import { isValidZone, type Zone } from "@/lib/zones";
 
 const str = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -17,9 +17,11 @@ const str = (v: FormDataEntryValue | null, max: number) => (typeof v === "string
 
 export async function demoLogin(formData: FormData) {
   if (!DEMO_LOGIN) redirect("/connexion");
-  const role = formData.get("role") === "prestataire" ? "prestataire" : "marque";
+  const r = formData.get("role");
+  const role = r === "prestataire" || r === "admin" ? r : "marque";
   (await cookies()).set(DEMO_COOKIE, role, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 8 });
-  redirect(homeFor(role));
+  const next = safeNext(formData.get("next"), "");
+  redirect(next && next !== "/espace" ? next : homeFor(role));
 }
 
 export async function demoLogout() {
@@ -39,6 +41,7 @@ export async function completeSignup(_prev: SignupState, formData: FormData): Pr
   if (user.role) redirect(homeFor(user.role));
 
   const kind = formData.get("kind");
+  const next = safeNext(formData.get("next"), "");
   const phone = str(formData.get("phone"), 40);
   const errors: Record<string, string> = {};
   const db = await getDb();
@@ -51,7 +54,7 @@ export async function completeSignup(_prev: SignupState, formData: FormData): Pr
       await tx.update(s.users).set({ role: "marque" }).where(eq(s.users.id, user.id));
       await tx.insert(s.brands).values({ ownerUserId: user.id, name: company, phone: phone || null });
     });
-    redirect("/marque");
+    redirect(next || "/marque");
   }
 
   if (kind === "prestataire") {
@@ -127,7 +130,7 @@ export async function setVehicleStatus(formData: FormData) {
   if (status !== "disponible" && status !== "refuse" && status !== "bientot") return;
   const db = await getDb();
   await db.update(s.vehicles).set({ status }).where(eq(s.vehicles.id, id));
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
   revalidatePath("/vehicules");
 }
 
@@ -138,7 +141,7 @@ export async function setQuoteStatus(formData: FormData) {
   if (status !== "nouvelle" && status !== "en-cours" && status !== "gagnee" && status !== "perdue") return;
   const db = await getDb();
   await db.update(s.quoteRequests).set({ status }).where(eq(s.quoteRequests.id, id));
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
 }
 
 export type GpsKeyState = { vehicleId?: string; key?: string; error?: string } | undefined;
@@ -160,21 +163,11 @@ export async function generateGpsKey(_prev: GpsKeyState, formData: FormData): Pr
 /** Paiement reçu par virement (hors Stripe). */
 export async function adminMarkPaid(formData: FormData) {
   await requireAdmin();
-  await markCampaignPaid(str(formData.get("campaignId"), 40));
-  revalidatePath("/admin");
+  const id = str(formData.get("campaignId"), 40);
+  await markCampaignPaid(id);
+  redirect(`/admin/campagnes/${id}?ok=${encodeURIComponent("Paiement enregistré.")}`);
 }
 
-/** Flocage posé : la campagne démarre aujourd'hui pour la durée du contrat. */
-export async function adminStartCampaign(formData: FormData) {
-  await requireAdmin();
-  const id = str(formData.get("campaignId"), 40);
-  const db = await getDb();
-  const c = await db.query.campaigns.findFirst({ where: eq(s.campaigns.id, id) });
-  if (!c || c.status !== "en-preparation") return;
-  const start = todayBrussels();
-  await db.update(s.campaigns).set({ status: "active", startDate: start, endDate: addDays(start, c.months * 30 - 1) }).where(eq(s.campaigns.id, id));
-  revalidatePath("/admin");
-}
 
 /** Propose la campagne au prestataire d'un véhicule (il accepte et signe sa convention). */
 export async function adminProposeVehicle(formData: FormData) {
@@ -188,7 +181,7 @@ export async function adminProposeVehicle(formData: FormData) {
     db.query.campaigns.findFirst({ where: eq(s.campaigns.id, campaignId) }),
     db.query.vehicles.findFirst({ where: eq(s.vehicles.code, code) }),
   ]);
-  if (!c || !v || !v.providerId) return;
+  if (!c || !v || !v.providerId) redirect(`/admin/campagnes/${campaignId}?err=${encodeURIComponent(`Véhicule ${code || "?"} introuvable ou sans prestataire inscrit.`)}`);
   await db
     .insert(s.offers)
     .values({
@@ -200,7 +193,7 @@ export async function adminProposeVehicle(formData: FormData) {
       monthlyAmountCents: Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : null,
     })
     .onConflictDoNothing();
-  revalidatePath("/admin");
+  redirect(`/admin/campagnes/${campaignId}?ok=${encodeURIComponent(`Campagne proposée au propriétaire de ${code}.`)}`);
 }
 
 const OBJ_TYPES = ["trajet", "stationnement", "km", "passages"] as const;
@@ -213,13 +206,41 @@ export async function adminAddObjective(formData: FormData) {
   const period = formData.get("period") === "jour" ? "jour" : "semaine";
   const label = str(formData.get("label"), 160);
   const target = Number(formData.get("target"));
-  if (!type || !label || !Number.isInteger(target) || target < 1) return;
+  const path = `/admin/campagnes/${campaignId}`;
+  const fail = (msg: string) => redirect(`${path}?err=${encodeURIComponent(msg)}#objectifs`);
+  if (!type || !label || !Number.isInteger(target) || target < 1) fail("Type, libellé et cible (nombre entier) requis.");
   const unit = type === "km" ? "km" : type === "stationnement" ? "min" : type === "trajet" ? (period === "jour" ? "trajet" : "trajets") : "passages";
+  const zone = readZone(formData, "zone");
+  const zoneTo = readZone(formData, "zoneTo");
+  if (type !== "km" && !zone) fail("Placez la zone sur la carte (cliquez sur la carte).");
+  if (type === "trajet" && !zoneTo) fail("Placez aussi la zone d'arrivée B.");
   const db = await getDb();
   const v = await db.query.vehicles.findFirst({ where: eq(s.vehicles.code, code) });
-  if (!v) return;
-  await db.insert(s.objectives).values({ campaignId, vehicleId: v.id, type, period, label, target, unit });
-  revalidatePath("/admin");
+  if (!v) fail(`Véhicule ${code || "?"} introuvable.`);
+  const linked = await db.query.campaignVehicles.findFirst({ where: and(eq(s.campaignVehicles.campaignId, campaignId), eq(s.campaignVehicles.vehicleId, v!.id)) });
+  if (!linked) fail(`${code} ne fait pas (encore) partie de la campagne.`);
+  const detail = type === "trajet" ? `${zone!.name} → ${zoneTo!.name}` : type !== "km" ? `${zone!.name} · rayon ${zone!.radiusM} m` : null;
+  await db.insert(s.objectives).values({ campaignId, vehicleId: v!.id, type: type!, period, label, target, unit, detail, zone: type === "km" ? null : zone, zoneTo: type === "trajet" ? zoneTo : null });
+  redirect(`${path}?ok=${encodeURIComponent("Objectif ajouté : il se met à jour automatiquement avec le GPS.")}#objectifs`);
+}
+
+/** Zone saisie sur la carte : <prefix>Name, <prefix>Lat, <prefix>Lng, <prefix>Radius. */
+function readZone(fd: FormData, prefix: string): Zone | null {
+  const z = {
+    name: str(fd.get(`${prefix}Name`), 80) || "Zone",
+    center: [Number(fd.get(`${prefix}Lat`)), Number(fd.get(`${prefix}Lng`))] as [number, number],
+    radiusM: Math.round(Number(fd.get(`${prefix}Radius`))),
+  };
+  return isValidZone(z) ? z : null;
+}
+
+export async function adminDeleteObjective(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("objectiveId"), 40);
+  const campaignId = str(formData.get("campaignId"), 40);
+  const db = await getDb();
+  await db.delete(s.objectives).where(and(eq(s.objectives.id, id), eq(s.objectives.campaignId, campaignId)));
+  redirect(`/admin/campagnes/${campaignId}?ok=${encodeURIComponent("Objectif supprimé.")}#objectifs`);
 }
 
 /** Appareil de suivi : IMEI d'un boîtier (serveur Traccar) ou identifiant de l'application. */
@@ -236,6 +257,6 @@ export async function adminSetTracking(formData: FormData) {
   } catch {
     return; // identifiant déjà attribué à un autre véhicule
   }
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
 }
 

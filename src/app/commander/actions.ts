@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { eq, inArray } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/auth";
 import { CITIES } from "@/lib/config";
-import { createBrandContract, nextCampaignRef } from "@/lib/contracts";
+import { createBrandContract, insertCampaignWithRef } from "@/lib/contracts";
 import { getDb, schema as s } from "@/lib/db";
 import { addDays, todayBrussels } from "@/lib/format";
 import { MONTH_OPTIONS, PLANS, WRAP_DELAY_DAYS, type PlanId } from "@/lib/plans";
@@ -50,32 +50,22 @@ export async function createOrder(_prev: OrderState, fd: FormData): Promise<Orde
   await db.update(s.brands).set({ name: company, vatNumber: vatNumber || null, address }).where(eq(s.brands.id, user.brandId));
 
   const start = addDays(todayBrussels(), WRAP_DELAY_DAYS);
-  let campaignId: string | null = null;
-  for (let attempt = 0; attempt < 3 && !campaignId; attempt++) {
-    const ref = await nextCampaignRef();
-    const [row] = await db
-      .insert(s.campaigns)
-      .values({
-        brandId: user.brandId,
-        name: `Campagne ${company} · ${cities.slice(0, 2).join(", ")}${cities.length > 2 ? "…" : ""}`,
-        contractRef: ref,
-        status: "a-signer",
-        startDate: start,
-        endDate: addDays(start, months * 30 - 1),
-        reportRecipients: [user.email],
-        plan,
-        vehicleCount,
-        months,
-        monthlyPriceCents: PLANS[plan].monthlyPriceCents,
-        cities,
-        vehicleMix: mix,
-        wrap,
-        preferredVehicleCodes: preferred,
-      })
-      .onConflictDoNothing({ target: s.campaigns.contractRef })
-      .returning({ id: s.campaigns.id });
-    campaignId = row?.id ?? null;
-  }
+  const campaignId = await insertCampaignWithRef({
+    brandId: user.brandId,
+    name: `Campagne ${company} · ${cities.slice(0, 2).join(", ")}${cities.length > 2 ? "…" : ""}`,
+    status: "a-signer",
+    startDate: start,
+    endDate: addDays(start, months * 30 - 1),
+    reportRecipients: [user.email],
+    plan,
+    vehicleCount,
+    months,
+    monthlyPriceCents: PLANS[plan].monthlyPriceCents,
+    cities,
+    vehicleMix: mix,
+    wrap,
+    preferredVehicleCodes: preferred,
+  });
   if (!campaignId) return { errors: { form: "Réessayez dans un instant." } };
 
   await createBrandContract(campaignId, { name: signerName, email: user.email });

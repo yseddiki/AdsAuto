@@ -11,7 +11,8 @@ import { getDb, schema as s } from "@/lib/db";
 import { frDay } from "@/lib/format";
 import { PLANS, euro, orderTotals } from "@/lib/plans";
 import { stripe } from "@/lib/stripe";
-import { startPayment } from "../actions";
+import { startPayment, uploadArtwork } from "../actions";
+import { WRAP_STATUS } from "@/lib/wrapping";
 
 export const metadata: Metadata = { title: "Ma commande" };
 export const dynamic = "force-dynamic";
@@ -32,9 +33,9 @@ function StepRow({ n, title, state, children }: { n: number; title: string; stat
   );
 }
 
-export default async function CommandePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ paiement?: string; session_id?: string }> }) {
+export default async function CommandePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ paiement?: string; session_id?: string; visuels?: string }> }) {
   const { id } = await params;
-  const { paiement, session_id } = await searchParams;
+  const { paiement, session_id, visuels } = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect(`/connexion?next=/commandes/${id}`);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -58,6 +59,12 @@ export default async function CommandePage({ params, searchParams }: { params: P
   const signed = contract?.status === "signe";
   const paid = camp.paymentStatus === "paye";
   const live = camp.status === "active" || camp.status === "terminee";
+  const fleet = await db
+    .select({ l: s.campaignVehicles, v: s.vehicles })
+    .from(s.campaignVehicles)
+    .innerJoin(s.vehicles, eq(s.vehicles.id, s.campaignVehicles.vehicleId))
+    .where(eq(s.campaignVehicles.campaignId, camp.id));
+  const posedCount = fleet.filter((f) => f.l.wrapStatus === "pose" || f.l.wrapStatus === "retire").length;
 
   return (
     <>
@@ -98,12 +105,51 @@ export default async function CommandePage({ params, searchParams }: { params: P
               {paid && camp.paidAt && <span className="text-sm text-muted">Paiement reçu le {camp.paidAt.toLocaleDateString("fr-BE")}. Prélèvement mensuel automatique.</span>}
             </StepRow>
             <StepRow n={3} title="Flocage et installation du suivi" state={live ? "done" : signed && paid ? "current" : "todo"}>
-              {signed && paid && !live && (
-                <span className="text-sm">
-                  Envoyez-nous vos visuels à <a href={`mailto:${COMPANY.email}?subject=Visuels ${camp.contractRef}`} className="font-semibold underline">{COMPANY.email}</a>.
-                  {camp.wrapDeadline && <> Pose au plus tard le <strong>{frDay(camp.wrapDeadline, { day: "numeric", month: "long" })}</strong>.</>}
-                </span>
-              )}
+              <div id="flocage" className="flex scroll-mt-6 flex-col gap-3 text-sm">
+                {signed && paid && !live && (
+                  <span>
+                    Nous plaçons les véhicules et envoyons notre floqueur.
+                    {camp.wrapDeadline && <> Pose au plus tard le <strong>{frDay(camp.wrapDeadline, { day: "numeric", month: "long" })}</strong>.</>}
+                    {camp.vehicleCount > 0 && <> · {posedCount}/{camp.vehicleCount} véhicule{camp.vehicleCount > 1 ? "s" : ""} floqué{posedCount > 1 ? "s" : ""}.</>}
+                  </span>
+                )}
+                {fleet.length > 0 && (
+                  <ul className="flex flex-col gap-2">
+                    {fleet.map(({ l, v }) => (
+                      <li key={v.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-raised p-2.5">
+                        <strong>{v.model}</strong>
+                        <span className="text-muted">{v.city}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${WRAP_STATUS[l.wrapStatus].cls}`}>{WRAP_STATUS[l.wrapStatus].label}</span>
+                        {l.wrapStatus === "planifie" && l.wrapScheduledAt && <span className="text-muted">le {l.wrapScheduledAt.toLocaleDateString("fr-BE", { day: "numeric", month: "long", timeZone: "Europe/Brussels" })}</span>}
+                        {l.wrapPhotoKeys.slice(0, 4).map((k) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <a key={k} href={`/fichiers/${k}`} target="_blank"><img src={`/fichiers/${k}`} alt={`Photo de pose, ${v.model}`} className="size-12 rounded-md object-cover" /></a>
+                        ))}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!live && signed && (
+                  <div className="flex flex-col gap-2 rounded-xl border border-line bg-raised p-3">
+                    <strong>Vos visuels</strong>
+                    {camp.artworkKeys.length > 0 ? (
+                      <ul className="flex flex-wrap gap-2">
+                        {camp.artworkKeys.map((k) => <li key={k}><a href={`/fichiers/${k}`} className="underline">{k.split("/").pop()}</a></li>)}
+                      </ul>
+                    ) : (
+                      <span className="text-muted">Logo vectoriel (AI, PDF, SVG en PDF) et visuel souhaité. Notre graphiste vous envoie une maquette à valider.</span>
+                    )}
+                    {visuels === "ok" && <span role="status" className="font-semibold text-route">Fichiers bien reçus, merci !</span>}
+                    {visuels && visuels !== "ok" && <span role="alert" className="font-semibold text-danger">{visuels}</span>}
+                    <form action={uploadArtwork} className="flex flex-wrap items-center gap-2" data-testid="artwork-form">
+                      <input type="hidden" name="campaignId" value={camp.id} />
+                      <input type="file" name="files" multiple required accept=".pdf,.ai,.eps,.png,.jpg,.jpeg,.webp,.zip,application/pdf,image/png,image/jpeg,image/webp,application/zip,application/postscript" className="max-w-full text-sm" data-testid="artwork-input" />
+                      <button className="btn btn-dark min-h-10 px-4 text-sm">Envoyer</button>
+                    </form>
+                    <span className="text-xs text-muted">25 Mo max par fichier. Plus lourd ? <a href={`mailto:${COMPANY.email}?subject=Visuels ${camp.contractRef}`} className="underline">Envoyez un lien de téléchargement</a>.</span>
+                  </div>
+                )}
+              </div>
             </StepRow>
             <StepRow n={4} title="Campagne en route" state={live ? "current" : "todo"}>
               {live && <Link href="/marque" className="btn btn-dark self-start">Ouvrir le tableau de bord</Link>}

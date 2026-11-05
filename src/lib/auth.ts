@@ -26,7 +26,7 @@ export async function getIdentity(): Promise<Identity | null> {
   }
   if (DEMO_LOGIN) {
     const role = (await cookies()).get(DEMO_COOKIE)?.value;
-    if (role === "marque" || role === "prestataire") {
+    if (role === "marque" || role === "prestataire" || role === "admin") {
       return { sub: DEMO_SUBS[role], email: `demo-${role}@adsmove.be`, name: null, emailVerified: false };
     }
   }
@@ -51,11 +51,19 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 
   let user = await db.query.users.findFirst({ where: eq(s.users.authSub, id.sub) });
   if (!user) {
-    // Démo : les comptes existent déjà (données d'exemple). Auth0 : premier passage → création.
-    if (id.sub.startsWith("demo|")) return null;
-    [user] = await db.insert(s.users).values({ authSub: id.sub, email: id.email, name: id.name }).onConflictDoNothing().returning();
-    user ??= await db.query.users.findFirst({ where: eq(s.users.authSub, id.sub) });
-    if (!user) return null;
+    // Démo : les comptes existent déjà (données d'exemple), sauf l'admin démo sur une base plus ancienne.
+    // Auth0 : premier passage → création.
+    if (id.sub === DEMO_SUBS.admin) {
+      await db.insert(s.users).values({ authSub: id.sub, email: id.email, name: "Admin démo", role: "admin" }).onConflictDoNothing();
+      user = await db.query.users.findFirst({ where: eq(s.users.authSub, id.sub) });
+      if (!user) return null;
+    } else if (id.sub.startsWith("demo|")) {
+      return null;
+    } else {
+      [user] = await db.insert(s.users).values({ authSub: id.sub, email: id.email, name: id.name }).onConflictDoNothing().returning();
+      user ??= await db.query.users.findFirst({ where: eq(s.users.authSub, id.sub) });
+      if (!user) return null;
+    }
   }
   // Administrateurs : adresse listée dans ADMIN_EMAILS et vérifiée par Auth0.
   if (user.role !== "admin" && id.emailVerified && ADMIN_EMAILS.includes(id.email.toLowerCase())) {
@@ -83,6 +91,11 @@ export async function requireRole(role: Role, next: string): Promise<CurrentUser
   if (!user.role) redirect("/inscription");
   if (user.role !== role) redirect("/espace");
   return user;
+}
+
+/** Seuls les chemins internes sont acceptés comme destination (pas de redirection ouverte). */
+export function safeNext(next: unknown, fallback = "/espace") {
+  return typeof next === "string" && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : fallback;
 }
 
 export function homeFor(role: Role | null) {
