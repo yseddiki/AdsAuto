@@ -11,3 +11,4 @@ Mis à jour par l'orchestrateur. Une ligne par tâche.
 | 5 | Refonte Ads Auto | Relecture | qa | 4 | fait (OK, 4 points corrigés) | `handoffs/2026-10-15-refonte-ads-auto-qa.md` |
 | 6 | Refonte Ads Auto | Domaine final adsauto.be (acheté chez Infomaniak) + photos réelles des véhicules | humain | — | domaine fait, DNS + photos à faire (humain) | — |
 | 7 | Pilotage | Revue horaire IT/Marketing/Ads/Deals/Finance (issue #2) | orchestrateur | — | fait | — |
+| 8 | Prospection | Liste prospects flottes (57) et marques (30) | deals | — | fait | `handoffs/2026-11-06-prospects-deals.md` |
