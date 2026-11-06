@@ -25,7 +25,14 @@ export const metadata: Metadata = {
     url: "/",
   },
   twitter: { card: "summary_large_image", title: "Ads Auto, la pub qui roule", description: DESCRIPTION },
-  icons: { icon: { url: "/favicon.svg", type: "image/svg+xml" } },
+  // Plaque carrée Ads Auto : .ico pour les navigateurs qui le demandent, SVG net partout ailleurs, PNG pour l'iPhone.
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+    ],
+    apple: { url: "/apple-touch-icon.png", sizes: "180x180" },
+  },
   formatDetection: { telephone: false },
 };
 
