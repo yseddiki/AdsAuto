@@ -2,11 +2,12 @@
  * Données de démonstration (entièrement fictives).
  * Les dates sont calculées par rapport au jour du chargement, pour qu'une campagne soit toujours « en cours ».
  */
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { deflateSync } from "node:zlib";
 import { eq, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as s from "./schema";
-import { CITIES } from "../config";
+import { CITIES, SPACES_CONFIGURED } from "../config";
 import { addDays, daysBetween, mondayOf, todayBrussels } from "../format";
 
 type DB = PostgresJsDatabase<typeof s>;
@@ -57,6 +58,78 @@ const BXL_COMMUNES = [
   "Woluwe-Saint-Lambert", "Woluwe-Saint-Pierre", "Evere", "Jette", "Koekelberg", "Saint-Josse", "Auderghem", "Watermael-Boitsfort", "Berchem-Sainte-Agathe",
 ];
 
+/* ---------- Documents de démonstration ---------- */
+
+function crc32(buf: Uint8Array) {
+  let c = ~0;
+  for (const byte of buf) {
+    c ^= byte;
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  }
+  return ~c >>> 0;
+}
+
+/** Petit PNG généré en mémoire (fond béton, bande bleue « B », cadre bordeaux) : aucune vraie pièce d'identité. */
+export function demoDocumentPng(w = 320, h = 200) {
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 3 + 1)] = 0;
+    for (let x = 0; x < w; x++) {
+      const border = x < 6 || y < 6 || x >= w - 6 || y >= h - 6;
+      const band = !border && x < 40;
+      const line = !border && !band && x > 60 && x < w - 30 && (y % 34 > 24 && y % 34 < 30);
+      const [r, g, b] = border ? [0xa3, 0x19, 0x2f] : band ? [0x1d, 0x3c, 0x8f] : line ? [0xcf, 0xd1, 0xcb] : [0xe6, 0xe7, 0xe2];
+      const o = y * (w * 3 + 1) + 1 + x * 3;
+      raw[o] = r!;
+      raw[o + 1] = g!;
+      raw[o + 2] = b!;
+    }
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(td));
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([8, 2, 0, 0, 0], 8); // 8 bits, RVB
+  return new Uint8Array(
+    Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]),
+  );
+}
+
+/**
+ * Écrit un fichier de démonstration dans le stockage configuré (voir src/lib/storage.ts).
+ * Pas d'appel à getDb() ici : le chargement de la démo a lieu pendant la connexion à la base.
+ * Renvoie null si le fichier n'a pas pu être écrit (le document reste alors sans fichier).
+ */
+async function writeDemoFile(tx: Pick<DB, "insert">, key: string, body: Uint8Array, contentType: string) {
+  const forced = process.env.FILE_STORAGE;
+  const backend = forced === "spaces" || forced === "database" || forced === "disk" ? forced : SPACES_CONFIGURED ? "spaces" : process.env.DATABASE_URL ? "database" : "disk";
+  try {
+    if (backend === "database") {
+      await tx.insert(s.storedFiles).values({ key, contentType, size: body.byteLength, data: body }).onConflictDoNothing();
+    } else if (backend === "disk") {
+      const fs = await import("node:fs/promises");
+      const path = await import("node:path");
+      const p = path.join(process.cwd(), ".data", "uploads", key);
+      await fs.mkdir(path.dirname(p), { recursive: true });
+      await fs.writeFile(p, body);
+    } else {
+      const { putFile } = await import("../storage");
+      await putFile(key, body, contentType);
+    }
+    return key;
+  } catch (err) {
+    console.warn("[seed] fichier de démonstration non écrit :", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 export async function isEmpty(db: DB) {
   const rows = await db.select({ n: sql<number>`count(*)::int` }).from(s.vehicles);
   return (rows[0]?.n ?? 0) === 0;
@@ -76,7 +149,7 @@ export async function seedDemo(db: DB, now = new Date()) {
 
   await db.transaction(async (tx) => {
     /* Comptes démo */
-    const [uBrand, uProv] = await tx
+    const [uBrand, uProv, uAdmin] = await tx
       .insert(s.users)
       .values([
         { authSub: DEMO_SUBS.marque, email: "demo-marque@adsauto.be", name: "Démo Brasserie Nova", role: "marque" },
@@ -280,6 +353,37 @@ export async function seedDemo(db: DB, now = new Date()) {
         respondedAt: new Date(`${start}T10:00:00Z`),
       })),
     );
+
+    /* Documents des propriétaires (back-office « Propriétaires ») : aucun vrai document, une image d'exemple générée. */
+    const png = demoDocumentPng();
+    const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
+    const sample = async (providerId: string) => writeDemoFile(tx, `docs/${providerId}/${randomUUID()}.png`, png, "image/png");
+    const verifiedId = (providerId: string, days: number) => ({
+      providerId, kind: "piece-identite" as const, status: "verifie" as const, fileKey: null, contentType: "image/png", size: png.byteLength,
+      uploadedAt: ago(days + 1), reviewedAt: ago(days), reviewedBy: uAdmin.id, fileDeletedAt: ago(days),
+    });
+    // Documents de véhicule vérifiés sans fichier : exemple seulement (en vrai, le fichier est gardé pendant la collaboration).
+    const verifiedVehicleDoc = (providerId: string, vehicleId: string, kind: "certificat-immatriculation" | "assurance", days: number) => ({
+      providerId, vehicleId, kind, status: "verifie" as const, fileKey: null, contentType: "image/png", size: png.byteLength,
+      uploadedAt: ago(days + 1), reviewedAt: ago(days), reviewedBy: uAdmin.id, fileDeletedAt: ago(days),
+    });
+    const karimReg = await sample(karim.id);
+    const sofiaId = await sample(sofia.id);
+    const sofiaIns = await sample(sofia.id);
+    await tx.insert(s.providerDocuments).values([
+      // Karim (compte démo prestataire) : identité vérifiée, certificat en vérification, assurance à envoyer.
+      verifiedId(karim.id, 40),
+      { providerId: karim.id, vehicleId: byCode.V001.id, kind: "certificat-immatriculation", status: karimReg ? "a-verifier" : "verifie", fileKey: karimReg, contentType: "image/png", size: png.byteLength, uploadedAt: ago(1), ...(karimReg ? {} : { reviewedAt: ago(1), reviewedBy: uAdmin.id }) },
+      // Sofia : tout est à vérifier (pièce d'identité supprimée dès la décision).
+      { providerId: sofia.id, kind: "piece-identite", status: sofiaId ? "a-verifier" : "verifie", fileKey: sofiaId, contentType: "image/png", size: png.byteLength, uploadedAt: ago(2), ...(sofiaId ? {} : { reviewedAt: ago(1), reviewedBy: uAdmin.id, fileDeletedAt: ago(1) }) },
+      { providerId: sofia.id, vehicleId: byCode.V003.id, kind: "assurance", status: sofiaIns ? "a-verifier" : "verifie", fileKey: sofiaIns, contentType: "image/png", size: png.byteLength, uploadedAt: ago(2), ...(sofiaIns ? {} : { reviewedAt: ago(1), reviewedBy: uAdmin.id }) },
+      // Déménagements Van Ost : dossier complet.
+      verifiedId(vanost.id, 50),
+      verifiedVehicleDoc(vanost.id, byCode.V002.id, "certificat-immatriculation", 50),
+      verifiedVehicleDoc(vanost.id, byCode.V002.id, "assurance", 50),
+      // Luc : pièce d'identité refusée (numéro de registre national lisible), fichier supprimé.
+      { providerId: luc.id, kind: "piece-identite", status: "refuse", fileKey: null, contentType: "image/jpeg", size: 412_000, uploadedAt: ago(4), reviewedAt: ago(3), reviewedBy: uAdmin.id, refusalReason: "Numéro de registre national lisible : masquez-le et renvoyez le document.", fileDeletedAt: ago(3) },
+    ]);
 
     /* Outil de vente : floqueurs, prospects, proposition */
     await tx.insert(s.wrappers).values([

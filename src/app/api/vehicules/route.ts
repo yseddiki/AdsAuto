@@ -5,6 +5,7 @@ import { nextVehicleCode } from "@/lib/data";
 import { getDb, schema as s } from "@/lib/db";
 import { sendEmail } from "@/lib/email/send";
 import { esc } from "@/lib/email/templates";
+import { sendQuietly, vehicleReceivedEmail } from "@/lib/email/lifecycle-templates";
 import { putFile } from "@/lib/storage";
 import { eq } from "drizzle-orm";
 
@@ -113,6 +114,17 @@ export async function POST(req: Request) {
     html: `<pre style="font-family:monospace">${esc(lines.join("\n"))}</pre>`,
     category: "vehicle-submitted",
   });
+  // Accusé de réception au propriétaire (une fois : à la création du véhicule).
+  await sendQuietly("véhicule reçu", () =>
+    vehicleReceivedEmail({
+      to: provider?.email ?? user.email,
+      firstName: provider?.firstName ?? "",
+      model: data.model,
+      plate: data.plate,
+      code: created.code,
+      photos: photos.length,
+    }),
+  );
 
   return NextResponse.json({ ok: true, code: created.code });
 }

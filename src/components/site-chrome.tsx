@@ -27,6 +27,7 @@ const NAV = [
   { href: "/#marques", label: "Marques" },
   { href: "/proprietaires", label: "Propriétaires" },
   { href: "/#tracking", label: "Suivi GPS" },
+  { href: "/demo", label: "Démo" },
 ];
 
 export function SiteHeader({ active }: { active?: string }) {

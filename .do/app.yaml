@@ -4,8 +4,8 @@
 # Les SECRETS (Auth0, SendGrid, Stripe…) ne sont volontairement PAS dans ce fichier :
 # ajoutez-les dans App → Settings → Environment variables, cochez « Encrypt ». Liste : INFRA.md, « Secrets ».
 #
-# Base : créez d'abord un cluster « Managed PostgreSQL » (Databases → Create, région LON1),
-# puis remplacez cluster_name ci-dessous par son nom. App Platform fournit alors DATABASE_URL.
+# Base : voir le bloc « databases » ci-dessous (base App Platform par défaut, ou votre cluster).
+# App Platform fournit DATABASE_URL.
 # Les migrations s'appliquent toutes seules au démarrage ; /api/health échoue si la base ne répond pas,
 # et le déploiement garde l'ancienne version en ligne.
 alerts:
@@ -17,10 +17,16 @@ name: adsauto-frontend
 region: lon
 
 databases:
+  # Par défaut : petite base créée par App Platform (≈ 7 $/mois, sans sauvegardes), rien à préparer.
   - name: db
     engine: PG
-    production: true
-    cluster_name: adsauto-db # ← nom de VOTRE cluster PostgreSQL
+    production: false
+  # Production : votre cluster « Managed PostgreSQL » (sauvegardes quotidiennes), même région que l'app.
+  # Remplacez les 3 lignes ci-dessus par (nom EXACT du cluster, page Databases) :
+  #   - name: db
+  #     engine: PG
+  #     production: true
+  #     cluster_name: <nom-du-cluster>
 
 ingress:
   rules:

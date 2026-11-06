@@ -7,7 +7,8 @@ import { CITIES } from "@/lib/config";
 import { createBrandContract, insertCampaignWithRef } from "@/lib/contracts";
 import { getDb, schema as s } from "@/lib/db";
 import { addDays, todayBrussels } from "@/lib/format";
-import { MONTH_OPTIONS, PLANS, WRAP_DELAY_DAYS, type PlanId } from "@/lib/plans";
+import { MONTH_OPTIONS, PLANS, WRAP_DELAY_DAYS, orderTotals, type PlanId } from "@/lib/plans";
+import { orderReceivedEmail, sendQuietly } from "@/lib/email/lifecycle-templates";
 import { MIXES, WRAPS } from "@/lib/quote";
 
 export type OrderState = { errors?: Record<string, string> } | undefined;
@@ -68,6 +69,26 @@ export async function createOrder(_prev: OrderState, fd: FormData): Promise<Orde
   });
   if (!campaignId) return { errors: { form: "Réessayez dans un instant." } };
 
-  await createBrandContract(campaignId, { name: signerName, email: user.email });
+  const contract = await createBrandContract(campaignId, { name: signerName, email: user.email });
+  // Récapitulatif + lien de signature : envoyé une fois, à la création de la commande.
+  await sendQuietly("commande reçue", () => {
+    const t = orderTotals(PLANS[plan], vehicleCount, months);
+    return orderReceivedEmail({
+      to: user.email,
+      company,
+      signerName,
+      contractRef: contract.reference,
+      planName: PLANS[plan].name,
+      vehicleCount,
+      months,
+      cities,
+      unitPriceCents: PLANS[plan].monthlyPriceCents,
+      monthlyHtCents: t.monthlyHt,
+      monthlyTtcCents: t.monthlyTtc,
+      totalHtCents: t.totalHt,
+      contractId: contract.id,
+      campaignId,
+    });
+  });
   redirect(`/commandes/${campaignId}`);
 }

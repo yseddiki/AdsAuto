@@ -9,6 +9,9 @@ import { DEMO_MODE } from "./config";
 const isOnline = (v: { gpsOnline: boolean; lastSeenAt: Date | null }) =>
   v.gpsOnline && (DEMO_MODE || (v.lastSeenAt !== null && Date.now() - v.lastSeenAt.getTime() < 30 * 60_000));
 
+/** Même règle « en ligne », pour les fiches du back-office. */
+export const isVehicleOnline = isOnline;
+
 const PUBLIC_STATUSES = ["disponible", "en-campagne", "bientot"] as const;
 
 const initials = (name: string) =>

@@ -8,6 +8,7 @@ const ROUTES: { path: string; changeFrequency: MetadataRoute.Sitemap[number]["ch
   { path: "/vehicules", changeFrequency: "daily", priority: 0.9 },
   { path: "/proprietaires", changeFrequency: "monthly", priority: 0.9 },
   { path: "/devis", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/demo", changeFrequency: "monthly", priority: 0.8 },
   { path: "/mentions-legales", changeFrequency: "yearly", priority: 0.2 },
   { path: "/conditions-generales", changeFrequency: "yearly", priority: 0.3 },
   { path: "/confidentialite", changeFrequency: "yearly", priority: 0.3 },

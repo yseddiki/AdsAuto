@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema as s } from "./db";
 import { brandContractPdf, providerContractPdf, stampSimpleSignature } from "./contract-pdf";
 import * as docusign from "./docusign";
@@ -8,8 +8,8 @@ import { DOCUSIGN_CONFIGURED, SITE_URL } from "./config";
 import { addDays, frDay, todayBrussels } from "./format";
 import { PLANS, WRAP_DELAY_DAYS, euro, orderTotals } from "./plans";
 import { getFile, putFile } from "./storage";
-import { sendEmail } from "./email/send";
 import { campaignReadyInternalEmail } from "./email/sales-templates";
+import { paymentConfirmedEmail, sendQuietly } from "./email/lifecycle-templates";
 import type { CurrentUser } from "./auth";
 
 type Contract = typeof s.contracts.$inferSelect;
@@ -200,12 +200,18 @@ async function markSigned(contractId: string, v: { signedPdfKey: string; signedA
   if (c.kind === "marque") {
     const camp = await db.query.campaigns.findFirst({ where: eq(s.campaigns.id, c.campaignId) });
     if (camp) {
-      const paid = camp.paymentStatus === "paye";
-      await db
-        .update(s.campaigns)
-        .set({ signedAt: v.signedAt, status: paid ? "en-preparation" : "a-payer", ...(paid ? { wrapDeadline: addDays(todayBrussels(), WRAP_DELAY_DAYS) } : {}) })
-        .where(eq(s.campaigns.id, camp.id));
-      if (paid) await notifyReadyForWrap(camp.id);
+      if (camp.paymentStatus === "paye") {
+        // Déjà payé : passage en préparation conditionnel, pour ne prévenir qu'une fois (voir markCampaignPaid).
+        await db.update(s.campaigns).set({ signedAt: v.signedAt }).where(eq(s.campaigns.id, camp.id));
+        const [ready] = await db
+          .update(s.campaigns)
+          .set({ status: "en-preparation", wrapDeadline: addDays(todayBrussels(), WRAP_DELAY_DAYS) })
+          .where(and(eq(s.campaigns.id, camp.id), inArray(s.campaigns.status, ["a-signer", "a-payer"])))
+          .returning({ id: s.campaigns.id });
+        if (ready) await notifyReadyForWrap(camp.id);
+      } else {
+        await db.update(s.campaigns).set({ signedAt: v.signedAt, status: "a-payer" }).where(eq(s.campaigns.id, camp.id));
+      }
     }
   } else if (c.offerId) {
     const offer = await db.query.offers.findFirst({ where: eq(s.offers.id, c.offerId), with: { vehicle: true } });
@@ -223,13 +229,35 @@ async function markSigned(contractId: string, v: { signedPdfKey: string; signedA
 
 /* ---------------- Paiement ---------------- */
 
-/** Signé et payé : prévenir Ads Auto qu'il faut proposer les véhicules et planifier le floqueur. */
+/**
+ * Signé et payé (appelé une seule fois, sur la transition vers « en préparation ») :
+ * prévenir Ads Auto (véhicules à proposer, floqueur à planifier) et confirmer le paiement à la marque.
+ * Un échec d'envoi ne remonte jamais : le paiement reste enregistré.
+ */
 async function notifyReadyForWrap(campaignId: string) {
   const db = await getDb();
-  const c = await db.query.campaigns.findFirst({ where: eq(s.campaigns.id, campaignId), with: { brand: true } });
+  const c = await db.query.campaigns.findFirst({ where: eq(s.campaigns.id, campaignId), with: { brand: true } }).catch(() => undefined);
   if (!c) return;
-  const to = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsauto.be";
-  await sendEmail(campaignReadyInternalEmail({ brand: c.brand.name, contractRef: c.contractRef, vehicleCount: c.vehicleCount, wrapDeadline: c.wrapDeadline }, to));
+  const ops = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsauto.be";
+  await sendQuietly("campagne prête (interne)", () =>
+    campaignReadyInternalEmail({ brand: c.brand.name, contractRef: c.contractRef, vehicleCount: c.vehicleCount, wrapDeadline: c.wrapDeadline }, ops),
+  );
+  await sendQuietly("paiement confirmé", async () => {
+    let to = c.reportRecipients;
+    if (!to.length && c.brand.ownerUserId) {
+      const owner = await db.query.users.findFirst({ where: eq(s.users.id, c.brand.ownerUserId), columns: { email: true } });
+      to = owner ? [owner.email] : [];
+    }
+    return paymentConfirmedEmail({
+      to,
+      company: c.brand.name,
+      contractRef: c.contractRef,
+      campaignId: c.id,
+      vehicleCount: c.vehicleCount,
+      wrapDeadline: c.wrapDeadline,
+      hasArtwork: c.artworkKeys.length > 0,
+    });
+  });
 }
 
 /** Paiement confirmé (Stripe, ou manuellement par l'admin pour un virement). */
@@ -238,7 +266,6 @@ export async function markCampaignPaid(campaignId: string, extra: { stripeSubscr
   const camp = await db.query.campaigns.findFirst({ where: eq(s.campaigns.id, campaignId) });
   if (!camp) return;
   const signed = camp.status === "a-payer" || camp.signedAt !== null;
-  const becomesReady = signed && (camp.status === "a-payer" || camp.status === "a-signer");
   await db
     .update(s.campaigns)
     .set({
@@ -246,8 +273,15 @@ export async function markCampaignPaid(campaignId: string, extra: { stripeSubscr
       paidAt: camp.paidAt ?? new Date(),
       ...(extra.stripeSubscriptionId ? { stripeSubscriptionId: extra.stripeSubscriptionId } : {}),
       ...(extra.stripeCheckoutSessionId ? { stripeCheckoutSessionId: extra.stripeCheckoutSessionId } : {}),
-      ...(signed && (camp.status === "a-payer" || camp.status === "a-signer") ? { status: "en-preparation", wrapDeadline: addDays(todayBrussels(), WRAP_DELAY_DAYS) } : {}),
     })
     .where(eq(s.campaigns.id, campaignId));
-  if (becomesReady) await notifyReadyForWrap(campaignId);
+  if (!signed) return;
+  // Transition conditionnelle : le webhook Stripe (checkout + invoice.paid), le retour de paiement et l'admin
+  // peuvent appeler cette fonction pour la même campagne ; un seul appel passe la campagne en préparation et prévient.
+  const [ready] = await db
+    .update(s.campaigns)
+    .set({ status: "en-preparation", wrapDeadline: addDays(todayBrussels(), WRAP_DELAY_DAYS) })
+    .where(and(eq(s.campaigns.id, campaignId), inArray(s.campaigns.status, ["a-payer", "a-signer"])))
+    .returning({ id: s.campaigns.id });
+  if (ready) await notifyReadyForWrap(campaignId);
 }

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema as s } from "@/lib/db";
+import { DOC_STATE_ADMIN, docStatesForVehicles } from "@/lib/documents";
 import { setVehicleStatus } from "../../actions";
 import { GpsKeyForm } from "../gps-key-form";
 import { TrackingSection } from "../tracking-section";
@@ -43,6 +45,22 @@ export default async function AdminVehicles() {
       .limit(500),
     db.select({ v: s.vehicles }).from(s.vehicles).where(eq(s.vehicles.status, "en-campagne")).orderBy(s.vehicles.code),
   ]);
+  // État des documents (identité du propriétaire, certificat, assurance) : signalé, jamais bloquant.
+  const docStates = await docStatesForVehicles([...pending, ...fleet].map(({ v }) => ({ id: v.id, providerId: v.providerId })));
+  const docsCell = (id: string) => {
+    const d = docStates.get(id);
+    if (!d) return null;
+    const items = [["Identité", d.identity], ["Certificat", d.registration], ["Assurance", d.insurance]] as const;
+    return (
+      <span className="flex flex-col gap-0.5 text-xs">
+        {items.map(([label, st]) => (
+          <span key={label} className={st === "verifie" ? "text-ok" : st === "a-verifier" ? "font-semibold text-danger" : "text-muted"}>
+            {label} : {DOC_STATE_ADMIN[st].label.toLowerCase()}
+          </span>
+        ))}
+      </span>
+    );
+  };
 
   return (
     <>
@@ -61,22 +79,26 @@ export default async function AdminVehicles() {
           <Empty>Aucun véhicule en attente.</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead><tr className="text-left text-muted"><th className="py-2">Véhicule</th><th>Propriétaire</th><th>Zone</th><th>Km/sem.</th><th>Photos</th><th>Déposé le</th><th /></tr></thead>
+            <table className="w-full min-w-[880px] text-sm">
+              <thead><tr className="text-left text-muted"><th className="py-2">Véhicule</th><th>Propriétaire</th><th>Zone</th><th>Km/sem.</th><th>Photos</th><th>Documents</th><th>Déposé le</th><th /></tr></thead>
               <tbody>
                 {pending.map(({ v, p }) => (
                   <tr key={v.id} className="border-t border-line-soft align-top" data-testid={`pending-${v.code}`}>
-                    <td className="py-3"><strong>{v.model}</strong><br /><span className="text-muted">{v.plate} · {v.code}</span></td>
+                    <td className="py-3"><Link href={`/admin/vehicules/${v.code}`} className="font-bold hover:underline">{v.model}</Link><br /><span className="text-muted">{v.plate} · {v.code}</span></td>
                     <td className="py-3">{p ? `${p.firstName} ${p.lastName}` : "—"}<br /><span className="text-muted">{p?.email}{p?.phone ? ` · ${p.phone}` : ""}</span></td>
                     <td className="py-3">{v.city}</td>
                     <td className="py-3">~{v.kmPerWeek}</td>
                     <td className="py-3">{v.photoKeys.length}</td>
+                    <td className="py-3">{docsCell(v.id)}</td>
                     <td className="py-3">{v.createdAt.toLocaleDateString("fr-BE")}</td>
                     <td className="py-3">
-                      <form action={setVehicleStatus} className="flex gap-2">
+                      <form action={setVehicleStatus} className="flex min-w-[220px] flex-col gap-2">
                         <input type="hidden" name="vehicleId" value={v.id} />
-                        <button name="status" value="disponible" className="btn btn-dark min-h-9 px-3 text-sm" data-testid="vehicle-approve">Valider</button>
-                        <button name="status" value="refuse" className="btn btn-outline-dark min-h-9 px-3 text-sm">Refuser</button>
+                        <div className="flex gap-2">
+                          <button name="status" value="disponible" className="btn btn-dark min-h-9 px-3 text-sm" data-testid="vehicle-approve">Valider</button>
+                          <button name="status" value="refuse" className="btn btn-outline-dark min-h-9 px-3 text-sm" data-testid="vehicle-refuse">Refuser</button>
+                        </div>
+                        <input name="reason" maxLength={500} placeholder="Motif du refus (conseillé, envoyé au propriétaire)" aria-label="Motif du refus" className="field min-h-9 text-xs" />
                       </form>
                     </td>
                   </tr>
@@ -92,17 +114,24 @@ export default async function AdminVehicles() {
           <Empty>Aucun véhicule en ligne pour l&apos;instant : recrutez des propriétaires via la page « Propriétaires » du site.</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead><tr className="text-left text-muted"><th className="py-2">Code</th><th>Véhicule</th><th>Ville</th><th>Km/sem.</th><th>Surface</th><th>Propriétaire</th><th>Statut</th></tr></thead>
+            <table className="w-full min-w-[880px] text-sm">
+              <thead><tr className="text-left text-muted"><th className="py-2">Code</th><th>Véhicule</th><th>Ville</th><th>Km/sem.</th><th>Surface</th><th>Propriétaire</th><th>Documents</th><th>Statut</th></tr></thead>
               <tbody>
                 {fleet.map(({ v, p }) => (
                   <tr key={v.id} className="border-t border-line-soft">
-                    <td className="py-2.5 font-bold">{v.code}</td>
+                    <td className="py-2.5 font-bold"><Link href={`/admin/vehicules/${v.code}`} className="hover:underline">{v.code}</Link></td>
                     <td>{v.model}{v.trade ? <span className="text-muted"> · {v.trade}</span> : null}</td>
                     <td>{v.city}</td>
                     <td className="tabular-nums">~{v.kmPerWeek}</td>
                     <td className="tabular-nums">{v.surfaceM2} m²</td>
                     <td>{p ? (p.company ?? `${p.firstName} ${p.lastName}`) : v.ownerLabel ?? "—"}{p && !p.userId ? <span className="text-muted"> (sans compte)</span> : null}</td>
+                    <td>
+                      {docStates.get(v.id)?.allVerified ? (
+                        <span className="text-xs text-ok">Vérifiés</span>
+                      ) : (
+                        <Link href={`/admin/vehicules/${v.code}#documents`} className="text-xs font-semibold text-brand hover:underline" title="Véhicule en ligne sans dossier complet">À compléter</Link>
+                      )}
+                    </td>
                     <td><Pill cls={STATUS[v.status]!.cls}>{STATUS[v.status]!.label}</Pill></td>
                   </tr>
                 ))}

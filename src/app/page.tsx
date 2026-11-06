@@ -127,7 +127,10 @@ export default async function Home() {
                     </li>
                   ))}
                 </ul>
-                <Link href="/marque" className="btn btn-outline-light self-start">Voir le tableau de bord</Link>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                  <Link href="/demo" className="btn btn-outline-light">Voir le tableau de bord</Link>
+                  <Link href="/demo#rapport" className="font-semibold text-paper underline underline-offset-2 hover:text-line">Voir un exemple de rapport</Link>
+                </div>
               </div>
             </div>
           </div>

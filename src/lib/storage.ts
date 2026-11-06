@@ -1,7 +1,7 @@
 import "server-only";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { SPACES_CONFIGURED } from "./config";
 
@@ -84,6 +84,27 @@ export async function getFile(key: string): Promise<Uint8Array | null> {
     return new Uint8Array(await fs.readFile(localPath(key)));
   } catch {
     return null;
+  }
+}
+
+/**
+ * Supprime définitivement un fichier (documents des propriétaires : RGPD, minimisation).
+ * Un fichier déjà absent n'est pas une erreur ; toute autre erreur est remontée pour que l'appelant réessaie.
+ */
+export async function deleteFile(key: string) {
+  assertKey(key);
+  if (STORAGE_BACKEND === "spaces") {
+    await s3().send(new DeleteObjectCommand({ Bucket: process.env.SPACES_BUCKET, Key: key }));
+  } else if (STORAGE_BACKEND === "database") {
+    const { db, t } = await filesTable();
+    const { eq } = await import("drizzle-orm");
+    await db.delete(t).where(eq(t.key, key));
+  } else {
+    try {
+      await fs.unlink(localPath(key));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+    }
   }
 }
 

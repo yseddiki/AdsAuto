@@ -4,11 +4,12 @@ import { randomBytes, createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { DEMO_COOKIE, getCurrentUser, getIdentity, homeFor, safeNext } from "@/lib/auth";
 import { DEMO_LOGIN } from "@/lib/config";
 import { getDb, schema as s } from "@/lib/db";
 import { createProviderContract, markCampaignPaid } from "@/lib/contracts";
+import { brandWelcomeEmail, campaignOfferEmail, ownerWelcomeEmail, sendQuietly, vehicleApprovedEmail, vehicleRejectedEmail } from "@/lib/email/lifecycle-templates";
 import { isValidZone, type Zone } from "@/lib/zones";
 
 const str = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -50,10 +51,14 @@ export async function completeSignup(_prev: SignupState, formData: FormData): Pr
     const company = str(formData.get("company"), 120);
     if (!company) errors.company = "Indiquez le nom de votre entreprise.";
     if (Object.keys(errors).length) return { errors };
-    await db.transaction(async (tx) => {
-      await tx.update(s.users).set({ role: "marque" }).where(eq(s.users.id, user.id));
+    // Le rôle n'est posé qu'une fois (double envoi du formulaire) : bienvenue envoyée sur cette transition seulement.
+    const created = await db.transaction(async (tx) => {
+      const [u] = await tx.update(s.users).set({ role: "marque" }).where(and(eq(s.users.id, user.id), isNull(s.users.role))).returning({ id: s.users.id });
+      if (!u) return false;
       await tx.insert(s.brands).values({ ownerUserId: user.id, name: company, phone: phone || null });
+      return true;
     });
+    if (created) await sendQuietly("bienvenue marque", () => brandWelcomeEmail({ to: user.email, company, contactName: user.name }));
     redirect(next || "/marque");
   }
 
@@ -64,10 +69,17 @@ export async function completeSignup(_prev: SignupState, formData: FormData): Pr
     if (!firstName) errors.firstName = "Indiquez votre prénom.";
     if (!lastName) errors.lastName = "Indiquez votre nom.";
     if (Object.keys(errors).length) return { errors };
-    await db.transaction(async (tx) => {
-      await tx.update(s.users).set({ role: "prestataire", name: `${firstName} ${lastName}` }).where(eq(s.users.id, user.id));
+    const created = await db.transaction(async (tx) => {
+      const [u] = await tx
+        .update(s.users)
+        .set({ role: "prestataire", name: `${firstName} ${lastName}` })
+        .where(and(eq(s.users.id, user.id), isNull(s.users.role)))
+        .returning({ id: s.users.id });
+      if (!u) return false;
       await tx.insert(s.providers).values({ userId: user.id, firstName, lastName, email: user.email, phone: phone || null, company: company || null });
+      return true;
     });
+    if (created) await sendQuietly("bienvenue propriétaire", () => ownerWelcomeEmail({ to: user.email, firstName }));
     redirect("/prestataire#ajouter");
   }
 
@@ -128,8 +140,28 @@ export async function setVehicleStatus(formData: FormData) {
   const id = str(formData.get("vehicleId"), 40);
   const status = formData.get("status");
   if (status !== "disponible" && status !== "refuse" && status !== "bientot") return;
+  // Motif de refus facultatif (champ « reason » du formulaire), repris dans l'e-mail au propriétaire.
+  const reason = str(formData.get("reason"), 500);
   const db = await getDb();
-  await db.update(s.vehicles).set({ status }).where(eq(s.vehicles.id, id));
+  const before = await db.query.vehicles.findFirst({ where: eq(s.vehicles.id, id) });
+  if (!before) return;
+  // Mise à jour conditionnelle : un double clic ne change le statut (et ne prévient le propriétaire) qu'une fois.
+  const [changed] = await db
+    .update(s.vehicles)
+    .set({ status })
+    .where(and(eq(s.vehicles.id, id), eq(s.vehicles.status, before.status)))
+    .returning({ id: s.vehicles.id });
+  const approved = status === "disponible" && (before.status === "en-verification" || before.status === "refuse");
+  const rejected = status === "refuse" && (before.status === "en-verification" || before.status === "disponible");
+  if (changed && before.status !== status && (approved || rejected) && before.providerId) {
+    const providerId = before.providerId;
+    await sendQuietly(approved ? "véhicule validé" : "véhicule refusé", async () => {
+      const p = await db.query.providers.findFirst({ where: eq(s.providers.id, providerId) });
+      if (!p) return null;
+      const info = { to: p.email, firstName: p.firstName, model: before.model, plate: before.plate, code: before.code };
+      return approved ? vehicleApprovedEmail(info) : vehicleRejectedEmail({ ...info, reason });
+    });
+  }
   revalidatePath("/admin", "layout");
   revalidatePath("/vehicules");
 }
@@ -182,7 +214,7 @@ export async function adminProposeVehicle(formData: FormData) {
     db.query.vehicles.findFirst({ where: eq(s.vehicles.code, code) }),
   ]);
   if (!c || !v || !v.providerId) redirect(`/admin/campagnes/${campaignId}?err=${encodeURIComponent(`Véhicule ${code || "?"} introuvable ou sans prestataire inscrit.`)}`);
-  await db
+  const [offer] = await db
     .insert(s.offers)
     .values({
       campaignId: c.id,
@@ -192,7 +224,29 @@ export async function adminProposeVehicle(formData: FormData) {
       objectivesSummary: objectives,
       monthlyAmountCents: Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : null,
     })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning();
+  // E-mail seulement à la création de l'offre (une offre existe déjà pour ce véhicule : rien n'est renvoyé).
+  if (offer) {
+    const providerId = v.providerId;
+    await sendQuietly("campagne proposée", async () => {
+      const [p, brand] = await Promise.all([
+        db.query.providers.findFirst({ where: eq(s.providers.id, providerId) }),
+        db.query.brands.findFirst({ where: eq(s.brands.id, c.brandId) }),
+      ]);
+      if (!p) return null;
+      return campaignOfferEmail({
+        to: p.email,
+        firstName: p.firstName,
+        brand: brand?.name ?? c.name,
+        vehicle: `${v.model}${v.plate ? ` · ${v.plate}` : ""} (${v.code})`,
+        duration: offer.duration,
+        area: offer.area,
+        objectives: offer.objectivesSummary,
+        monthlyAmountCents: offer.monthlyAmountCents,
+      });
+    });
+  }
   redirect(`/admin/campagnes/${campaignId}?ok=${encodeURIComponent(`Campagne proposée au propriétaire de ${code}.`)}`);
 }
 

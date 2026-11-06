@@ -7,6 +7,7 @@ import { addDays, todayBrussels } from "./format";
 import { PLANS, WRAP_DELAY_DAYS, orderTotals } from "./plans";
 import { sendEmail } from "./email/send";
 import { proposalAcceptedInternalEmail, proposalDeclinedInternalEmail, proposalViewedInternalEmail } from "./email/sales-templates";
+import { proposalAcceptedBrandEmail, sendQuietly } from "./email/lifecycle-templates";
 import type { CurrentUser } from "./auth";
 
 /**
@@ -178,13 +179,34 @@ export async function acceptProposal(p: Proposal, user: CurrentUser, input: Acce
     await db.update(s.proposals).set({ status: p.status, respondedAt: null }).where(eq(s.proposals.id, p.id));
     return { error: "Réessayez dans un instant." };
   }
-  await createBrandContract(campaignId, { name: input.signerName, email: user.email });
+  const contract = await createBrandContract(campaignId, { name: input.signerName, email: user.email });
   await db.update(s.proposals).set({ campaignId }).where(eq(s.proposals.id, p.id));
   if (p.prospectId) {
     await db.update(s.prospects).set({ status: "gagne", brandId: user.brandId, nextAction: "Suivre signature et paiement", nextActionOn: todayBrussels() }).where(eq(s.prospects.id, p.prospectId));
     await logActivity(p.prospectId, "proposition", `${p.reference} acceptée par ${input.signerName} (${user.email}). Contrat à signer.`);
   }
   await sendEmail(proposalAcceptedInternalEmail({ ...claimed, company: input.company }, input.signerName, SALES_INBOX));
+  // Confirmation à la marque (connecté + contact de la proposition), une fois : l'acceptation est verrouillée plus haut.
+  await sendQuietly("proposition acceptée (marque)", () => {
+    const t = proposalTotals(p);
+    return proposalAcceptedBrandEmail({
+      to: [user.email, ...(p.email && p.email.toLowerCase() !== user.email.toLowerCase() ? [p.email] : [])],
+      company: input.company,
+      signerName: input.signerName,
+      proposalRef: p.reference,
+      contractRef: contract.reference,
+      planName: PLANS[p.plan].name,
+      vehicleCount: p.vehicleCount,
+      months: p.months,
+      cities: p.cities,
+      unitPriceCents: p.monthlyPriceCents,
+      monthlyHtCents: t.monthlyHt,
+      monthlyTtcCents: t.monthlyTtc,
+      totalHtCents: t.totalHt,
+      contractId: contract.id,
+      campaignId,
+    });
+  });
   return { campaignId };
 }
 

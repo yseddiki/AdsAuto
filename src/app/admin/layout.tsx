@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth";
 import { DEMO_LOGIN } from "@/lib/config";
 import { getDb, schema as s } from "@/lib/db";
 import { todayBrussels } from "@/lib/format";
+import { countDocumentsToReview } from "@/lib/documents";
 import { AdminNav } from "./admin-nav";
 
 export const metadata: Metadata = { title: { default: "Back-office", template: "%s · Back-office Ads Auto" }, robots: { index: false, follow: false } };
@@ -15,7 +16,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const user = await requireRole("admin", "/admin");
   const db = await getDb();
   const today = todayBrussels();
-  const [[followUps], [newQuotes], [toWrap], [toCheck], [toPay]] = await Promise.all([
+  const [[followUps], [newQuotes], [toWrap], [toCheck], [toPay], docsToReview] = await Promise.all([
     db
       .select({ n: sql<number>`count(*)::int` })
       .from(s.prospects)
@@ -28,6 +29,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       .where(and(eq(s.campaignVehicles.wrapStatus, "a-planifier"), inArray(s.campaigns.status, ["en-preparation", "active"]))),
     db.select({ n: sql<number>`count(*)::int` }).from(s.vehicles).where(eq(s.vehicles.status, "en-verification")),
     db.select({ n: sql<number>`count(*)::int` }).from(s.payouts).where(eq(s.payouts.status, "a-payer")),
+    countDocumentsToReview(),
   ]);
 
   const items = [
@@ -37,6 +39,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/campagnes", label: "Campagnes" },
     { href: "/admin/flocage", label: "Flocage", badge: toWrap?.n },
     { href: "/admin/vehicules", label: "Véhicules", badge: toCheck?.n },
+    { href: "/admin/proprietaires", label: "Propriétaires", badge: docsToReview },
     { href: "/admin/versements", label: "Versements", badge: toPay?.n },
     { href: "/admin/devis", label: "Demandes de devis", badge: newQuotes?.n },
   ];

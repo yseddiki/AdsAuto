@@ -26,7 +26,7 @@ export function AdminNav({ items }: { items: NavItem[] }) {
               >
                 {it.label}
                 {it.badge ? (
-                  <span className={`min-w-6 rounded-full px-1.5 text-center text-xs leading-5 font-bold ${active ? "bg-brand text-paper" : "bg-brand text-paper"}`}>{it.badge}</span>
+                  <span className="min-w-6 rounded-full bg-brand px-1.5 text-center text-xs leading-5 font-bold text-paper">{it.badge}</span>
                 ) : null}
               </Link>
             </li>

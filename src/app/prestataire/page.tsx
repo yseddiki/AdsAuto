@@ -14,6 +14,7 @@ import { LiveMap } from "@/components/live-map";
 import { SITE_URL } from "@/lib/config";
 import { euro } from "@/lib/plans";
 import { AddVehicleForm } from "./add-vehicle-form";
+import { DocumentsSection } from "./documents-section";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb, schema as s } from "@/lib/db";
 import { providerPayouts } from "@/lib/payouts";
@@ -29,8 +30,8 @@ const STATUS: Record<VehicleStatus, { label: string; cls: string }> = {
   refuse: { label: "Refusé", cls: "bg-danger-soft text-danger" },
 };
 
-export default async function ProviderSpace({ searchParams }: { searchParams: Promise<{ contrat?: string; signature?: string }> }) {
-  const { contrat, signature } = await searchParams;
+export default async function ProviderSpace({ searchParams }: { searchParams: Promise<{ contrat?: string; signature?: string; doc?: string; docErr?: string }> }) {
+  const { contrat, signature, doc, docErr } = await searchParams;
   const user = await requireRole("prestataire", "/prestataire");
   const p = user.providerId ? await getProviderView(user.providerId) : null;
   if (!p) return null;
@@ -69,6 +70,7 @@ export default async function ProviderSpace({ searchParams }: { searchParams: Pr
           <nav aria-label="Espace prestataire" className="flex flex-wrap gap-1.5 text-[15px] font-semibold">
             <Link href="/prestataire" aria-current="page" className="inline-flex min-h-10 items-center rounded-full bg-ink px-3.5 text-paper">Aujourd&apos;hui</Link>
             <Link href="#vehicules" className="inline-flex min-h-10 items-center rounded-full px-3.5 hover:bg-line-soft">Mes véhicules</Link>
+            <Link href="#documents" className="inline-flex min-h-10 items-center rounded-full px-3.5 hover:bg-line-soft">Documents</Link>
             <Link href="#contrats" className="inline-flex min-h-10 items-center rounded-full px-3.5 hover:bg-line-soft">Campagnes</Link>
             <Link href="#paiements" className="inline-flex min-h-10 items-center rounded-full px-3.5 hover:bg-line-soft">Paiements</Link>
           </nav>
@@ -218,6 +220,8 @@ export default async function ProviderSpace({ searchParams }: { searchParams: Pr
             </article>
           ))}
         </section>
+
+        <DocumentsSection providerId={p.id} vehicles={p.vehicles} ok={doc ? doc.slice(0, 20) : undefined} err={docErr ? docErr.slice(0, 300) : undefined} />
 
         <section id="paiements" className="card flex scroll-mt-6 flex-col gap-3 rounded-lg p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">

@@ -36,6 +36,8 @@ export const prospectStatusEnum = pgEnum("prospect_status", ["a-contacter", "con
 export const proposalStatusEnum = pgEnum("proposal_status", ["brouillon", "envoyee", "vue", "acceptee", "refusee", "expiree"]);
 export const wrapStatusEnum = pgEnum("wrap_status", ["a-planifier", "planifie", "pose", "retire"]);
 export const payoutStatusEnum = pgEnum("payout_status", ["a-payer", "paye"]);
+export const documentKindEnum = pgEnum("document_kind", ["piece-identite", "certificat-immatriculation", "assurance"]);
+export const documentStatusEnum = pgEnum("document_status", ["a-verifier", "verifie", "refuse"]);
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -429,6 +431,36 @@ export const payouts = pgTable(
   (t) => [uniqueIndex("payouts_unique_idx").on(t.campaignId, t.vehicleId, t.month), index("payouts_provider_idx").on(t.providerId)],
 );
 
+/**
+ * Documents envoyés par le propriétaire pour vérifier qu'il est bien titulaire / utilisateur autorisé du véhicule.
+ * - pièce d'identité : liée à la personne (vehicleId null). Fichier supprimé dès la décision d'Ads Auto,
+ *   ou 30 jours après l'envoi sans vérification (RGPD : minimisation) ; la ligne garde la trace du contrôle ;
+ * - certificat d'immatriculation, attestation d'assurance : liés à un véhicule, gardés pendant la collaboration.
+ * fileKey est vidé (et fileDeletedAt renseigné) quand le fichier est supprimé du stockage.
+ */
+export const providerDocuments = pgTable(
+  "provider_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    providerId: uuid("provider_id")
+      .notNull()
+      .references(() => providers.id, { onDelete: "cascade" }),
+    vehicleId: uuid("vehicle_id").references(() => vehicles.id, { onDelete: "cascade" }),
+    kind: documentKindEnum("kind").notNull(),
+    status: documentStatusEnum("status").notNull().default("a-verifier"),
+    fileKey: text("file_key"),
+    contentType: text("content_type").notNull(),
+    size: integer("size").notNull(),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    /** Administrateur Ads Auto qui a vérifié ou refusé le document */
+    reviewedBy: uuid("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+    refusalReason: text("refusal_reason"),
+    fileDeletedAt: timestamp("file_deleted_at", { withTimezone: true }),
+  },
+  (t) => [index("provider_documents_provider_idx").on(t.providerId)],
+);
+
 /* Relations (pour db.query.*) */
 export const usersRelations = relations(users, ({ many }) => ({ brands: many(brands), providers: many(providers) }));
 export const brandsRelations = relations(brands, ({ one, many }) => ({ owner: one(users, { fields: [brands.ownerUserId], references: [users.id] }), campaigns: many(campaigns) }));
@@ -476,6 +508,11 @@ export const prospectActivitiesRelations = relations(prospectActivities, ({ one 
 export const proposalsRelations = relations(proposals, ({ one }) => ({
   prospect: one(prospects, { fields: [proposals.prospectId], references: [prospects.id] }),
   campaign: one(campaigns, { fields: [proposals.campaignId], references: [campaigns.id] }),
+}));
+export const providerDocumentsRelations = relations(providerDocuments, ({ one }) => ({
+  provider: one(providers, { fields: [providerDocuments.providerId], references: [providers.id] }),
+  vehicle: one(vehicles, { fields: [providerDocuments.vehicleId], references: [vehicles.id] }),
+  reviewer: one(users, { fields: [providerDocuments.reviewedBy], references: [users.id] }),
 }));
 export const payoutsRelations = relations(payouts, ({ one }) => ({
   provider: one(providers, { fields: [payouts.providerId], references: [providers.id] }),

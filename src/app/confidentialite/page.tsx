@@ -16,7 +16,7 @@ const PROCESSORS: [string, string, string][] = [
   ["Stripe", "Paiement des abonnements (carte, Bancontact, SEPA)", "Irlande / États-Unis (clauses contractuelles types, Data Privacy Framework)"],
   ["DocuSign", "Signature électronique des contrats et conventions", "UE / États-Unis (clauses contractuelles types, Data Privacy Framework)"],
   ["SendGrid (Twilio)", "Envoi des e-mails (objectifs du jour, rapports, notifications)", "États-Unis (clauses contractuelles types, Data Privacy Framework)"],
-  ["DigitalOcean", "Hébergement du site, de la base de données et des fichiers (contrats, photos)", HOSTING_LOCATION],
+  ["DigitalOcean", "Hébergement du site, de la base de données et des fichiers (contrats, photos, documents des propriétaires)", HOSTING_LOCATION],
 ];
 
 const sections: LegalSection[] = [
@@ -66,6 +66,10 @@ const sections: LegalSection[] = [
           <li>véhicule&nbsp;: type, modèle, plaque d&apos;immatriculation, ville, photos de la carrosserie&nbsp;;</li>
           <li>conventions signées, coordonnées bancaires pour le versement de la rémunération&nbsp;;</li>
           <li>
+            <strong>documents du propriétaire</strong>&nbsp;: pièce d&apos;identité (numéro de registre national masqué), certificat
+            d&apos;immatriculation et attestation d&apos;assurance du véhicule, et la trace de leur vérification (date, résultat, motif d&apos;un refus)&nbsp;;
+          </li>
+          <li>
             <strong>positions GPS</strong>&nbsp;: latitude, longitude, vitesse, date et heure, et les kilomètres et temps de conduite qui en sont déduits.
           </li>
         </ul>
@@ -97,6 +101,39 @@ const sections: LegalSection[] = [
     ),
   },
   {
+    id: "documents",
+    title: "Documents des propriétaires",
+    content: (
+      <>
+        <p>
+          Avant de mettre un véhicule en campagne, nous vérifions que la personne qui l&apos;inscrit en est bien le titulaire ou l&apos;utilisateur
+          autorisé, et qu&apos;il est assuré. Le propriétaire nous envoie pour cela, depuis son espace, une pièce d&apos;identité, le certificat
+          d&apos;immatriculation et l&apos;attestation d&apos;assurance du véhicule.
+        </p>
+        <ul>
+          <li>
+            <strong>Numéro de registre national</strong>&nbsp;: nous ne sommes pas autorisés à l&apos;utiliser (loi du 8 août 1983 organisant un registre
+            national des personnes physiques). Le propriétaire le masque avant l&apos;envoi&nbsp;; un document où il reste lisible est refusé et supprimé.
+            La photo peut aussi être masquée&nbsp;: nous n&apos;en avons pas besoin.
+          </li>
+          <li>
+            <strong>Pièce d&apos;identité</strong>&nbsp;: le fichier est supprimé dès la vérification (acceptée ou refusée), et au plus tard 30 jours après
+            l&apos;envoi s&apos;il n&apos;a pas été vérifié. Nous gardons seulement la date, le résultat du contrôle et la personne d&apos;Ads Auto qui
+            l&apos;a fait.
+          </li>
+          <li>
+            <strong>Certificat d&apos;immatriculation et attestation d&apos;assurance</strong>&nbsp;: gardés pendant la collaboration. Le propriétaire peut
+            les remplacer ou les supprimer à tout moment depuis son espace. Un document refusé est supprimé aussitôt.
+          </li>
+          <li>
+            Ces documents ne sont accessibles qu&apos;à l&apos;équipe {C} et au propriétaire lui-même&nbsp;: jamais aux marques, ni aux floqueurs, ni au
+            public. Ils sont stockés dans un espace privé et servis uniquement après contrôle de l&apos;identité de la personne connectée.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     id: "finalites",
     title: "Finalités et bases légales",
     content: (
@@ -115,6 +152,10 @@ const sections: LegalSection[] = [
           <tr>
             <th scope="row">Suivi GPS des véhicules en campagne, objectifs, tableau de bord et rapports</th>
             <td>Exécution du contrat</td>
+          </tr>
+          <tr>
+            <th scope="row">Vérifier l&apos;identité du propriétaire, qu&apos;il est titulaire ou utilisateur autorisé du véhicule, et que celui-ci est assuré</th>
+            <td>Mesures précontractuelles et exécution du contrat&nbsp;; intérêt légitime (prévenir la fraude et l&apos;usage d&apos;un véhicule sans l&apos;accord de son titulaire)</td>
           </tr>
           <tr>
             <th scope="row">Paiements, facturation et versement des rémunérations</th>
@@ -165,6 +206,14 @@ const sections: LegalSection[] = [
             <td>Tant que le compte est actif, puis 3 ans après le dernier contact</td>
           </tr>
           <tr>
+            <th scope="row">Pièce d&apos;identité du propriétaire (fichier)</th>
+            <td>Supprimée dès sa vérification, et au plus tard 30 jours après l&apos;envoi. Seuls la date et le résultat du contrôle sont gardés, avec le compte</td>
+          </tr>
+          <tr>
+            <th scope="row">Certificat d&apos;immatriculation et attestation d&apos;assurance</th>
+            <td>Pendant la collaboration (suppression possible à tout moment depuis l&apos;espace propriétaire)&nbsp;; supprimés aussitôt en cas de refus</td>
+          </tr>
+          <tr>
             <th scope="row">Photos des véhicules</th>
             <td>Tant que le véhicule est inscrit, puis 1 an</td>
           </tr>
@@ -183,7 +232,8 @@ const sections: LegalSection[] = [
       <>
         <p>
           Vos données sont accessibles à l&apos;équipe {C}, aux floqueurs mandatés pour la pose et le retrait (coordonnées et véhicule uniquement), et à la
-          marque pour les données de sa campagne. Nous faisons appel aux sous-traitants suivants, liés par un contrat conforme à l&apos;article 28 du
+          marque pour les données de sa campagne. Les documents des propriétaires (pièce d&apos;identité, certificat d&apos;immatriculation, assurance) ne
+          sont accessibles qu&apos;à l&apos;équipe {C}. Nous faisons appel aux sous-traitants suivants, liés par un contrat conforme à l&apos;article 28 du
           RGPD&nbsp;:
         </p>
         <table>
@@ -269,7 +319,7 @@ const sections: LegalSection[] = [
     title: "Sécurité",
     content: (
       <p>
-        Les échanges sont chiffrés (HTTPS), les fichiers (contrats, photos) sont stockés dans un espace privé, les accès d&apos;administration sont réservés à
+        Les échanges sont chiffrés (HTTPS), les fichiers (contrats, photos, documents des propriétaires) sont stockés dans un espace privé, les accès d&apos;administration sont réservés à
         des adresses vérifiées et les clés des appareils GPS sont propres à chaque véhicule. En cas de violation de données présentant un risque pour vous,
         nous vous en informerons conformément au RGPD.
       </p>

@@ -4,8 +4,8 @@
 
 Spécification : `.do/app.yaml` (app `adsauto-frontend`, région Londres, port 8080, déploiement à chaque push sur `main`).
 
-1. **Base** : DigitalOcean → **Databases → Create → PostgreSQL**, région **LON1**, nom `adsauto-db` (≈ 15 $/mois). Rien d'autre à faire : les tables se créent au premier démarrage.
-2. **App** : **App → Settings → App Spec → Edit** → coller `.do/app.yaml` (si le cluster a un autre nom, corriger `cluster_name`).
+1. **Base** : rien à préparer, la spec crée une petite base App Platform (≈ 7 $/mois). Pour les sauvegardes quotidiennes, créez plutôt un cluster **Databases → Create → PostgreSQL** (région de l'app, ≈ 15 $/mois) et utilisez le bloc commenté de la spec avec le **nom exact** du cluster. Les tables se créent au premier démarrage.
+2. **App** : **App → Settings → App Spec → Edit** → coller `.do/app.yaml`. Erreur « database cluster … was not found » : le `cluster_name` ne correspond à aucun cluster ; corrigez le nom ou gardez la base par défaut.
 3. **Secrets** : **App → Settings → Environment variables** → ajouter, cochez « Encrypt » :
 
    | Variable | Où la trouver | Obligatoire aujourd'hui |
@@ -52,7 +52,7 @@ Les prix indiqués sont des ordres de grandeur : vérifiez-les au moment de la c
 
 1. DigitalOcean → **Create → Apps → GitHub** → dépôt `yseddiki/AdsAuto`, branche `main`.
 2. Remplacer la spec par le contenu de `.do/app.yaml` (**Settings → App Spec → Edit**), ou en ligne de commande : `doctl apps create --spec .do/app.yaml`.
-   La spec relie le cluster PostgreSQL (`cluster_name`) et crée le service web `adsauto` (port 8080, contrôle de santé `/api/health`).
+   La spec crée (ou relie, avec `cluster_name`) la base PostgreSQL et le service web `adsauto` (port 8080, contrôle de santé `/api/health`).
    Les migrations s'appliquent au démarrage de l'app (désactivable avec `DATABASE_AUTO_MIGRATE=false` si vous préférez `npm run db:migrate`).
 3. Le cluster **Databases → PostgreSQL** (≈ 15 $/mois, sauvegardes quotidiennes) doit être dans la même région que l'app : **LON1**.
 
