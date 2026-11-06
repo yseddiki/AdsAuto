@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { COMPANY } from "@/lib/config";
+import { COMPANY, HOSTING_LOCATION } from "@/lib/config";
 import { LegalPage, type LegalSection } from "../mentions-legales/legal-layout";
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ const PROCESSORS: [string, string, string][] = [
   ["Stripe", "Paiement des abonnements (carte, Bancontact, SEPA)", "Irlande / États-Unis (clauses contractuelles types, Data Privacy Framework)"],
   ["DocuSign", "Signature électronique des contrats et conventions", "UE / États-Unis (clauses contractuelles types, Data Privacy Framework)"],
   ["SendGrid (Twilio)", "Envoi des e-mails (objectifs du jour, rapports, notifications)", "États-Unis (clauses contractuelles types, Data Privacy Framework)"],
-  ["DigitalOcean", "Hébergement du site, de la base de données et des fichiers (contrats, photos)", "Amsterdam, Pays-Bas (UE)"],
+  ["DigitalOcean", "Hébergement du site, de la base de données et des fichiers (contrats, photos)", HOSTING_LOCATION],
 ];
 
 const sections: LegalSection[] = [

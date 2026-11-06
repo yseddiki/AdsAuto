@@ -195,6 +195,9 @@ export function QuoteForm({ cities, vehicleId }: { cities: readonly string[]; ve
           {status === "sending" ? "Envoi…" : "Envoyer ma demande"}
         </button>
         <span className="text-[13px] text-line">Ensuite : votre contrat avec les objectifs vous est envoyé pour signature électronique.</span>
+        <span className="text-[13px] text-line">
+          Vos coordonnées servent uniquement à répondre à cette demande. <Link href="/confidentialite" className="underline hover:text-paper">Confidentialité</Link>
+        </span>
       </aside>
     </form>
   );

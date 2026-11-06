@@ -98,17 +98,22 @@ export async function getCampaignView(campaignId: string, day = todayBrussels())
     return { day: label, km: d > day ? 0 : Math.round(sum(inWeek.filter((r) => r.day === d), (r) => r.km)) };
   });
 
-  // Trajet du jour : les 40 dernières positions de chaque véhicule
+  // Trajet du jour seulement (RGPD) : jamais les jours précédents, donc jamais où le véhicule a passé la nuit.
+  // Hors ligne, la carte montre le trajet sans la dernière position (voir LiveMap).
   const fleet: FleetVehicle[] = [];
   for (const l of links) {
     const pts = await db
-      .select({ lat: s.gpsPositions.lat, lng: s.gpsPositions.lng })
+      .select({ lat: s.gpsPositions.lat, lng: s.gpsPositions.lng, at: s.gpsPositions.recordedAt })
       .from(s.gpsPositions)
       .where(eq(s.gpsPositions.vehicleId, l.vehicle.id))
       .orderBy(desc(s.gpsPositions.recordedAt))
       .limit(40);
-    const route = pts.reverse().map((p) => [p.lat, p.lng] as [number, number]);
-    const driver = l.provider ? l.provider.company ?? `${l.provider.firstName} ${l.provider.lastName}` : l.vehicle.ownerLabel ?? "";
+    const route = pts
+      .filter((p) => DEMO_MODE || todayBrussels(p.at) === day)
+      .reverse()
+      .map((p) => [p.lat, p.lng] as [number, number]);
+    // La marque voit une entreprise ou un prénom + initiale, pas l'identité complète du particulier.
+    const driver = l.provider ? l.provider.company ?? `${l.provider.firstName} ${l.provider.lastName.slice(0, 1)}.` : l.vehicle.ownerLabel ?? "";
     fleet.push({
       vehicleId: l.vehicle.code,
       label: l.link.label,

@@ -118,6 +118,11 @@ services:
         scope: RUN_TIME
         value: contact@adsauto.be
       # COMPANY_ADDRESS et COMPANY_VAT : à ajouter dans le panneau (n° BCE / TVA réels).
+      # Lieu d'hébergement affiché dans les mentions légales et la politique de confidentialité :
+      # à changer si l'app et la base passent dans une autre région (recommandé : ams, Amsterdam, UE).
+      - key: HOSTING_LOCATION
+        scope: RUN_TIME
+        value: "Londres, Royaume-Uni (hors UE ; décision d'adéquation de la Commission européenne)"
 
       # --- Fichiers ----------------------------------------------------------------
       # Sans Spaces, les fichiers sont gardés dans la base Postgres (survivent aux déploiements).

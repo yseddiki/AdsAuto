@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isAuthorizedCron, isDueNow } from "@/lib/cron-auth";
 import { getProviderView, listProvidersInActiveCampaigns } from "@/lib/data";
 import { sendEmail } from "@/lib/email/send";
+import { purgeOldPositions } from "@/lib/gps";
 import { dailyObjectivesEmail } from "@/lib/email/templates";
 
 export const dynamic = "force-dynamic";
@@ -16,5 +17,7 @@ export async function POST(req: Request) {
     const p = await getProviderView(id);
     if (p?.todayObjectives.length) results.push(await sendEmail(dailyObjectivesEmail(p)));
   }
-  return NextResponse.json({ job: "daily-objectives", count: results.length, results });
+  // RGPD : suppression des positions GPS plus anciennes que la durée de conservation annoncée.
+  const purge = await purgeOldPositions();
+  return NextResponse.json({ job: "daily-objectives", count: results.length, results, purge });
 }

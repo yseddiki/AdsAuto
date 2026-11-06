@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CameraIcon, CheckIcon } from "@/components/icons";
@@ -73,7 +74,10 @@ export function AddVehicleForm() {
       </label>
       <label className="col-span-full flex items-start gap-2.5 text-sm">
         <input type="checkbox" name="gpsConsent" className="mt-0.5 size-5 accent-ink" />
-        J&apos;accepte que le véhicule soit suivi par GPS pendant les campagnes (application sur mon téléphone ou boîtier installé par Ads Auto).
+        <span>
+          J&apos;accepte que le véhicule soit suivi par GPS pendant les campagnes (application sur mon téléphone ou boîtier installé par Ads Auto).{" "}
+          <Link href="/confidentialite#gps" className="link">Ce que nous gardons et combien de temps</Link>
+        </span>
       </label>
       {errors.gpsConsent && <span className="col-span-full -mt-2 text-sm font-semibold text-danger">{errors.gpsConsent}</span>}
       {errors.form && <p className="col-span-full rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-danger" role="alert">{errors.form}</p>}

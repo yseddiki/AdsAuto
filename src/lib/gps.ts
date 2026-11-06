@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import { getDb, schema as s } from "./db";
 import { getProviderView } from "./data";
 import { mondayOf, todayBrussels } from "./format";
@@ -42,6 +42,21 @@ export function validPoint(p: { lat: number; lng: number; recordedAt: Date }) {
 export async function ingestPositions(vehicleId: string, input: GpsPoint[]) {
   const db = await getDb();
   const points = input.filter(validPoint).sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime());
+
+  // RGPD (minimisation, cf. /confidentialite) : des positions ne sont gardées que pour un véhicule engagé
+  // dans une campagne en préparation ou active, et pas encore défloqué. Sinon, on note seulement que
+  // l'appareil répond (utile pour vérifier l'installation), sans enregistrer où il se trouve.
+  const [engaged] = await db
+    .select({ id: s.campaignVehicles.vehicleId })
+    .from(s.campaignVehicles)
+    .innerJoin(s.campaigns, eq(s.campaigns.id, s.campaignVehicles.campaignId))
+    .where(and(eq(s.campaignVehicles.vehicleId, vehicleId), inArray(s.campaigns.status, ["active", "en-preparation"]), ne(s.campaignVehicles.wrapStatus, "retire")))
+    .limit(1);
+  if (!engaged) {
+    const latest = points.at(-1);
+    if (latest) await db.update(s.vehicles).set({ gpsOnline: true, lastSeenAt: latest.recordedAt }).where(eq(s.vehicles.id, vehicleId));
+    return { stored: 0, km: {} as Record<string, number>, reached: [] as string[], ignored: "hors campagne" as const };
+  }
 
   // Positions déjà reçues (renvoi) ou plus anciennes que la dernière connue : ignorées.
   const [prev] = await db.select().from(s.gpsPositions).where(eq(s.gpsPositions.vehicleId, vehicleId)).orderBy(desc(s.gpsPositions.recordedAt)).limit(1);
@@ -194,4 +209,17 @@ async function updateZoneObjectives(vehicleId: string, prev: { lat: number; lng:
     }
   }
   return reachedLabels;
+}
+
+/**
+ * Durée de conservation des positions détaillées (politique de confidentialité : 13 mois maximum).
+ * Les statistiques agrégées (km par jour) restent pour les rapports. Appelée chaque matin par le cron.
+ */
+export const GPS_RETENTION_DAYS = Math.min(395, Math.max(30, Number(process.env.GPS_RETENTION_DAYS ?? 395) || 395));
+
+export async function purgeOldPositions(now = new Date()) {
+  const db = await getDb();
+  const cutoff = new Date(now.getTime() - GPS_RETENTION_DAYS * 86_400_000);
+  const deleted = await db.delete(s.gpsPositions).where(lt(s.gpsPositions.recordedAt, cutoff)).returning({ id: s.gpsPositions.id });
+  return { deleted: deleted.length, before: cutoff.toISOString() };
 }

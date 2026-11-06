@@ -40,6 +40,7 @@ export default function LiveMapImpl({
   zoom = 13,
   center = [50.846, 4.36],
   animate = true,
+  hideOfflinePosition = false,
 }: {
   fleet: FleetVehicle[];
   zones?: TargetZone[];
@@ -48,6 +49,8 @@ export default function LiveMapImpl({
   center?: LatLng;
   /** true : démonstration (les véhicules parcourent leur trajet). false : vraies données (dernière position). */
   animate?: boolean;
+  /** true (espace marque, vraies données) : un véhicule hors ligne n'a pas de marqueur, pour ne pas montrer où il stationne. */
+  hideOfflinePosition?: boolean;
 }) {
   const [tick, setTick] = useState(0);
 
@@ -82,10 +85,10 @@ export default function LiveMapImpl({
           <Tooltip>Zone ciblée : {z.name}</Tooltip>
         </Circle>
       ))}
-      {fleet.map((v) => (
+      {fleet.filter((v) => v.route.length >= 2).map((v) => (
         <Polyline key={`r-${v.vehicleId}`} positions={v.route} pathOptions={{ color: v.online ? "#A3192F" : "#5A5E66", weight: 4, opacity: v.online ? 0.8 : 0.6, dashArray: v.online ? undefined : "6 8" }} />
       ))}
-      {fleet.map((v, i) => (
+      {fleet.map((v, i) => (!positions[i] || (!v.online && !animate && hideOfflinePosition) ? null : (
         <CircleMarker key={`m-${v.vehicleId}`} center={positions[i]} radius={9} pathOptions={{ color: "#16181D", weight: 3, fillColor: v.online ? "#FFFFFF" : "#5A5E66", fillOpacity: 1 }}>
           <Tooltip direction="top" offset={[0, -8]}>
             <strong>{v.label}</strong>, {v.driver}
@@ -93,7 +96,7 @@ export default function LiveMapImpl({
             {v.online ? `${v.kmToday} km aujourd'hui` : "Hors ligne"}
           </Tooltip>
         </CircleMarker>
-      ))}
+      )))}
     </MapContainer>
   );
 }

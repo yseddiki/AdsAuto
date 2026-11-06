@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { COMPANY, SITE_URL } from "@/lib/config";
+import { COMPANY, HOSTING_LOCATION, SITE_URL } from "@/lib/config";
 import { LegalPage, type LegalSection } from "./legal-layout";
 
 export const metadata: Metadata = {
@@ -56,7 +56,7 @@ const sections: LegalSection[] = [
             <a href="https://www.digitalocean.com" rel="noopener noreferrer">www.digitalocean.com</a>
           </dd>
           <dt>Localisation des serveurs</dt>
-          <dd>Amsterdam, Pays-Bas (Union européenne)</dd>
+          <dd>{HOSTING_LOCATION}</dd>
         </dl>
       </>
     ),

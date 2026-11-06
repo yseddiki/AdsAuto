@@ -32,6 +32,12 @@ export const STRIPE_CONFIGURED = Boolean(process.env.STRIPE_SECRET_KEY);
 
 export const SITE_URL = process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
+/**
+ * Où tournent le site et la base (mentions légales, politique de confidentialité).
+ * À garder identique à la région DigitalOcean de l'app et du cluster PostgreSQL.
+ */
+export const HOSTING_LOCATION = process.env.HOSTING_LOCATION ?? "Amsterdam, Pays-Bas (Union européenne)";
+
 /** Coordonnées légales d'Ads Auto, reprises dans les contrats. */
 export const COMPANY = {
   name: process.env.COMPANY_NAME ?? "Ads Auto",

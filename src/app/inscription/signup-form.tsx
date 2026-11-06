@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { completeSignup, type SignupState } from "../actions";
 
@@ -44,6 +45,10 @@ export function SignupForm({ next = "", initialKind = "marque" }: { next?: strin
       <button type="submit" disabled={pending} className="btn btn-lg btn-primary self-start font-bold disabled:opacity-60">
         {pending ? "Création…" : "Ouvrir mon espace"}
       </button>
+      <p className="text-[13px] text-muted">
+        En ouvrant votre espace, vous acceptez les <Link href="/conditions-generales" className="link">conditions générales</Link>. Vos données sont traitées selon notre{" "}
+        <Link href="/confidentialite" className="link">politique de confidentialité</Link>.
+      </p>
     </form>
   );
 }

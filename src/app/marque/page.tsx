@@ -181,7 +181,7 @@ export default async function BrandDashboard() {
               <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-full border-2 border-paper bg-danger" />Hors ligne</span>
             </div>
           </div>
-          <LiveMap fleet={c.fleet.filter((f) => f.route.length > 0)} zones={c.zones} height={440} animate={user.isDemo} />
+          <LiveMap fleet={c.fleet.filter((f) => f.route.length > 0)} zones={c.zones} height={440} animate={user.isDemo} hideOfflinePosition={!user.isDemo} />
         </div>
         <div className="card flex min-w-0 flex-[1_1_300px] flex-col gap-1 rounded-lg p-[18px]">
           <strong className="mb-1 text-base">Flotte · temps réel</strong>
