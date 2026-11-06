@@ -1,173 +1,131 @@
-# Spécification DigitalOcean App Platform.
-# Créer l'app : doctl apps create --spec .do/app.yaml
-# Les valeurs secrètes (type: SECRET) se saisissent ensuite dans le panneau DigitalOcean
-# (App → Settings → Environment variables).
-name: adsmove
-region: ams
+# Spécification DigitalOcean App Platform — Ads Auto (adsauto-frontend, Londres).
+#
+# À coller dans DigitalOcean → App → Settings → App Spec → Edit (ou : doctl apps update <id> --spec .do/app.yaml).
+# Les SECRETS (Auth0, SendGrid, Stripe…) ne sont volontairement PAS dans ce fichier :
+# ajoutez-les dans App → Settings → Environment variables, cochez « Encrypt ». Liste : INFRA.md, « Secrets ».
+#
+# Base : créez d'abord un cluster « Managed PostgreSQL » (Databases → Create, région LON1),
+# puis remplacez cluster_name ci-dessous par son nom. App Platform fournit alors DATABASE_URL.
+# Les migrations s'appliquent toutes seules au démarrage ; /api/health échoue si la base ne répond pas,
+# et le déploiement garde l'ancienne version en ligne.
+alerts:
+  - rule: DEPLOYMENT_FAILED
+  - rule: DOMAIN_FAILED
+features:
+  - buildpack-stack=ubuntu-22
+name: adsauto-frontend
+region: lon
 
 databases:
-  # Base Postgres de développement fournie par App Platform.
-  # Pour la production : créer un cluster « Managed PostgreSQL » et remplacer par
-  #   cluster_name: <nom du cluster>, production: true
   - name: db
     engine: PG
-    production: false
+    production: true
+    cluster_name: adsauto-db # ← nom de VOTRE cluster PostgreSQL
 
-jobs:
-  # Applique les migrations de la base avant chaque déploiement.
-  - name: migrate
-    kind: PRE_DEPLOY
-    github:
-      repo: yseddiki/AdsAuto
-      branch: main
-      deploy_on_push: true
-    environment_slug: node-js
-    build_command: npm ci
-    run_command: npm run db:migrate
-    instance_size_slug: apps-s-1vcpu-0.5gb
-    envs:
-      - key: DATABASE_URL
-        scope: RUN_TIME
-        value: ${db.DATABASE_URL}
+ingress:
+  rules:
+    - component:
+        name: adsauto
+      match:
+        authority:
+          exact: ""
+        path:
+          prefix: /
 
 services:
-  - name: web
+  - name: adsauto
+    environment_slug: node-js
     github:
       repo: yseddiki/AdsAuto
       branch: main
       deploy_on_push: true
-    environment_slug: node-js
-    build_command: npm ci && npm run build
+    source_dir: /
+    build_command: npm run build
     run_command: npm start
-    http_port: 3000
-    instance_size_slug: apps-s-1vcpu-1gb
+    http_port: 8080
     instance_count: 1
+    instance_size_slug: apps-s-1vcpu-1gb-fixed
     health_check:
-      http_path: /connexion
+      http_path: /api/health
+      initial_delay_seconds: 20
+      timeout_seconds: 10
+      period_seconds: 15
+      failure_threshold: 4
     envs:
-      - key: NEXT_PUBLIC_SITE_URL
-        value: https://adsauto.be
-        scope: RUN_AND_BUILD_TIME
+      # --- Site ---------------------------------------------------------------
+      # ${APP_URL} = l'adresse de l'app (…ondigitalocean.app, puis https://adsauto.be une fois le domaine ajouté).
       - key: APP_BASE_URL
-        value: https://adsauto.be
         scope: RUN_TIME
-      # true : bandeau démo, données d'exemple chargées si la base est vide,
-      # et connexion « démo » tant qu'Auth0 n'est pas configuré.
-      - key: NEXT_PUBLIC_DEMO_MODE
-        value: "true"
+        value: ${APP_URL}
+      - key: NEXT_PUBLIC_SITE_URL
         scope: RUN_AND_BUILD_TIME
-      - key: DATABASE_URL
-        value: ${db.DATABASE_URL}
-        scope: RUN_TIME
-      - key: DATABASE_AUTO_MIGRATE
+        value: ${APP_URL}
+      # false en production : pas de bandeau, pas de données d'exemple, pas de connexion « démo ».
+      - key: NEXT_PUBLIC_DEMO_MODE
+        scope: RUN_AND_BUILD_TIME
         value: "false"
+
+      # --- Base -----------------------------------------------------------------
+      - key: DATABASE_URL
         scope: RUN_TIME
-      # Auth0 : à remplir dans le panneau DigitalOcean (laisser vide = connexion démo)
-      - key: AUTH0_DOMAIN
-        type: SECRET
+        value: ${db.DATABASE_URL}
+      - key: DATABASE_POOL_SIZE
         scope: RUN_TIME
-      - key: AUTH0_CLIENT_ID
-        type: SECRET
-        scope: RUN_TIME
-      - key: AUTH0_CLIENT_SECRET
-        type: SECRET
-        scope: RUN_TIME
-      - key: AUTH0_SECRET
-        type: SECRET
-        scope: RUN_TIME
+        value: "5"
+
+      # --- Comptes (Auth0 : les 4 clés AUTH0_* sont des secrets, voir INFRA.md) --
+      # Adresses qui reçoivent le rôle admin (e-mail vérifié dans Auth0), séparées par des virgules.
       - key: ADMIN_EMAILS
         scope: RUN_TIME
-        value: youssef.seddiki.dev@gmail.com
-      - key: SENDGRID_API_KEY
-        type: SECRET
-        scope: RUN_TIME
+        value: contact@adsauto.be # e-mail vérifié dans Auth0 ; autres adresses séparées par des virgules
+
+      # --- E-mails ----------------------------------------------------------------
       - key: SENDGRID_FROM_EMAIL
+        scope: RUN_TIME
         value: no-reply@adsauto.be
+      - key: SENDGRID_FROM_NAME
         scope: RUN_TIME
+        value: Ads Auto
       - key: ADSMOVE_SALES_EMAIL
+        scope: RUN_TIME
         value: contact@adsauto.be
+      - key: ADSMOVE_OPS_EMAIL
         scope: RUN_TIME
-      - key: CRON_SECRET
-        type: SECRET
-        scope: RUN_TIME
+        value: contact@adsauto.be
 
-      # Formules : prix HTVA par véhicule et par mois (en euros)
+      # --- Formules (€ HTVA par véhicule et par mois) -----------------------------
       - key: PLAN_ESSENTIEL_EUR
+        scope: RUN_AND_BUILD_TIME
         value: "249"
-        scope: RUN_AND_BUILD_TIME
       - key: PLAN_PRO_EUR
-        value: "349"
         scope: RUN_AND_BUILD_TIME
+        value: "349"
       - key: WRAP_DELAY_DAYS
+        scope: RUN_TIME
         value: "21"
-        scope: RUN_TIME
 
-      # Société (reprise dans les contrats)
+      # --- Société (contrats, mentions légales) -----------------------------------
+      - key: COMPANY_NAME
+        scope: RUN_TIME
+        value: Ads Auto
       - key: COMPANY_LEGAL_FORM
-        value: "SRL"
         scope: RUN_TIME
-      - key: COMPANY_ADDRESS
-        type: SECRET
-        scope: RUN_TIME
-      - key: COMPANY_VAT
-        type: SECRET
-        scope: RUN_TIME
+        value: SRL
       - key: COMPANY_SIGNATORY
+        scope: RUN_TIME
         value: Youssef Seddiki
+      - key: COMPANY_EMAIL
         scope: RUN_TIME
+        value: contact@adsauto.be
+      # COMPANY_ADDRESS et COMPANY_VAT : à ajouter dans le panneau (n° BCE / TVA réels).
 
-      # DigitalOcean Spaces (contrats PDF, photos des véhicules)
-      - key: SPACES_ENDPOINT
-        value: https://ams3.digitaloceanspaces.com
-        scope: RUN_TIME
-      - key: SPACES_REGION
-        value: ams3
-        scope: RUN_TIME
-      - key: SPACES_BUCKET
-        value: adsmove-files
-        scope: RUN_TIME
-      - key: SPACES_KEY
-        type: SECRET
-        scope: RUN_TIME
-      - key: SPACES_SECRET
-        type: SECRET
-        scope: RUN_TIME
+      # --- Fichiers ----------------------------------------------------------------
+      # Sans Spaces, les fichiers sont gardés dans la base Postgres (survivent aux déploiements).
+      # Pour passer à Spaces plus tard : SPACES_ENDPOINT, SPACES_REGION, SPACES_BUCKET + secrets SPACES_KEY / SPACES_SECRET.
 
-      # Stripe
-      - key: STRIPE_SECRET_KEY
-        type: SECRET
-        scope: RUN_TIME
-      - key: STRIPE_WEBHOOK_SECRET
-        type: SECRET
-        scope: RUN_TIME
-
-      # DocuSign (JWT)
-      - key: DOCUSIGN_ENV
-        value: demo
-        scope: RUN_TIME
-      - key: DOCUSIGN_INTEGRATION_KEY
-        type: SECRET
-        scope: RUN_TIME
-      - key: DOCUSIGN_USER_ID
-        type: SECRET
-        scope: RUN_TIME
-      - key: DOCUSIGN_ACCOUNT_ID
-        type: SECRET
-        scope: RUN_TIME
-      - key: DOCUSIGN_PRIVATE_KEY
-        type: SECRET
-        scope: RUN_TIME
-      - key: DOCUSIGN_HMAC_SECRET
-        type: SECRET
-        scope: RUN_TIME
-
-      # Traccar (renvoi des positions des boîtiers par le serveur Traccar)
-      - key: TRACCAR_FORWARD_SECRET
-        type: SECRET
-        scope: RUN_TIME
-
-domains:
-  - domain: adsauto.be
-    type: PRIMARY
-  - domain: www.adsauto.be
-    type: ALIAS
+# Domaine : une fois adsauto.be acheté, décommentez et suivez INFRA.md §3 (DNS chez Infomaniak).
+# domains:
+#   - domain: adsauto.be
+#     type: PRIMARY
+#   - domain: www.adsauto.be
+#     type: ALIAS

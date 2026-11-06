@@ -6,11 +6,23 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { SPACES_CONFIGURED } from "./config";
 
 /**
- * Stockage des fichiers (contrats PDF, photos de véhicules) :
+ * Stockage des fichiers (contrats PDF, photos de véhicules, visuels, preuves de pose) :
  * - DigitalOcean Spaces (compatible S3) quand SPACES_* est renseigné ;
+ * - sinon la base Postgres (DATABASE_URL) : le disque d'App Platform est effacé à chaque
+ *   déploiement, la base non. Suffisant pour démarrer ; passer à Spaces quand le volume grandit ;
  * - sinon le disque local (.data/uploads), pour le développement.
  * Les fichiers sont privés : ils sont servis par l'application après contrôle d'accès.
  */
+
+type Backend = "spaces" | "database" | "disk";
+const FORCED = process.env.FILE_STORAGE; // « spaces », « database » ou « disk » pour forcer un stockage
+export const STORAGE_BACKEND: Backend =
+  FORCED === "spaces" || FORCED === "database" || FORCED === "disk" ? FORCED : SPACES_CONFIGURED ? "spaces" : process.env.DATABASE_URL ? "database" : "disk";
+
+async function filesTable() {
+  const { getDb, schema } = await import("./db");
+  return { db: await getDb(), t: schema.storedFiles };
+}
 
 let client: S3Client | null = null;
 function s3() {
@@ -40,8 +52,14 @@ export function assertKey(key: string) {
 
 export async function putFile(key: string, body: Uint8Array, contentType: string) {
   assertKey(key);
-  if (SPACES_CONFIGURED) {
+  if (STORAGE_BACKEND === "spaces") {
     await s3().send(new PutObjectCommand({ Bucket: process.env.SPACES_BUCKET, Key: key, Body: body, ContentType: contentType, ACL: "private" }));
+  } else if (STORAGE_BACKEND === "database") {
+    const { db, t } = await filesTable();
+    await db
+      .insert(t)
+      .values({ key, contentType, size: body.byteLength, data: body })
+      .onConflictDoUpdate({ target: t.key, set: { contentType, size: body.byteLength, data: body } });
   } else {
     const p = localPath(key);
     await fs.mkdir(path.dirname(p), { recursive: true });
@@ -53,9 +71,15 @@ export async function putFile(key: string, body: Uint8Array, contentType: string
 export async function getFile(key: string): Promise<Uint8Array | null> {
   assertKey(key);
   try {
-    if (SPACES_CONFIGURED) {
+    if (STORAGE_BACKEND === "spaces") {
       const res = await s3().send(new GetObjectCommand({ Bucket: process.env.SPACES_BUCKET, Key: key }));
       return res.Body ? await res.Body.transformToByteArray() : null;
+    }
+    if (STORAGE_BACKEND === "database") {
+      const { db, t } = await filesTable();
+      const { eq } = await import("drizzle-orm");
+      const [row] = await db.select({ data: t.data }).from(t).where(eq(t.key, key)).limit(1);
+      return row ? new Uint8Array(row.data) : null;
     }
     return new Uint8Array(await fs.readFile(localPath(key)));
   } catch {
@@ -66,6 +90,6 @@ export async function getFile(key: string): Promise<Uint8Array | null> {
 /** URL temporaire (Spaces) pour un téléchargement direct ; null en stockage local. */
 export async function signedUrl(key: string, seconds = 300) {
   assertKey(key);
-  if (!SPACES_CONFIGURED) return null;
+  if (STORAGE_BACKEND !== "spaces") return null;
   return getSignedUrl(s3(), new GetObjectCommand({ Bucket: process.env.SPACES_BUCKET, Key: key }), { expiresIn: seconds });
 }

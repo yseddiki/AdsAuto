@@ -25,6 +25,9 @@ async function connect(): Promise<DB> {
     db = drizzle(client, { schema });
     if (process.env.DATABASE_AUTO_MIGRATE !== "false") await migrate(db, { migrationsFolder: MIGRATIONS });
   } else {
+    if (process.env.NODE_ENV === "production") {
+      console.warn("[db] DATABASE_URL absent : base embarquée sur le disque local, EFFACÉE à chaque déploiement. Reliez une base Postgres.");
+    }
     const { PGlite } = await import("@electric-sql/pglite");
     const { drizzle } = await import("drizzle-orm/pglite");
     const { migrate } = await import("drizzle-orm/pglite/migrator");

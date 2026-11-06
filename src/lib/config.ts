@@ -1,6 +1,12 @@
 /** Réglages globaux lus depuis l'environnement. */
 
-export const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+/**
+ * Mode démo : bandeau, données d'exemple et connexion « démo » sans Auth0.
+ * Activé explicitement par NEXT_PUBLIC_DEMO_MODE=true ; sans valeur, seulement hors production
+ * (une mise en ligne oubliée ne doit jamais ouvrir le back-office de démonstration au public).
+ */
+export const DEMO_MODE =
+  process.env.NEXT_PUBLIC_DEMO_MODE === "true" || (process.env.NEXT_PUBLIC_DEMO_MODE === undefined && process.env.NODE_ENV !== "production");
 
 export const CITIES = ["Bruxelles", "Anvers", "Gand", "Liège", "Charleroi", "Namur", "Louvain", "Mons", "Bruges"] as const;
 

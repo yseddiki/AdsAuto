@@ -1,13 +1,44 @@
 # Infrastructure Ads Auto — mise en route
 
-Tout fonctionne déjà sans aucune clé (mode démo, base et fichiers locaux). Chaque service s'active dès que ses variables sont renseignées dans DigitalOcean (**App → Settings → Environment variables**). Ordre conseillé :
+## Mise en ligne aujourd'hui (minimum)
+
+Spécification : `.do/app.yaml` (app `adsauto-frontend`, région Londres, port 8080, déploiement à chaque push sur `main`).
+
+1. **Base** : DigitalOcean → **Databases → Create → PostgreSQL**, région **LON1**, nom `adsauto-db` (≈ 15 $/mois). Rien d'autre à faire : les tables se créent au premier démarrage.
+2. **App** : **App → Settings → App Spec → Edit** → coller `.do/app.yaml` (si le cluster a un autre nom, corriger `cluster_name`).
+3. **Secrets** : **App → Settings → Environment variables** → ajouter, cochez « Encrypt » :
+
+   | Variable | Où la trouver | Obligatoire aujourd'hui |
+   | --- | --- | --- |
+   | `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` | Auth0 → Applications → votre app (§4) | oui : sans elles, personne ne peut se connecter |
+   | `AUTH0_SECRET` | `openssl rand -hex 32` | oui |
+   | `CRON_SECRET` | `openssl rand -hex 32` (même valeur dans GitHub, étape 5) | oui : e-mails du matin et du lundi |
+   | `SENDGRID_API_KEY` | SendGrid → Settings → API Keys (§7) | conseillé : sinon aucun e-mail ne part |
+   | `COMPANY_ADDRESS`, `COMPANY_VAT` | vos statuts / BCE | conseillé : repris dans les contrats et les mentions légales |
+   | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Stripe (§5) | non : sans Stripe, facture par virement |
+   | `ADMIN_EMAILS` | déjà dans la spec ; ajoutez d'autres adresses si besoin | — |
+
+4. **Auth0** : dans l'application Auth0, URLs autorisées = l'adresse de l'app (`https://…ondigitalocean.app`, puis `https://adsauto.be`) :
+   Allowed Callback URLs `<adresse>/auth/callback`, Allowed Logout URLs `<adresse>`.
+5. **E-mails planifiés** : GitHub → dépôt → **Settings → Secrets and variables → Actions** :
+   variable `APP_URL` = l'adresse de l'app, secret `CRON_SECRET` = la même valeur que dans DigitalOcean.
+6. **Vérifier** : `<adresse>/api/health` doit répondre `"ok": true`, `"db": "postgres"`, `"demo": false`.
+   Puis connectez-vous avec l'adresse admin : le back-office est sur `/admin`.
+
+Sans Spaces, les fichiers (contrats, photos) sont gardés dans la base Postgres et survivent aux déploiements. Passez à Spaces (§2) quand le volume de photos grandit.
+
+---
+
+## Détail par service
+
+Chaque service s'active dès que ses variables sont renseignées dans DigitalOcean (**App → Settings → Environment variables**). Ordre conseillé :
 
 | # | Service | Sert à | Sans configuration |
 | --- | --- | --- | --- |
 | 1 | DigitalOcean App Platform + PostgreSQL | héberger le site et la base | — |
-| 2 | DigitalOcean Spaces | contrats PDF, photos des véhicules | fichiers sur le disque de l'app (perdus à chaque déploiement) |
+| 2 | DigitalOcean Spaces | contrats PDF, photos des véhicules | fichiers gardés dans la base Postgres |
 | 3 | Infomaniak (DNS) | adsauto.be | URL `*.ondigitalocean.app` |
-| 4 | Auth0 | comptes marque / prestataire / admin | connexion « démo » |
+| 4 | Auth0 | comptes marque / prestataire / admin | aucune connexion possible (la démo est coupée en production) |
 | 5 | Stripe | abonnement mensuel | paiement simulé (démo) ou facture par virement |
 | 6 | DocuSign | signature des contrats | signature électronique simple intégrée (nom + case, certificat dans le PDF) |
 | 7 | SendGrid | e-mails | e-mails seulement dans les logs |
@@ -21,14 +52,15 @@ Les prix indiqués sont des ordres de grandeur : vérifiez-les au moment de la c
 
 1. DigitalOcean → **Create → Apps → GitHub** → dépôt `yseddiki/AdsAuto`, branche `main`.
 2. Remplacer la spec par le contenu de `.do/app.yaml` (**Settings → App Spec → Edit**), ou en ligne de commande : `doctl apps create --spec .do/app.yaml`.
-   La spec crée : la base PostgreSQL (`db`), le job `migrate` (applique les migrations avant chaque déploiement) et le service web.
-3. Pour la production, préférez un cluster **Databases → PostgreSQL** (≈ 15 $/mois, sauvegardes quotidiennes) dans la région `ams3`, puis dans la spec : `cluster_name: <nom>` et `production: true`.
+   La spec relie le cluster PostgreSQL (`cluster_name`) et crée le service web `adsauto` (port 8080, contrôle de santé `/api/health`).
+   Les migrations s'appliquent au démarrage de l'app (désactivable avec `DATABASE_AUTO_MIGRATE=false` si vous préférez `npm run db:migrate`).
+3. Le cluster **Databases → PostgreSQL** (≈ 15 $/mois, sauvegardes quotidiennes) doit être dans la même région que l'app : **LON1**.
 
 ## 2. Spaces (fichiers)
 
-1. **Create → Spaces Object Storage** → région `ams3`, nom `adsmove-files`, accès **privé** (Restrict File Listing). ≈ 5 $/mois.
+1. **Create → Spaces Object Storage** → région `lon1`, nom `adsauto-files`, accès **privé** (Restrict File Listing). ≈ 5 $/mois.
 2. **API → Spaces Keys → Generate New Key** → copier la clé et le secret.
-3. Variables : `SPACES_ENDPOINT=https://ams3.digitaloceanspaces.com`, `SPACES_REGION=ams3`, `SPACES_BUCKET=adsmove-files`, `SPACES_KEY`, `SPACES_SECRET`.
+3. Variables : `SPACES_ENDPOINT=https://lon1.digitaloceanspaces.com`, `SPACES_REGION=lon1`, `SPACES_BUCKET=adsauto-files`, `SPACES_KEY`, `SPACES_SECRET`.
 
 Les fichiers restent privés : le site les sert après contrôle d'accès (contrats : seulement les signataires et l'admin ; photos : seulement des véhicules visibles dans la galerie).
 
@@ -85,7 +117,7 @@ Pas de serveur à installer : l'application gratuite **Traccar Client** (iOS / A
 
 Boîtier conseillé : **Teltonika FMC003** (se branche sur la prise OBD, ≈ 50–70 € + carte SIM data ≈ 2–5 €/mois). Les boîtiers parlent un protocole binaire, d'où un serveur Traccar :
 
-1. DigitalOcean → **Droplet** Ubuntu + Docker (≈ 6 $/mois, région `ams3`).
+1. DigitalOcean → **Droplet** Ubuntu + Docker (≈ 6 $/mois, région `lon1`).
 2. Copier `infra/traccar/`, remplacer le secret dans `conf/traccar.xml` par la valeur de `TRACCAR_FORWARD_SECRET`, puis `docker compose up -d`.
 3. Interface Traccar `http://<ip>:8082` : créer un compte admin, ajouter chaque boîtier avec son **IMEI** comme identifiant.
 4. Configurer le boîtier (logiciel Teltonika Configurator) : serveur = IP du Droplet, port `5027`, protocole TCP.

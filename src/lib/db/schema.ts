@@ -2,6 +2,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   bigserial,
   boolean,
+  customType,
   date,
   doublePrecision,
   index,
@@ -481,3 +482,21 @@ export const payoutsRelations = relations(payouts, ({ one }) => ({
   campaign: one(campaigns, { fields: [payouts.campaignId], references: [campaigns.id] }),
   vehicle: one(vehicles, { fields: [payouts.vehicleId], references: [vehicles.id] }),
 }));
+
+/** Octets bruts (bytea). PGlite rend un Uint8Array, postgres-js un Buffer : les deux sont des Uint8Array. */
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
+  dataType: () => "bytea",
+  toDriver: (v) => Buffer.from(v),
+});
+
+/**
+ * Fichiers privés (contrats PDF, photos de véhicules, visuels, preuves de pose) quand Spaces
+ * n'est pas configuré en production : le disque d'App Platform est effacé à chaque déploiement.
+ */
+export const storedFiles = pgTable("stored_files", {
+  key: text("key").primaryKey(),
+  contentType: text("content_type").notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
