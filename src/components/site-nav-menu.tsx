@@ -39,7 +39,7 @@ export function SiteNavMenu({ items, active }: { items: NavItem[]; active?: stri
   }, [open]);
 
   const close = () => setOpen(false);
-  const bar = "absolute left-0 h-0.5 w-5 rounded-full bg-current transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
+  const bar = "absolute left-0 h-0.5 w-5 bg-current transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
 
   return (
     <div ref={rootRef} className="xl:hidden">
@@ -49,7 +49,7 @@ export function SiteNavMenu({ items, active }: { items: NavItem[]; active?: stri
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
-        className="btn border border-muted px-3.5 text-[15px] text-surface hover:bg-asphalt-2 aria-expanded:border-signal"
+        className="btn border border-line px-3.5 text-[15px] text-ink hover:border-ink aria-expanded:border-ink"
         data-testid="nav-menu-toggle"
       >
         <span aria-hidden="true" className="relative block h-3.5 w-5">
@@ -63,7 +63,7 @@ export function SiteNavMenu({ items, active }: { items: NavItem[]; active?: stri
       {open && (
         <div
           id={panelId}
-          className="absolute inset-x-0 top-full z-50 border-t border-asphalt-2 bg-asphalt shadow-[0_24px_48px_rgba(0,0,0,0.35)] transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] starting:-translate-y-2 starting:opacity-0 motion-reduce:transition-none"
+          className="absolute inset-x-0 top-full z-50 border-t border-b border-line bg-paper shadow-[0_16px_32px_rgba(22,24,29,0.12)] transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] starting:-translate-y-2 starting:opacity-0 motion-reduce:transition-none"
           data-testid="nav-menu-panel"
         >
           <div className="container-page flex flex-col gap-6 pt-2 pb-7">
@@ -72,15 +72,15 @@ export function SiteNavMenu({ items, active }: { items: NavItem[]; active?: stri
                 {items.map((n) => {
                   const current = active === n.href;
                   return (
-                    <li key={n.href} className="border-b border-asphalt-2">
+                    <li key={n.href} className="border-b border-line">
                       <Link
                         href={n.href}
                         onClick={close}
                         aria-current={current ? "page" : undefined}
-                        className={`flex min-h-14 items-center justify-between text-lg font-semibold ${current ? "text-signal" : "text-surface hover:text-signal"}`}
+                        className={`flex min-h-14 items-center justify-between text-lg font-semibold ${current ? "text-brand" : "text-ink hover:text-brand"}`}
                       >
                         {n.label}
-                        <span aria-hidden="true" className="text-muted-dark">→</span>
+                        <span aria-hidden="true" className="text-muted">→</span>
                       </Link>
                     </li>
                   );
@@ -88,8 +88,8 @@ export function SiteNavMenu({ items, active }: { items: NavItem[]; active?: stri
               </ul>
             </nav>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Link href="/connexion" onClick={close} className="btn btn-lg btn-outline-light">Se connecter</Link>
-              <Link href="/devis" onClick={close} className="btn btn-lg btn-signal font-bold">Demander un devis</Link>
+              <Link href="/connexion" onClick={close} className="btn btn-lg btn-outline-dark">Se connecter</Link>
+              <Link href="/devis" onClick={close} className="btn btn-lg btn-primary">Demander un devis</Link>
             </div>
           </div>
         </div>

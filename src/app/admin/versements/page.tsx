@@ -37,7 +37,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
 
       <nav aria-label="Choisir le mois" className="flex flex-wrap gap-1.5">
         {months.map((m) => (
-          <Link key={m} href={`/admin/versements?mois=${m}`} aria-current={m === month ? "page" : undefined} className={`flex min-h-10 items-center rounded-full border px-3.5 text-sm font-semibold capitalize ${m === month ? "border-asphalt bg-asphalt text-surface" : "border-line bg-raised hover:border-asphalt"}`}>
+          <Link key={m} href={`/admin/versements?mois=${m}`} aria-current={m === month ? "page" : undefined} className={`flex min-h-10 items-center rounded-full border px-3.5 text-sm font-semibold capitalize ${m === month ? "border-ink bg-ink text-paper" : "border-line bg-paper hover:border-ink"}`}>
             {frDay(m, { month: "long", year: "numeric" })}
           </Link>
         ))}
@@ -49,7 +49,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
           notRecorded.length > 0 && finished ? (
             <form action={generatePayoutsAction}>
               <input type="hidden" name="month" value={month} />
-              <button className="btn btn-signal font-bold" data-testid="payouts-generate">Préparer {notRecorded.length} versement(s)</button>
+              <button className="btn btn-primary font-bold" data-testid="payouts-generate">Préparer {notRecorded.length} versement(s)</button>
             </form>
           ) : undefined
         }
@@ -68,14 +68,14 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
                     <td className="py-3">{vehicle.code} · {vehicle.model}<div className="text-muted">{brand.name} · {campaign.contractRef}</div></td>
                     <td className="py-3 tabular-nums">{p.days}</td>
                     <td className="py-3 font-bold tabular-nums">{money(p.amountCents)}</td>
-                    <td className="py-3">{p.status === "paye" ? <Pill cls="bg-route-soft text-route">Payé le {dateFr(p.paidAt, { day: "numeric", month: "short" })}</Pill> : <Pill cls="bg-signal-soft text-signal-ink">À virer</Pill>}{p.paymentRef && <div className="text-xs text-muted">{p.paymentRef}</div>}</td>
+                    <td className="py-3">{p.status === "paye" ? <Pill cls="bg-ok-soft text-ok">Payé le {dateFr(p.paidAt, { day: "numeric", month: "short" })}</Pill> : <Pill cls="bg-brand-soft text-brand">À virer</Pill>}{p.paymentRef && <div className="text-xs text-muted">{p.paymentRef}</div>}</td>
                     <td className="py-3">
                       {p.status === "a-payer" && (
                         <form action={markPayoutPaidAction} className="flex gap-1.5">
                           <input type="hidden" name="payoutId" value={p.id} />
                           <input type="hidden" name="month" value={month} />
                           <label className="sr-only" htmlFor={`ref-${p.id}`}>Communication du virement</label>
-                          <input id={`ref-${p.id}`} name="ref" placeholder="Communication" defaultValue={`Adsmove ${campaign.contractRef} ${month.slice(0, 7)}`} className="field min-h-9 w-52 py-1 text-sm" />
+                          <input id={`ref-${p.id}`} name="ref" placeholder="Communication" defaultValue={`Ads Auto ${campaign.contractRef} ${month.slice(0, 7)}`} className="field min-h-9 w-52 py-1 text-sm" />
                           <button className="btn btn-dark min-h-9 px-3 text-sm">Viré</button>
                         </form>
                       )}
@@ -84,7 +84,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
                 ))}
                 {notRecorded.map((d) => (
                   <tr key={`${d.campaignId}-${d.vehicleId}`} className="border-t border-line-soft align-top text-muted">
-                    <td className="py-3"><strong className="text-asphalt">{d.provider}</strong><div>{d.providerEmail}</div></td>
+                    <td className="py-3"><strong className="text-ink">{d.provider}</strong><div>{d.providerEmail}</div></td>
                     <td className="py-3">{d.vehicle}<div>{d.brand} · {d.contractRef}</div></td>
                     <td className="py-3 tabular-nums">{d.days}/{d.daysInMonth}</td>
                     <td className="py-3 tabular-nums">{money(d.amountCents)}<div className="text-xs">sur {money(d.monthlyCents)}/mois</div></td>

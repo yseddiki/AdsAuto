@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Point d'entrée de l'application mobile Traccar Client (protocole OsmAnd).
- * Dans l'app : « Server URL » = https://adsmove.be/api/traccar/osmand ,
+ * Dans l'app : « Server URL » = https://adsauto.be/api/traccar/osmand ,
  * « Device identifier » = l'identifiant de suivi affiché dans l'espace prestataire.
  * Seuls les véhicules en mode « app » sont acceptés ici (les boîtiers passent par le serveur Traccar).
  */

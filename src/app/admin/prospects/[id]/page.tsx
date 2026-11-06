@@ -28,11 +28,11 @@ export default async function ProspectPage({ params, searchParams }: { params: P
   return (
     <>
       <div className="flex flex-col gap-3">
-        <Link href="/admin/prospects" className="text-sm font-semibold text-muted hover:text-asphalt">← Prospects</Link>
+        <Link href="/admin/prospects" className="text-sm font-semibold text-muted hover:text-ink">← Prospects</Link>
         <PageHead
           eyebrow={[p.sector, p.city, SOURCES[p.source as keyof typeof SOURCES]].filter(Boolean).join(" · ") || "Prospect"}
           title={p.company}
-          actions={<Link href={`/admin/propositions/nouvelle?prospect=${p.id}`} className="btn btn-signal font-bold" data-testid="prospect-new-proposal">Créer une proposition</Link>}
+          actions={<Link href={`/admin/propositions/nouvelle?prospect=${p.id}`} className="btn btn-primary font-bold" data-testid="prospect-new-proposal">Créer une proposition</Link>}
         />
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <Pill cls={PROSPECT_STATUS[p.status].cls} testId="prospect-status">{PROSPECT_STATUS[p.status].label}</Pill>
@@ -40,7 +40,7 @@ export default async function ProspectPage({ params, searchParams }: { params: P
           {p.phone && <a href={`tel:${p.phone}`} className="btn btn-dark min-h-9 px-3">Appeler {p.phone}</a>}
           {p.email && <a href={`mailto:${p.email}`} className="btn btn-outline-dark min-h-9 px-3">Écrire</a>}
           {p.website && <a href={p.website.startsWith("http") ? p.website : `https://${p.website}`} target="_blank" rel="noopener noreferrer" className="underline">Site web</a>}
-          {p.brand && <span className="text-route">Client : {p.brand.name}</span>}
+          {p.brand && <span className="text-ok">Client : {p.brand.name}</span>}
         </div>
       </div>
       <Flash ok={ok} err={err} />
@@ -53,7 +53,7 @@ export default async function ProspectPage({ params, searchParams }: { params: P
               <fieldset className="flex flex-wrap gap-2">
                 <legend className="sr-only">Type d&apos;échange</legend>
                 {(["appel", "email", "rdv", "note"] as const).map((k, i) => (
-                  <label key={k} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-line px-3.5 text-sm font-semibold has-[:checked]:border-asphalt has-[:checked]:bg-asphalt has-[:checked]:text-surface">
+                  <label key={k} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-line px-3.5 text-sm font-semibold has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-paper">
                     <input type="radio" name="kind" value={k} defaultChecked={i === 0} className="sr-only" />
                     {ACTIVITY_KINDS[k]}
                   </label>
@@ -78,9 +78,9 @@ export default async function ProspectPage({ params, searchParams }: { params: P
               <ol className="relative flex flex-col gap-4 border-l-2 border-line-soft pl-5">
                 {activities.map((a) => (
                   <li key={a.id} className="relative">
-                    <span aria-hidden className={`absolute top-1.5 -left-[27px] size-3 rounded-full border-2 border-raised ${a.kind === "proposition" ? "bg-signal" : a.kind === "statut" ? "bg-line" : "bg-asphalt"}`} />
+                    <span aria-hidden className={`absolute top-1.5 -left-[27px] size-3 rounded-full border-2 border-paper ${a.kind === "proposition" ? "bg-brand" : a.kind === "statut" ? "bg-line" : "bg-ink"}`} />
                     <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted">
-                      <strong className="text-asphalt">{ACTIVITY_KINDS[a.kind as keyof typeof ACTIVITY_KINDS] ?? a.kind}</strong>
+                      <strong className="text-ink">{ACTIVITY_KINDS[a.kind as keyof typeof ACTIVITY_KINDS] ?? a.kind}</strong>
                       {a.createdAt.toLocaleString("fr-BE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" })}
                     </div>
                     <p className="text-sm whitespace-pre-line">{a.body}</p>
@@ -96,13 +96,13 @@ export default async function ProspectPage({ params, searchParams }: { params: P
             <form action={setProspectStatus} className="flex flex-wrap gap-1.5">
               <input type="hidden" name="prospectId" value={p.id} />
               {PROSPECT_STATUSES.map((st) => (
-                <button key={st} name="status" value={st} aria-pressed={p.status === st} className={`rounded-full border px-3 py-1.5 text-xs font-bold ${p.status === st ? "border-asphalt bg-asphalt text-surface" : "border-line hover:border-asphalt"}`}>
+                <button key={st} name="status" value={st} aria-pressed={p.status === st} className={`rounded-full border px-3 py-1.5 text-xs font-bold ${p.status === st ? "border-ink bg-ink text-paper" : "border-line hover:border-ink"}`}>
                   {PROSPECT_STATUS[st].label}
                 </button>
               ))}
             </form>
             {p.nextAction && (
-              <p className="rounded-xl bg-surface p-3 text-sm">
+              <p className="rounded-lg bg-concrete p-3 text-sm">
                 <span className="text-muted">Prochaine action :</span> <strong>{p.nextAction}</strong>
                 {p.nextActionOn && <span className={p.nextActionOn < today ? "font-semibold text-danger" : "text-muted"}> · {dateFr(p.nextActionOn, { weekday: "short", day: "numeric", month: "short" })}</span>}
               </p>

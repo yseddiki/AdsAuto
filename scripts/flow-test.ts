@@ -53,7 +53,7 @@ ok("signé + payé → en préparation", c2?.status === "en-preparation", c2?.st
 
 // 3. Offre au prestataire démo → convention signée → véhicule rejoint la campagne
 const v = await db.query.vehicles.findFirst({ where: eq(s.vehicles.code, "V004") });
-const prov = await db.query.providers.findFirst({ where: eq(s.providers.email, "demo-prestataire@adsmove.be") });
+const prov = await db.query.providers.findFirst({ where: eq(s.providers.email, "demo-prestataire@adsauto.be") });
 await db.update(s.vehicles).set({ providerId: prov!.id, status: "disponible" }).where(eq(s.vehicles.id, v!.id));
 const [offer] = await db.insert(s.offers).values({ campaignId, vehicleId: v!.id, duration: "3 mois", area: "Bruxelles", objectivesSummary: "test", monthlyAmountCents: 12000 }).returning();
 const pc = await createProviderContract(offer!.id);

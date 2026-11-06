@@ -32,7 +32,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHead eyebrow="Vente" title="Prospects" actions={<a href="#nouveau" className="btn btn-signal font-bold">Ajouter un prospect</a>}>
+      <PageHead eyebrow="Vente" title="Prospects" actions={<a href="#nouveau" className="btn btn-primary font-bold">Ajouter un prospect</a>}>
         Les marques à démarcher : qui appeler aujourd&apos;hui, où en est chaque discussion, et la proposition à envoyer.
       </PageHead>
       <Flash ok={ok} err={err} />
@@ -43,9 +43,9 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
             const active = (filter ?? "") === t.key;
             const href = `/admin/prospects${t.key ? `?statut=${t.key}` : ""}`;
             return (
-              <Link key={t.key || "all"} href={href} aria-current={active ? "page" : undefined} className={`flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold whitespace-nowrap ${active ? "border-asphalt bg-asphalt text-surface" : "border-line bg-raised hover:border-asphalt"}`}>
+              <Link key={t.key || "all"} href={href} aria-current={active ? "page" : undefined} className={`flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold whitespace-nowrap ${active ? "border-ink bg-ink text-paper" : "border-line bg-paper hover:border-ink"}`}>
                 {t.label}
-                <span className={`tabular-nums ${active ? "text-signal" : "text-muted"}`}>{t.n}</span>
+                <span className={`tabular-nums ${active ? "text-paper" : "text-muted"}`}>{t.n}</span>
               </Link>
             );
           })}
@@ -89,7 +89,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
                       <td className="py-3"><Pill cls={PROSPECT_STATUS[p.status].cls}>{PROSPECT_STATUS[p.status].label}</Pill></td>
                       <td className="py-3">
                         {p.nextAction ?? "—"}
-                        {p.nextActionOn && <div className={late ? "font-semibold text-danger" : due ? "font-semibold text-signal-ink" : "text-muted"}>{late ? "En retard · " : due ? "Aujourd'hui · " : ""}{dateFr(p.nextActionOn, { day: "numeric", month: "short" })}</div>}
+                        {p.nextActionOn && <div className={late ? "font-semibold text-danger" : due ? "font-semibold text-brand" : "text-muted"}>{late ? "En retard · " : due ? "Aujourd'hui · " : ""}{dateFr(p.nextActionOn, { day: "numeric", month: "short" })}</div>}
                       </td>
                       <td className="py-3 tabular-nums">{p.budgetCents ? `${money(p.budgetCents)}/mois` : "—"}</td>
                       <td className="py-3">

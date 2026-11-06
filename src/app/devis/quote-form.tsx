@@ -13,7 +13,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       type="button"
       onClick={onClick}
       aria-pressed={on}
-      className={`min-h-11 rounded-full border px-[18px] text-[15px] font-semibold transition-colors ${on ? "border-asphalt bg-asphalt text-surface" : "border-line bg-raised text-asphalt hover:border-asphalt"}`}
+      className={`choice ${on ? "choice-on" : "choice-off"}`}
     >
       {children}
     </button>
@@ -22,9 +22,9 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 function Step({ n, title, children, error }: { n: number; title: string; children: React.ReactNode; error?: string }) {
   return (
-    <fieldset className="card flex flex-col gap-3.5 p-6">
-      <legend className="float-left mb-1 flex w-full items-center gap-3 font-display text-xl font-extrabold">
-        <span className="inline-flex size-8 items-center justify-center rounded-lg bg-signal text-base">{n}</span>
+    <fieldset className="flex flex-col gap-3.5 border-t border-ink pt-5 pb-3">
+      <legend className="float-left mb-1 flex w-full items-baseline gap-3 font-display text-2xl font-bold">
+        <span className="text-brand tabular-nums">{String(n).padStart(2, "0")}</span>
         {title}
       </legend>
       {children}
@@ -84,8 +84,8 @@ export function QuoteForm({ cities, vehicleId }: { cities: readonly string[]; ve
 
   if (status === "done") {
     return (
-      <div className="card flex flex-col items-start gap-4 p-10">
-        <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-route-soft text-route"><CheckIcon size={30} /></span>
+      <div className="flex flex-col items-start gap-4 rounded-[8px] border border-line p-8 sm:p-10">
+        <span className="inline-flex size-12 items-center justify-center rounded-[4px] bg-ok-soft text-ok"><CheckIcon size={28} /></span>
         <h2 className="h-display text-4xl">Demande envoyée.</h2>
         <p className="max-w-xl text-lg text-muted">
           Merci ! Vous recevez une confirmation par e-mail. Nous revenons vers vous sous 24 h avec une proposition de flotte, d&apos;objectifs et de prix, et le contrat à signer en ligne.
@@ -98,8 +98,8 @@ export function QuoteForm({ cities, vehicleId }: { cities: readonly string[]; ve
   const goalLabel = GOALS.find((g) => g.id === goal)?.label;
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-start gap-6">
-      <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
+    <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-start gap-x-12 gap-y-8">
+      <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-8">
         <Step n={1} title="Votre objectif" error={errors.goal}>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2.5">
             {GOALS.map((g) => (
@@ -108,7 +108,7 @@ export function QuoteForm({ cities, vehicleId }: { cities: readonly string[]; ve
                 type="button"
                 aria-pressed={goal === g.id}
                 onClick={() => setGoal(g.id)}
-                className={`flex flex-col gap-1 rounded-xl border-2 p-4 text-left ${goal === g.id ? "border-signal bg-signal-soft" : "border-line bg-raised hover:border-asphalt"}`}
+                className={`flex flex-col gap-1 rounded-[4px] border-2 p-4 text-left ${goal === g.id ? "border-brand bg-brand-soft" : "border-line bg-paper hover:border-ink"}`}
               >
                 <strong>{g.label}</strong>
                 <span className="text-sm text-muted">{g.hint}</span>
@@ -118,7 +118,7 @@ export function QuoteForm({ cities, vehicleId }: { cities: readonly string[]; ve
         </Step>
 
         <Step n={2} title="Vos zones" error={errors.cities}>
-          <span className="text-sm text-muted">Plusieurs choix possibles. Vous pourrez préciser des communes ou des trajets A → B ensuite.</span>
+          <span className="text-[15px] text-muted">Plusieurs choix possibles. Vous pourrez préciser des communes ou des trajets de A à B ensuite.</span>
           <div className="flex flex-wrap gap-2">
             {cities.map((c) => (
               <Chip key={c} on={selected.includes(c)} onClick={() => toggleCity(c)}>{c}</Chip>
@@ -131,9 +131,9 @@ export function QuoteForm({ cities, vehicleId }: { cities: readonly string[]; ve
             <div className="flex flex-col gap-2">
               <span className="text-sm font-semibold" id="count-label">Nombre de véhicules</span>
               <div className="flex items-center gap-2" role="group" aria-labelledby="count-label">
-                <button type="button" onClick={() => setCount((n) => Math.max(1, n - 1))} aria-label="Retirer un véhicule" className="size-11 rounded-[10px] border border-line bg-raised text-2xl">−</button>
-                <span className="min-w-14 text-center font-display text-[32px] font-black" aria-live="polite">{count}</span>
-                <button type="button" onClick={() => setCount((n) => Math.min(200, n + 1))} aria-label="Ajouter un véhicule" className="size-11 rounded-[10px] border border-line bg-raised text-2xl">+</button>
+                <button type="button" onClick={() => setCount((n) => Math.max(1, n - 1))} aria-label="Retirer un véhicule" className="size-11 rounded-[4px] border border-line bg-paper text-2xl hover:border-ink">−</button>
+                <span className="min-w-14 text-center font-display text-[32px] font-bold tabular-nums" aria-live="polite">{count}</span>
+                <button type="button" onClick={() => setCount((n) => Math.min(200, n + 1))} aria-label="Ajouter un véhicule" className="size-11 rounded-[4px] border border-line bg-paper text-2xl hover:border-ink">+</button>
               </div>
             </div>
             <div className="flex flex-col gap-2">
@@ -166,32 +166,32 @@ export function QuoteForm({ cities, vehicleId }: { cities: readonly string[]; ve
         </Step>
       </div>
 
-      <aside className="sticky top-6 flex min-w-0 flex-[1_1_340px] flex-col gap-[18px] rounded-[20px] bg-asphalt p-7 text-surface">
-        <h2 className="font-display text-[22px] font-extrabold">Votre campagne</h2>
+      <aside className="sticky top-6 flex min-w-0 flex-[1_1_340px] flex-col gap-[18px] rounded-[8px] bg-ink p-6 text-paper sm:p-7">
+        <h2 className="font-display text-2xl font-bold">Votre campagne</h2>
         <dl className="flex flex-col gap-3 text-[15px]">
           {[
             ["Objectif", goalLabel],
             ["Zones", selected.length ? selected.join(", ") : "À choisir"],
-            ["Flotte", `${count} · ${mix.toLowerCase()}`],
+            ["Flotte", `${count} véhicule${count > 1 ? "s" : ""}, ${mix.toLowerCase()}`],
             ["Durée", duration],
             ["Flocage", wrap],
             ...(vehicleId ? [["Véhicule repéré", vehicleId]] : []),
           ].map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-3 border-b border-[#2F333B] pb-3 last:border-0 last:pb-0">
+            <div key={k} className="flex justify-between gap-3 border-b border-ink-line pb-3 last:border-0 last:pb-0">
               <dt className="text-line">{k}</dt>
               <dd className="text-right font-bold">{v}</dd>
             </div>
           ))}
         </dl>
-        <div className="flex flex-col gap-2.5 rounded-[14px] bg-asphalt-2 p-4 text-sm">
-          <span className="font-bold text-signal">Toujours inclus</span>
+        <div className="flex flex-col gap-2.5 border-t border-ink-line pt-4 text-[15px]">
+          <span className="font-semibold">Toujours inclus</span>
           {INCLUDED.map((t) => (
-            <span key={t} className="flex gap-2"><CheckIcon className="shrink-0 text-route-bright" />{t}</span>
+            <span key={t} className="flex gap-2"><CheckIcon className="mt-0.5 shrink-0 text-paper" />{t}</span>
           ))}
         </div>
-        <div className="flex flex-col gap-0.5"><span className="text-[13px] text-line">Prix</span><span className="font-display text-[28px] leading-8 font-black text-signal">Sur devis</span><span className="text-sm text-line">Réponse sous 24 h</span></div>
-        {errors.form && <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-danger" role="alert">{errors.form}</p>}
-        <button type="submit" disabled={status === "sending"} className="btn btn-lg btn-signal font-bold disabled:opacity-60">
+        <div className="flex flex-col gap-0.5 border-t border-ink-line pt-4"><span className="text-[14px] text-line">Prix</span><span className="font-display text-[30px] leading-8 font-bold">Sur devis</span><span className="text-[14px] text-line">Réponse sous 24 h</span></div>
+        {errors.form && <p className="rounded-[4px] bg-danger-soft px-3 py-2 text-sm font-semibold text-danger" role="alert">{errors.form}</p>}
+        <button type="submit" disabled={status === "sending"} className="btn btn-lg btn-primary disabled:opacity-60">
           {status === "sending" ? "Envoi…" : "Envoyer ma demande"}
         </button>
         <span className="text-[13px] text-line">Ensuite : votre contrat avec les objectifs vous est envoyé pour signature électronique.</span>

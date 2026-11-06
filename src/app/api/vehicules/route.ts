@@ -104,7 +104,7 @@ export async function POST(req: Request) {
     }
     await db.update(s.vehicles).set({ photoKeys: keys }).where(eq(s.vehicles.code, created.code));
   }
-  const ops = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsmove.be";
+  const ops = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsauto.be";
   const lines = [`Code: ${created.code}`, ...Object.entries(data).map(([k, v]) => `${k}: ${v}`), `Photos: ${photos.length}`, `Prestataire: ${user.email}`];
   await sendEmail({
     to: ops,

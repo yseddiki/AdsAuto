@@ -29,7 +29,7 @@ export default async function NewProposalPage({ searchParams }: { searchParams: 
   return (
     <>
       <div className="flex flex-col gap-3">
-        <Link href="/admin/propositions" className="text-sm font-semibold text-muted hover:text-asphalt">← Propositions</Link>
+        <Link href="/admin/propositions" className="text-sm font-semibold text-muted hover:text-ink">← Propositions</Link>
         <PageHead eyebrow="Vente" title="Nouvelle proposition">
           La marque reçoit un lien vers une page à ses couleurs : flotte, zones, visibilité estimée et prix. Elle accepte en ligne, signe le contrat et paie au mois.
         </PageHead>

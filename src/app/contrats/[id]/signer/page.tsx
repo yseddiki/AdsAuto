@@ -32,7 +32,7 @@ export default async function SignerPage({ params }: { params: Promise<{ id: str
     return (
       <>
         <SiteHeader />
-        <main className="container-page py-16"><p className="rounded-xl bg-danger-soft p-4 font-semibold text-danger">{error}</p></main>
+        <main className="container-page py-16"><p className="rounded-lg bg-danger-soft p-4 font-semibold text-danger">{error}</p></main>
         <SiteFooter />
       </>
     );
@@ -43,12 +43,12 @@ export default async function SignerPage({ params }: { params: Promise<{ id: str
       <SiteHeader />
       <main className="container-page flex flex-wrap items-start gap-6 pt-10 pb-20">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-3">
-          <span className="eyebrow text-signal-ink">Contrat {c.reference}</span>
+          <span className="eyebrow text-brand">Contrat {c.reference}</span>
           <h1 className="h-display text-[clamp(28px,3.4vw,42px)] leading-[1.05]">Relisez et signez</h1>
-          <iframe src={`/contrats/${c.id}/pdf`} title={`Contrat ${c.reference}`} className="h-[70vh] min-h-[480px] w-full rounded-2xl border border-line bg-raised" />
-          <a href={`/contrats/${c.id}/pdf`} className="text-sm font-semibold text-signal-ink underline">Ouvrir le PDF dans un nouvel onglet</a>
+          <iframe src={`/contrats/${c.id}/pdf`} title={`Contrat ${c.reference}`} className="h-[70vh] min-h-[480px] w-full rounded-lg border border-line bg-paper" />
+          <a href={`/contrats/${c.id}/pdf`} className="text-sm font-semibold text-brand underline">Ouvrir le PDF dans un nouvel onglet</a>
         </div>
-        <div className="card sticky top-6 flex min-w-0 flex-[1_1_320px] flex-col gap-4 rounded-[20px] p-6">
+        <div className="card sticky top-6 flex min-w-0 flex-[1_1_320px] flex-col gap-4 rounded-lg p-6">
           <h2 className="font-display text-xl font-extrabold">Signature électronique</h2>
           <p className="text-sm text-muted">
             Votre signature est enregistrée avec la date, l&apos;heure et votre adresse IP, et un certificat est ajouté au PDF signé.

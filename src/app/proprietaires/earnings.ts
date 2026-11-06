@@ -6,7 +6,7 @@
  *
  * - La base rémunère la surface publicitaire (un camion offre jusqu'à 20 m², une camionnette ~8 m²).
  * - Le bonus kilométrique rémunère la visibilité : plus le véhicule roule, plus il est vu.
- * - Le facteur ville reflète la demande des annonceurs observée par Adsmove, pas un tarif contractuel.
+ * - Le facteur ville reflète la demande des annonceurs observée par Ads Auto, pas un tarif contractuel.
  *
  * Ce n'est PAS une offre : le montant réel est fixé, campagne par campagne, dans la convention signée.
  */

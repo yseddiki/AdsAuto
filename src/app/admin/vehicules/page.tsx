@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "Véhicules" };
 export const dynamic = "force-dynamic";
 
 const STATUS: Record<string, { label: string; cls: string }> = {
-  disponible: { label: "Disponible", cls: "bg-route-soft text-route" },
-  "en-campagne": { label: "En campagne", cls: "bg-signal-soft text-signal-ink" },
+  disponible: { label: "Disponible", cls: "bg-ok-soft text-ok" },
+  "en-campagne": { label: "En campagne", cls: "bg-brand-soft text-brand" },
   bientot: { label: "Bientôt libre", cls: "bg-line-soft text-muted" },
   "en-verification": { label: "À vérifier", cls: "bg-danger-soft text-danger" },
   refuse: { label: "Refusé", cls: "bg-line-soft text-muted" },
@@ -121,7 +121,7 @@ export default async function AdminVehicles() {
           <ul className="flex flex-col">
             {inCampaign.map(({ v }) => (
               <li key={v.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft py-3 text-sm">
-                <span><strong>{v.code}</strong> · {v.model} {v.plate ? `· ${v.plate}` : ""} <span className={v.gpsOnline ? "text-route" : "text-danger"}>{v.gpsOnline ? "● en ligne" : "● hors ligne"}</span></span>
+                <span><strong>{v.code}</strong> · {v.model} {v.plate ? `· ${v.plate}` : ""} <span className={v.gpsOnline ? "text-ok" : "text-danger"}>{v.gpsOnline ? "● en ligne" : "● hors ligne"}</span></span>
                 <GpsKeyForm vehicleId={v.id} hasKey={Boolean(v.gpsDeviceKeyHash)} />
               </li>
             ))}

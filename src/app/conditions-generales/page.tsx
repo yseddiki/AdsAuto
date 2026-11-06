@@ -275,7 +275,7 @@ export default function ConditionsGeneralesPage() {
       intro={
         <p>
           Les règles du jeu, pour les marques qui commandent une campagne et pour les propriétaires qui mettent leur véhicule à disposition. Questions&nbsp;:{" "}
-          <a href={`mailto:${COMPANY.email}`} className="font-semibold text-signal-ink underline underline-offset-2">{COMPANY.email}</a>.
+          <a href={`mailto:${COMPANY.email}`} className="font-semibold text-brand underline underline-offset-2">{COMPANY.email}</a>.
         </p>
       }
       sections={sections}

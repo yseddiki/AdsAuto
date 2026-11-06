@@ -21,8 +21,8 @@ type StepState = "done" | "current" | "todo";
 
 function StepRow({ n, title, state, children }: { n: number; title: string; state: StepState; children?: React.ReactNode }) {
   return (
-    <li className={`flex gap-4 rounded-2xl border p-5 ${state === "current" ? "border-signal bg-signal-soft" : "border-line bg-raised"}`}>
-      <span className={`inline-flex size-10 shrink-0 items-center justify-center rounded-xl font-display text-lg font-black ${state === "done" ? "bg-route text-white" : state === "current" ? "bg-signal" : "bg-line-soft text-muted"}`}>
+    <li className={`flex gap-4 rounded-lg border p-5 ${state === "current" ? "border-brand bg-brand-soft" : "border-line bg-paper"}`}>
+      <span className={`inline-flex size-10 shrink-0 items-center justify-center rounded-lg font-display text-lg font-extrabold ${state === "done" ? "bg-ok text-white" : state === "current" ? "bg-brand text-paper" : "bg-line-soft text-muted"}`}>
         {state === "done" ? <CheckIcon size={20} /> : n}
       </span>
       <div className="flex flex-1 flex-col gap-2">
@@ -72,13 +72,13 @@ export default async function CommandePage({ params, searchParams }: { params: P
       <main className="container-page flex flex-wrap items-start gap-8 pt-12 pb-24">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
           <div className="flex flex-col gap-2">
-            <span className="eyebrow text-signal-ink">Commande {camp.contractRef}</span>
+            <span className="eyebrow text-brand">Commande {camp.contractRef}</span>
             <h1 className="h-display text-[clamp(30px,3.6vw,46px)] leading-[1.05]">{live ? "Votre campagne roule." : signed && paid ? "Merci ! Nous préparons vos véhicules." : "Plus que quelques minutes."}</h1>
           </div>
 
-          {paiement === "annule" && <p className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">Paiement interrompu : vous pouvez le relancer ci-dessous.</p>}
+          {paiement === "annule" && <p className="rounded-lg bg-danger-soft p-3 text-sm font-semibold text-danger">Paiement interrompu : vous pouvez le relancer ci-dessous.</p>}
           {paiement === "virement" && (
-            <p className="rounded-xl bg-signal-soft p-3 text-sm text-signal-ink">Le paiement en ligne n&apos;est pas encore activé : nous vous envoyons la facture par e-mail, à régler par virement.</p>
+            <p className="rounded-lg bg-brand-soft p-3 text-sm text-brand">Le paiement en ligne n&apos;est pas encore activé : nous vous envoyons la facture par e-mail, à régler par virement.</p>
           )}
 
           <ol className="flex flex-col gap-3">
@@ -87,7 +87,7 @@ export default async function CommandePage({ params, searchParams }: { params: P
                 <div className="flex flex-wrap items-center gap-3">
                   {contract.status === "a-signer" && <Link href={`/contrats/${contract.id}/signer`} prefetch={false} className="btn btn-dark">Lire et signer</Link>}
                   {contract.status === "refuse" && <span className="font-semibold text-danger">Signature refusée. Contactez-nous à {COMPANY.email}.</span>}
-                  <a href={`/contrats/${contract.id}/pdf`} className="text-sm font-semibold text-signal-ink underline">{signed ? "Télécharger le contrat signé" : "Voir le contrat (PDF)"}</a>
+                  <a href={`/contrats/${contract.id}/pdf`} className="text-sm font-semibold text-brand underline">{signed ? "Télécharger le contrat signé" : "Voir le contrat (PDF)"}</a>
                   {signed && contract.signedAt && <span className="text-sm text-muted">Signé le {contract.signedAt.toLocaleDateString("fr-BE")}</span>}
                 </div>
               )}
@@ -96,7 +96,7 @@ export default async function CommandePage({ params, searchParams }: { params: P
               {signed && !paid && camp.status === "a-payer" && (
                 <form action={startPayment} className="flex flex-wrap items-center gap-3">
                   <input type="hidden" name="campaignId" value={camp.id} />
-                  <button className="btn btn-signal font-bold">
+                  <button className="btn btn-primary font-bold">
                     {STRIPE_CONFIGURED ? `Payer ${euro(t.monthlyTtc)} / mois` : DEMO_MODE ? "Payer (démonstration)" : "Recevoir la facture"}
                   </button>
                   <span className="text-sm text-muted">Carte, Bancontact ou domiciliation SEPA · résiliable à l&apos;échéance</span>
@@ -116,21 +116,21 @@ export default async function CommandePage({ params, searchParams }: { params: P
                 {fleet.length > 0 && (
                   <ul className="flex flex-col gap-2">
                     {fleet.map(({ l, v }) => (
-                      <li key={v.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-raised p-2.5">
+                      <li key={v.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-paper p-2.5">
                         <strong>{v.model}</strong>
                         <span className="text-muted">{v.city}</span>
                         <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${WRAP_STATUS[l.wrapStatus].cls}`}>{WRAP_STATUS[l.wrapStatus].label}</span>
                         {l.wrapStatus === "planifie" && l.wrapScheduledAt && <span className="text-muted">le {l.wrapScheduledAt.toLocaleDateString("fr-BE", { day: "numeric", month: "long", timeZone: "Europe/Brussels" })}</span>}
                         {l.wrapPhotoKeys.slice(0, 4).map((k) => (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <a key={k} href={`/fichiers/${k}`} target="_blank"><img src={`/fichiers/${k}`} alt={`Photo de pose, ${v.model}`} className="size-12 rounded-md object-cover" /></a>
+                          <a key={k} href={`/fichiers/${k}`} target="_blank"><img src={`/fichiers/${k}`} alt={`Photo de pose, ${v.model}`} className="size-12 rounded-[4px] object-cover" /></a>
                         ))}
                       </li>
                     ))}
                   </ul>
                 )}
                 {!live && signed && (
-                  <div className="flex flex-col gap-2 rounded-xl border border-line bg-raised p-3">
+                  <div className="flex flex-col gap-2 rounded-lg border border-line bg-paper p-3">
                     <strong>Vos visuels</strong>
                     {camp.artworkKeys.length > 0 ? (
                       <ul className="flex flex-wrap gap-2">
@@ -139,7 +139,7 @@ export default async function CommandePage({ params, searchParams }: { params: P
                     ) : (
                       <span className="text-muted">Logo vectoriel (AI, PDF, SVG en PDF) et visuel souhaité. Notre graphiste vous envoie une maquette à valider.</span>
                     )}
-                    {visuels === "ok" && <span role="status" className="font-semibold text-route">Fichiers bien reçus, merci !</span>}
+                    {visuels === "ok" && <span role="status" className="font-semibold text-ok">Fichiers bien reçus, merci !</span>}
                     {visuels && visuels !== "ok" && <span role="alert" className="font-semibold text-danger">{visuels}</span>}
                     <form action={uploadArtwork} className="flex flex-wrap items-center gap-2" data-testid="artwork-form">
                       <input type="hidden" name="campaignId" value={camp.id} />
@@ -157,7 +157,7 @@ export default async function CommandePage({ params, searchParams }: { params: P
           </ol>
         </div>
 
-        <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-3 rounded-[20px] bg-asphalt p-6 text-surface">
+        <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-3 rounded-lg bg-ink p-6 text-paper">
           <h2 className="font-display text-xl font-extrabold">{camp.brand.name}</h2>
           {[
             ["Formule", plan.name],

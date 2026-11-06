@@ -55,7 +55,7 @@ export function proposalEmail(p: ProposalLike, senderName: string): OutgoingEmai
     heroHtml: hero(p.title, `Proposition ${p.reference} pour ${p.company}`),
     bodyHtml: `<p style="margin:0 0 14px;">${esc(hello)}</p>
 <p style="margin:0 0 18px;white-space:pre-line;">${esc(intro)}</p>
-<div style="background:${C.surface};border-radius:12px;padding:16px;margin:0 0 20px;">${rowsTable(summary(p))}</div>
+<div style="background:${C.concrete};border-radius:12px;padding:16px;margin:0 0 20px;">${rowsTable(summary(p))}</div>
 <p style="margin:0 0 22px;">${button(proposalLink(p), "Voir la proposition")}</p>
 <p style="margin:0;color:${C.muted};font-size:13px;">Vous pouvez l'accepter en ligne : le contrat se signe électroniquement et le paiement se fait au mois. Valable jusqu'au ${esc(frDay(p.validUntil, { day: "numeric", month: "long", year: "numeric" }))}.</p>`,
     footer: `${esc(senderName)} · ${esc(COMPANY.name)} · ${esc(COMPANY.email)}<br>La pub qui roule. Chaque kilomètre prouvé.`,
@@ -63,7 +63,7 @@ export function proposalEmail(p: ProposalLike, senderName: string): OutgoingEmai
   return {
     to: p.email ?? "",
     replyTo: COMPANY.email,
-    subject: `${p.company} × Adsmove : votre proposition ${p.reference}`,
+    subject: `${p.company} × Ads Auto : votre proposition ${p.reference}`,
     html,
     text: `${hello}\n\n${intro}\n\n${summary(p).map(([k, v]) => `${k} : ${v}`).join("\n")}\n\nVoir la proposition : ${proposalLink(p)}\n\n${senderName} · ${COMPANY.name}`,
     category: "proposal",
@@ -75,7 +75,7 @@ export function proposalViewedInternalEmail(p: ProposalLike, to: string): Outgoi
     preheader: `${p.company} vient d'ouvrir la proposition.`,
     heroHtml: hero(`${p.company} a ouvert la proposition`, p.reference),
     bodyHtml: `<p style="margin:0 0 16px;">C'est le bon moment pour appeler${p.contactName ? ` ${esc(p.contactName)}` : ""}.</p>${rowsTable(summary(p))}<p style="margin:20px 0 0;">${button(adminLink("/admin/propositions"), "Ouvrir l'outil de vente", true)}</p>`,
-    footer: "Notification interne Adsmove.",
+    footer: "Notification interne Ads Auto.",
   });
   return { to, subject: `👀 ${p.company} consulte ${p.reference}`, html, text: `${p.company} a ouvert la proposition ${p.reference}.`, category: "proposal-internal" };
 }
@@ -85,7 +85,7 @@ export function proposalAcceptedInternalEmail(p: ProposalLike, signer: string, t
     preheader: `${p.company} accepte : contrat à signer puis paiement.`,
     heroHtml: hero(`${p.company} accepte la proposition`, p.reference),
     bodyHtml: `<p style="margin:0 0 16px;">${esc(signer)} a accepté. Le contrat est prêt à signer ; le paiement suit. Préparez les véhicules et le floqueur.</p>${rowsTable(summary(p))}<p style="margin:20px 0 0;">${button(adminLink("/admin/campagnes"), "Voir la campagne", true)}</p>`,
-    footer: "Notification interne Adsmove.",
+    footer: "Notification interne Ads Auto.",
   });
   return { to, subject: `✅ ${p.company} accepte ${p.reference}`, html, text: `${p.company} (${signer}) a accepté ${p.reference}.`, category: "proposal-internal" };
 }
@@ -95,7 +95,7 @@ export function proposalDeclinedInternalEmail(p: ProposalLike, to: string): Outg
     preheader: `${p.company} décline la proposition.`,
     heroHtml: hero(`${p.company} décline`, p.reference),
     bodyHtml: `<p style="margin:0 0 16px;">Raison indiquée : <strong>${esc(p.declineReason || "non précisée")}</strong></p>${rowsTable(summary(p))}`,
-    footer: "Notification interne Adsmove.",
+    footer: "Notification interne Ads Auto.",
   });
   return { to, subject: `${p.company} décline ${p.reference}`, html, text: `${p.company} décline ${p.reference}. Raison : ${p.declineReason || "non précisée"}`, category: "proposal-internal" };
 }
@@ -132,10 +132,10 @@ export function wrapJobEmail(j: WrapJob): OutgoingEmail {
   const html = layout({
     preheader: `Flocage ${j.brand} le ${when(j.scheduledAt)}.`,
     heroHtml: hero(`Flocage ${j.brand}`, `Fiche d'intervention · ${j.vehicle.code}`),
-    bodyHtml: `<p style="margin:0 0 16px;">Bonjour ${esc(j.wrapper.name)}, voici l'intervention confiée par Adsmove.</p>${rowsTable(rows)}
+    bodyHtml: `<p style="margin:0 0 16px;">Bonjour ${esc(j.wrapper.name)}, voici l'intervention confiée par Ads Auto.</p>${rowsTable(rows)}
 <p style="margin:20px 0 8px;">${button(link, "Ouvrir la fiche : visuels et validation")}</p>
 <p style="margin:0;color:${C.muted};font-size:13px;">Une fois la pose terminée, validez-la sur la fiche avec 2 à 4 photos du véhicule (côtés et arrière). C'est la preuve envoyée à la marque.</p>`,
-    footer: `Adsmove · ${esc(COMPANY.email)} · Ce lien est personnel : ne le transférez pas.`,
+    footer: `Ads Auto · ${esc(COMPANY.email)} · Ce lien est personnel : ne le transférez pas.`,
   });
   return {
     to: j.wrapper.email,
@@ -160,7 +160,7 @@ ${rowsTable([
 ])}
 <p style="margin:18px 0 0;">Pensez à venir avec un véhicule <strong>lavé et sec</strong> (la colle tient mal sur une carrosserie sale). Un empêchement ? Répondez à cet e-mail au plus tôt.</p>
 <p style="margin:20px 0 0;">${button(`${SITE_URL}/prestataire`, "Mon espace prestataire", true)}</p>`,
-    footer: "Adsmove · La pub qui roule. Chaque kilomètre prouvé.",
+    footer: "Ads Auto · La pub qui roule. Chaque kilomètre prouvé.",
   });
   return { to: j.owner.email, replyTo: COMPANY.email, subject: `Flocage ${j.brand} : rendez-vous ${when(j.scheduledAt)}`, html, text: `Rendez-vous flocage ${j.brand} : ${when(j.scheduledAt)}, ${j.address}. Floqueur : ${j.wrapper.name}.`, category: "wrap-appointment" };
 }
@@ -172,7 +172,7 @@ export function wrapDoneInternalEmail(j: { brand: string; campaignRef: string; v
     bodyHtml: `<p style="margin:0 0 16px;">${esc(j.wrapper)} a validé la pose avec ${j.photos} photo${j.photos > 1 ? "s" : ""}.</p>${
       j.allDone ? `<p style="margin:0 0 16px;"><strong>Tous les véhicules de la campagne sont floqués :</strong> vous pouvez la démarrer.</p>` : ""
     }<p style="margin:0;">${button(adminLink("/admin/campagnes"), "Ouvrir la campagne", true)}</p>`,
-    footer: "Notification interne Adsmove.",
+    footer: "Notification interne Ads Auto.",
   });
   return { to, subject: `Flocage posé : ${j.vehicle} · ${j.brand}`, html, text: `${j.wrapper} a posé le flocage ${j.brand} sur ${j.vehicle}.`, category: "wrap-internal" };
 }
@@ -184,7 +184,7 @@ export function campaignReadyInternalEmail(c: { brand: string; contractRef: stri
     bodyHtml: `<p style="margin:0 0 16px;">À faire : proposer la campagne à ${c.vehicleCount} véhicule${c.vehicleCount > 1 ? "s" : ""}, récupérer les visuels et planifier le floqueur${
       c.wrapDeadline ? ` avant le <strong>${esc(frDay(c.wrapDeadline, { day: "numeric", month: "long" }))}</strong>` : ""
     }.</p><p style="margin:0;">${button(adminLink("/admin/campagnes"), "Planifier", true)}</p>`,
-    footer: "Notification interne Adsmove.",
+    footer: "Notification interne Ads Auto.",
   });
   return { to, subject: `À planifier : ${c.brand} · ${c.contractRef}`, html, text: `${c.brand} a signé et payé ${c.contractRef}. Flocage à planifier.`, category: "campaign-internal" };
 }
@@ -196,7 +196,7 @@ export function campaignStartedEmail(c: { brand: string; contractRef: string; st
     bodyHtml: `<p style="margin:0 0 16px;">Les flocages sont posés et le suivi GPS est actif sur ${c.vehicles} véhicule${c.vehicles > 1 ? "s" : ""}. Campagne du ${esc(frDay(c.start, { day: "numeric", month: "long" }))} au ${esc(frDay(c.end, { day: "numeric", month: "long", year: "numeric" }))}.</p>
 <p style="margin:0 0 20px;">Suivez les kilomètres, les communes traversées et les objectifs en direct. Le premier rapport arrive lundi.</p>
 <p style="margin:0;">${button(`${SITE_URL}/marque`, "Ouvrir le tableau de bord")}</p>`,
-    footer: "Adsmove · La pub qui roule. Chaque kilomètre prouvé.",
+    footer: "Ads Auto · La pub qui roule. Chaque kilomètre prouvé.",
   });
   return { to, replyTo: COMPANY.email, subject: `${c.brand} : votre campagne a démarré`, html, text: `Votre campagne ${c.contractRef} a démarré. Tableau de bord : ${SITE_URL}/marque`, category: "campaign-started" };
 }
@@ -213,7 +213,7 @@ export function payoutPaidEmail(p: { name: string; email: string; month: string;
       ["Montant", euro(p.amountCents)],
       ...(p.ref ? ([["Communication", p.ref]] as [string, string][]) : []),
     ])}<p style="margin:16px 0 0;color:${C.muted};font-size:13px;">Le virement apparaît en général sous 1 à 2 jours ouvrables.</p>`,
-    footer: "Adsmove · La pub qui roule. Chaque kilomètre prouvé.",
+    footer: "Ads Auto · La pub qui roule. Chaque kilomètre prouvé.",
   });
-  return { to: p.email, replyTo: COMPANY.email, subject: `Versement Adsmove : ${euro(p.amountCents)} pour ${monthLabel}`, html, text: `${euro(p.amountCents)} versés pour ${monthLabel} (${p.brand}, ${p.vehicle}).`, category: "payout" };
+  return { to: p.email, replyTo: COMPANY.email, subject: `Versement Ads Auto : ${euro(p.amountCents)} pour ${monthLabel}`, html, text: `${euro(p.amountCents)} versés pour ${monthLabel} (${p.brand}, ${p.vehicle}).`, category: "payout" };
 }

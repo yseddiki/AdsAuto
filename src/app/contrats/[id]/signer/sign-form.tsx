@@ -16,11 +16,11 @@ export function SignForm({ contractId, signerName }: { contractId: string; signe
         <input name="name" required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="field font-display text-lg" />
       </label>
       <label className="flex items-start gap-2.5 text-sm">
-        <input type="checkbox" name="accept" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 size-5 accent-asphalt" />
+        <input type="checkbox" name="accept" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 size-5 accent-ink" />
         Je déclare avoir lu et j&apos;accepte le présent contrat.
       </label>
       {state?.error && <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-danger" role="alert">{state.error}</p>}
-      <button type="submit" disabled={pending} className="btn btn-lg btn-signal font-bold disabled:opacity-60">{pending ? "Signature…" : "Signer le contrat"}</button>
+      <button type="submit" disabled={pending} className="btn btn-lg btn-primary font-bold disabled:opacity-60">{pending ? "Signature…" : "Signer le contrat"}</button>
     </form>
   );
 }

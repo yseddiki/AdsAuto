@@ -20,7 +20,7 @@ export default async function ProposalsPage() {
 
   return (
     <>
-      <PageHead eyebrow="Vente" title="Propositions" actions={<Link href="/admin/propositions/nouvelle" className="btn btn-signal font-bold" data-testid="proposals-new">Créer une proposition</Link>}>
+      <PageHead eyebrow="Vente" title="Propositions" actions={<Link href="/admin/propositions/nouvelle" className="btn btn-primary font-bold" data-testid="proposals-new">Créer une proposition</Link>}>
         Chaque proposition est une page privée que la marque ouvre, accepte et signe en ligne. Vous voyez quand elle la consulte.
       </PageHead>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">

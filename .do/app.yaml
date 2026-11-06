@@ -46,10 +46,10 @@ services:
       http_path: /connexion
     envs:
       - key: NEXT_PUBLIC_SITE_URL
-        value: https://adsmove.be
+        value: https://adsauto.be
         scope: RUN_AND_BUILD_TIME
       - key: APP_BASE_URL
-        value: https://adsmove.be
+        value: https://adsauto.be
         scope: RUN_TIME
       # true : bandeau démo, données d'exemple chargées si la base est vide,
       # et connexion « démo » tant qu'Auth0 n'est pas configuré.
@@ -82,10 +82,10 @@ services:
         type: SECRET
         scope: RUN_TIME
       - key: SENDGRID_FROM_EMAIL
-        value: no-reply@adsmove.be
+        value: no-reply@adsauto.be
         scope: RUN_TIME
       - key: ADSMOVE_SALES_EMAIL
-        value: contact@adsmove.be
+        value: contact@adsauto.be
         scope: RUN_TIME
       - key: CRON_SECRET
         type: SECRET
@@ -167,7 +167,7 @@ services:
         scope: RUN_TIME
 
 domains:
-  - domain: adsmove.be
+  - domain: adsauto.be
     type: PRIMARY
-  - domain: www.adsmove.be
+  - domain: www.adsauto.be
     type: ALIAS

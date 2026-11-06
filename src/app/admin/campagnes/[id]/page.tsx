@@ -77,7 +77,7 @@ export default async function CampaignAdminPage({ params, searchParams }: { para
   return (
     <>
       <div className="flex flex-col gap-3">
-        <Link href="/admin/campagnes" className="text-sm font-semibold text-muted hover:text-asphalt">← Campagnes</Link>
+        <Link href="/admin/campagnes" className="text-sm font-semibold text-muted hover:text-ink">← Campagnes</Link>
         <PageHead eyebrow={`${c.contractRef} · ${plan?.name ?? "—"}`} title={c.brand.name} actions={
           <>
             {contract && <a href={`/contrats/${contract.id}/pdf`} className="btn btn-outline-dark">Contrat {signed ? "signé" : "(non signé)"}</a>}
@@ -96,8 +96,8 @@ export default async function CampaignAdminPage({ params, searchParams }: { para
           const done = stepDone[i];
           const current = !done && stepDone.slice(0, i).every(Boolean);
           return (
-            <li key={label} className={`flex items-center gap-2 rounded-xl border p-3 text-sm font-semibold ${done ? "border-route bg-route-soft text-route" : current ? "border-signal bg-signal-soft" : "border-line bg-raised text-muted"}`}>
-              <span aria-hidden className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-black ${done ? "bg-route text-white" : current ? "bg-signal text-asphalt" : "bg-line-soft"}`}>{done ? "✓" : i + 1}</span>
+            <li key={label} className={`flex items-center gap-2 rounded-lg border p-3 text-sm font-semibold ${done ? "border-ok bg-ok-soft text-ok" : current ? "border-brand bg-brand-soft" : "border-line bg-paper text-muted"}`}>
+              <span aria-hidden className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${done ? "bg-ok text-white" : current ? "bg-brand text-paper" : "bg-line-soft"}`}>{done ? "✓" : i + 1}</span>
               {label}
               <span className="sr-only">{done ? " (fait)" : current ? " (en cours)" : ""}</span>
             </li>
@@ -112,7 +112,7 @@ export default async function CampaignAdminPage({ params, searchParams }: { para
         {c.status === "en-preparation" && (
           <form action={adminStartCampaignAction}>
             <input type="hidden" name="campaignId" value={c.id} />
-            <button className="btn btn-signal font-bold disabled:opacity-50" disabled={!allPosed} data-testid="campaign-start" title={allPosed ? undefined : "Tous les véhicules doivent être floqués"}>Démarrer la campagne</button>
+            <button className="btn btn-primary font-bold disabled:opacity-50" disabled={!allPosed} data-testid="campaign-start" title={allPosed ? undefined : "Tous les véhicules doivent être floqués"}>Démarrer la campagne</button>
           </form>
         )}
         {c.status === "active" && (
@@ -124,7 +124,7 @@ export default async function CampaignAdminPage({ params, searchParams }: { para
         <div className="card flex flex-col gap-1 p-4"><span className="text-sm text-muted">Facturé à la marque</span><strong className="font-display text-2xl">{money(revenue)}<span className="text-sm font-semibold text-muted">/mois</span></strong></div>
         <div className="card flex flex-col gap-1 p-4"><span className="text-sm text-muted">Propriétaires</span><strong className="font-display text-2xl">{money(ownerCost)}<span className="text-sm font-semibold text-muted">/mois</span></strong></div>
         <div className="card flex flex-col gap-1 p-4"><span className="text-sm text-muted">Flocage (total)</span><strong className="font-display text-2xl">{money(wrapCost)}</strong></div>
-        <div className="flex flex-col gap-1 rounded-2xl bg-asphalt p-4 text-surface"><span className="text-sm text-line">Marge sur le contrat</span><strong className="font-display text-2xl" data-testid="campaign-margin">{money(marginTotal)}</strong><span className="text-xs text-muted-dark">{money(marginMonth)}/mois avant flocage</span></div>
+        <div className="flex flex-col gap-1 rounded-lg bg-ink p-4 text-paper"><span className="text-sm text-line">Marge sur le contrat</span><strong className="font-display text-2xl" data-testid="campaign-margin">{money(marginTotal)}</strong><span className="text-xs text-muted-dark">{money(marginMonth)}/mois avant flocage</span></div>
       </div>
 
       <Section title="Visuels de la marque" description="Envoyés par la marque depuis sa page de commande. Le floqueur y accède depuis sa fiche.">
@@ -148,7 +148,7 @@ export default async function CampaignAdminPage({ params, searchParams }: { para
               const ws = WRAP_STATUS[l.wrapStatus];
               const offer = offerOf(v.id);
               return (
-                <li key={v.id} className="flex flex-col gap-3 rounded-2xl border border-line p-4" data-testid={`wrap-${v.code}`}>
+                <li key={v.id} className="flex flex-col gap-3 rounded-lg border border-line p-4" data-testid={`wrap-${v.code}`}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex flex-col">
                       <strong>{v.code} · {v.model}{v.plate ? ` · ${v.plate}` : ""}</strong>

@@ -11,7 +11,7 @@ const INLINE: Record<string, string> = { jpg: "image/jpeg", png: "image/png", we
  * Fichiers privés d'une campagne :
  * - visuels/<campagne>/<fichier> : visuels envoyés par la marque ;
  * - flocage/<campagne>/<fichier> : photos de pose prises par le floqueur.
- * Accès : Adsmove (admin), la marque de la campagne, ou le floqueur muni du lien de sa fiche (?t=<jeton>).
+ * Accès : Ads Auto (admin), la marque de la campagne, ou le floqueur muni du lien de sa fiche (?t=<jeton>).
  */
 export async function GET(req: Request, { params }: { params: Promise<{ key: string[] }> }) {
   const { key } = await params;

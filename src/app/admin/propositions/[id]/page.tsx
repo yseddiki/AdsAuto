@@ -32,7 +32,7 @@ export default async function ProposalAdminPage({ params, searchParams }: { para
   return (
     <>
       <div className="flex flex-col gap-3">
-        <Link href="/admin/propositions" className="text-sm font-semibold text-muted hover:text-asphalt">← Propositions</Link>
+        <Link href="/admin/propositions" className="text-sm font-semibold text-muted hover:text-ink">← Propositions</Link>
         <PageHead eyebrow={p.reference} title={p.title} actions={<Link href={`/proposition/${p.token}`} target="_blank" className="btn btn-outline-dark" data-testid="proposal-preview">Voir la page client ↗</Link>}>
           {p.company}{p.contactName ? ` · ${p.contactName}` : ""}{p.email ? ` · ${p.email}` : ""}
         </PageHead>
@@ -47,14 +47,14 @@ export default async function ProposalAdminPage({ params, searchParams }: { para
 
       {open && (
         <Section title="Envoyer" description="Par e-mail depuis le site, ou copiez le lien pour WhatsApp, LinkedIn ou votre propre messagerie.">
-          <div className="flex flex-col gap-3 rounded-xl bg-surface p-3 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 rounded-lg bg-concrete p-3 sm:flex-row sm:items-center">
             <code className="min-w-0 flex-1 truncate text-sm" data-testid="proposal-link">{link}</code>
             <CopyButton text={link} testId="proposal-copy" />
           </div>
           <div className="flex flex-wrap gap-2">
             <form action={sendProposal}>
               <input type="hidden" name="proposalId" value={p.id} />
-              <button className="btn btn-signal font-bold" disabled={!p.email} data-testid="proposal-send">
+              <button className="btn btn-primary font-bold" disabled={!p.email} data-testid="proposal-send">
                 {p.sentAt ? "Renvoyer par e-mail" : "Envoyer par e-mail"}{p.email ? ` à ${p.email}` : ""}
               </button>
             </form>
@@ -70,7 +70,7 @@ export default async function ProposalAdminPage({ params, searchParams }: { para
             </form>
           </div>
           {!p.email && <p className="text-sm text-muted">Ajoutez l&apos;e-mail du contact sur la fiche prospect pour l&apos;envoi automatique.</p>}
-          {!emailEnabled && <p className="text-sm text-signal-ink">SendGrid n&apos;est pas configuré : l&apos;e-mail ne part pas réellement. Copiez le lien pour l&apos;envoyer vous-même.</p>}
+          {!emailEnabled && <p className="text-sm text-brand">SendGrid n&apos;est pas configuré : l&apos;e-mail ne part pas réellement. Copiez le lien pour l&apos;envoyer vous-même.</p>}
         </Section>
       )}
 
@@ -102,11 +102,11 @@ export default async function ProposalAdminPage({ params, searchParams }: { para
         </Section>
         <Section title="Visibilité estimée">
           <dl className="grid grid-cols-2 gap-4">
-            <div><dt className="text-sm text-muted">Km / mois</dt><dd className="font-display text-3xl font-black">~{reach.kmPerMonth.toLocaleString("fr-BE")}</dd></div>
-            <div><dt className="text-sm text-muted">Contacts / mois</dt><dd className="font-display text-3xl font-black">~{reach.contactsPerMonth.toLocaleString("fr-BE")}</dd></div>
+            <div><dt className="text-sm text-muted">Km / mois</dt><dd className="font-display text-3xl font-extrabold">~{reach.kmPerMonth.toLocaleString("fr-BE")}</dd></div>
+            <div><dt className="text-sm text-muted">Contacts / mois</dt><dd className="font-display text-3xl font-extrabold">~{reach.contactsPerMonth.toLocaleString("fr-BE")}</dd></div>
           </dl>
           <p className="text-sm text-muted">Véhicules montrés : {vehicles.length ? vehicles.map((v) => v.code).join(", ") : "aucun (choisis après signature)"}</p>
-          {p.message && <blockquote className="border-l-4 border-signal pl-3 text-sm whitespace-pre-line">{p.message}</blockquote>}
+          {p.message && <blockquote className="border-l-4 border-brand pl-3 text-sm whitespace-pre-line">{p.message}</blockquote>}
           {p.prospect && <Link href={`/admin/prospects/${p.prospect.id}`} className="text-sm font-semibold underline">Fiche prospect : {p.prospect.company}</Link>}
         </Section>
       </div>

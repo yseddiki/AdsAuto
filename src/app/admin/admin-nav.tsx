@@ -20,13 +20,13 @@ export function AdminNav({ items }: { items: NavItem[] }) {
                 href={it.href}
                 aria-current={active ? "page" : undefined}
                 data-testid={`admin-nav-${it.href.split("/").pop() || "admin"}`}
-                className={`flex min-h-11 items-center justify-between gap-3 rounded-[10px] px-3.5 text-[15px] font-semibold whitespace-nowrap transition-colors ${
-                  active ? "bg-asphalt text-surface" : "text-asphalt hover:bg-line-soft"
+                className={`flex min-h-11 items-center justify-between gap-3 rounded-[4px] px-3.5 text-[15px] font-semibold whitespace-nowrap transition-colors ${
+                  active ? "bg-ink text-paper" : "text-ink hover:bg-line-soft"
                 }`}
               >
                 {it.label}
                 {it.badge ? (
-                  <span className={`min-w-6 rounded-full px-1.5 text-center text-xs leading-5 font-bold ${active ? "bg-signal text-asphalt" : "bg-signal text-asphalt"}`}>{it.badge}</span>
+                  <span className={`min-w-6 rounded-full px-1.5 text-center text-xs leading-5 font-bold ${active ? "bg-brand text-paper" : "bg-brand text-paper"}`}>{it.badge}</span>
                 ) : null}
               </Link>
             </li>

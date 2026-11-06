@@ -1,5 +1,5 @@
 /**
- * Formules Adsmove. Toutes incluent un suivi GPS ; seule la source du suivi change.
+ * Formules Ads Auto. Toutes incluent un suivi GPS ; seule la source du suivi change.
  * Les prix (HTVA, par véhicule et par mois) se règlent par variables d'environnement.
  */
 
@@ -55,7 +55,7 @@ export const PLAN_LIST = [PLANS.essentiel, PLANS.pro];
 
 export const VAT_RATE = 0.21;
 export const MONTH_OPTIONS = [1, 3, 6, 12] as const;
-/** Délai de flocage auquel Adsmove s'engage, en jours après paiement. */
+/** Délai de flocage auquel Ads Auto s'engage, en jours après paiement. */
 export const WRAP_DELAY_DAYS = Number(process.env.WRAP_DELAY_DAYS ?? 21);
 
 export const euro = (cents: number) =>

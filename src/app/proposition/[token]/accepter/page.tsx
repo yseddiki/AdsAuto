@@ -33,22 +33,22 @@ export default async function AcceptPage({ params }: { params: Promise<{ token: 
     <>
       <SiteHeader />
       <main className="container-page grid grid-cols-1 items-start gap-8 pt-12 pb-24 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="card flex min-w-0 flex-col gap-6 rounded-[20px] p-6 sm:p-8">
+        <div className="card flex min-w-0 flex-col gap-6 rounded-lg p-6 sm:p-8">
           <div className="flex flex-col gap-2">
-            <Link href={`/proposition/${token}`} className="text-sm font-semibold text-muted hover:text-asphalt">← Revoir la proposition</Link>
+            <Link href={`/proposition/${token}`} className="text-sm font-semibold text-muted hover:text-ink">← Revoir la proposition</Link>
             <h1 className="h-display text-[clamp(30px,3.6vw,44px)] leading-[1.05]">Encore une minute.</h1>
             <p className="text-muted">Ces informations figurent sur votre contrat. Vous le relisez avant de signer.</p>
           </div>
           {user.role !== "marque" ? (
-            <p role="alert" className="rounded-xl bg-danger-soft p-4 text-sm font-semibold text-danger">
+            <p role="alert" className="rounded-lg bg-danger-soft p-4 text-sm font-semibold text-danger">
               Vous êtes connecté avec un compte {user.role}. Déconnectez-vous puis reconnectez-vous avec le compte de la marque pour accepter.
             </p>
           ) : (
             <AcceptForm token={token} initial={{ company: brand?.name && brand.name !== "" ? brand.name : p.company, vatNumber: brand?.vatNumber ?? "", address: brand?.address ?? "", signerName: p.contactName ?? user.name ?? "" }} />
           )}
         </div>
-        <aside className="flex flex-col gap-3 rounded-[20px] bg-asphalt p-6 text-surface">
-          <span className="eyebrow text-signal">{p.reference}</span>
+        <aside className="flex flex-col gap-3 rounded-lg bg-ink p-6 text-paper">
+          <span className="eyebrow text-paper">{p.reference}</span>
           <h2 className="font-display text-xl font-extrabold">{p.title}</h2>
           {[
             ["Formule", PLANS[p.plan].name],
@@ -57,7 +57,7 @@ export default async function AcceptPage({ params }: { params: Promise<{ token: 
             ["Durée", `${p.months} mois`],
             ["Par mois", `${euro(t.monthlyHt)} HTVA`],
           ].map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-3 border-b border-asphalt-2 pb-2.5 text-sm">
+            <div key={k} className="flex justify-between gap-3 border-b border-ink-2 pb-2.5 text-sm">
               <span className="text-line">{k}</span>
               <span className="text-right font-bold">{v}</span>
             </div>

@@ -38,7 +38,7 @@ export async function createCampaignCheckout(o: {
           currency: "eur",
           unit_amount: o.unitAmountCents,
           recurring: { interval: "month" },
-          product_data: { name: `Adsmove ${o.planName} - véhicule floqué`, description: `Campagne ${o.contractRef}, ${o.months} mois` },
+          product_data: { name: `Ads Auto ${o.planName} - véhicule floqué`, description: `Campagne ${o.contractRef}, ${o.months} mois` },
         },
         ...(taxRate ? { tax_rates: [taxRate] } : {}),
       },

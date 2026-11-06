@@ -23,7 +23,7 @@ function parsePoints(body: unknown): GpsPoint[] | null {
 }
 
 /**
- * Réception directe des positions d'un boîtier (format JSON Adsmove).
+ * Réception directe des positions d'un boîtier (format JSON Ads Auto).
  *   POST /api/gps   Authorization: Bearer <clé du boîtier>
  *   { "positions": [{ "lat": 50.84, "lng": 4.35, "speedKmh": 32, "recordedAt": "2026-10-12T08:15:00Z" }] }
  */

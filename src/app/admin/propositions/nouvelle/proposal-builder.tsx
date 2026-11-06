@@ -69,7 +69,7 @@ export function ProposalBuilder(props: {
   return (
     <form action={action} className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]" data-testid="proposal-builder">
       <div className="flex min-w-0 flex-col gap-6">
-        {state?.errors?.form && <p role="alert" className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{state.errors.form}</p>}
+        {state?.errors?.form && <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm font-semibold text-danger">{state.errors.form}</p>}
 
         <fieldset className="card flex flex-col gap-4 p-5 sm:p-6">
           <legend className="sr-only">Client</legend>
@@ -95,7 +95,7 @@ export function ProposalBuilder(props: {
           <h2 className="font-display text-xl font-extrabold">2 · L&apos;offre</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Formule">
             {props.plans.map((p) => (
-              <label key={p.id} className={`flex cursor-pointer flex-col gap-1 rounded-xl border-2 p-4 transition-colors ${plan === p.id ? "border-signal bg-signal-soft" : "border-line hover:border-asphalt"}`}>
+              <label key={p.id} className={`flex cursor-pointer flex-col gap-1 rounded-lg border-2 p-4 transition-colors ${plan === p.id ? "border-brand bg-brand-soft" : "border-line hover:border-ink"}`}>
                 <input type="radio" name="plan" value={p.id} checked={plan === p.id} onChange={() => choosePlan(p.id)} className="sr-only" />
                 <span className="flex items-baseline justify-between gap-2"><strong>{p.name}</strong><span className="text-sm text-muted">tarif {eur(p.priceCents)}</span></span>
                 <span className="text-sm text-muted">{p.tagline}</span>
@@ -130,7 +130,7 @@ export function ProposalBuilder(props: {
                 data-testid="builder-price"
                 aria-describedby="price-hint"
               />
-              <span id="price-hint" className={`text-xs font-normal ${discount > 0 ? "text-signal-ink" : discount < 0 ? "text-route" : "text-muted"}`}>
+              <span id="price-hint" className={`text-xs font-normal ${discount > 0 ? "text-brand" : discount < 0 ? "text-ok" : "text-muted"}`}>
                 {discount > 0 ? `Remise de ${discount} % sur le tarif` : discount < 0 ? `${-discount} % au-dessus du tarif` : "Tarif public"}
               </span>
               {err("price")}
@@ -140,7 +140,7 @@ export function ProposalBuilder(props: {
             <legend className="mb-1 text-sm font-semibold">Zones</legend>
             <div className="flex flex-wrap gap-2">
               {props.cities.map((c) => (
-                <label key={c} className={`flex min-h-10 cursor-pointer items-center rounded-full border px-3.5 text-sm font-semibold ${cities.includes(c) ? "border-asphalt bg-asphalt text-surface" : "border-line hover:border-asphalt"}`}>
+                <label key={c} className={`flex min-h-10 cursor-pointer items-center rounded-full border px-3.5 text-sm font-semibold ${cities.includes(c) ? "border-ink bg-ink text-paper" : "border-line hover:border-ink"}`}>
                   <input type="checkbox" name="cities" value={c} checked={cities.includes(c)} onChange={() => toggleCity(c)} className="sr-only" />
                   {c}
                 </label>
@@ -164,15 +164,15 @@ export function ProposalBuilder(props: {
           <p className="text-sm text-muted">Montrer de vrais véhicules rend la proposition concrète. Les autres seront choisis après signature.</p>
           {err("vehicles")}
           {candidates.length === 0 ? (
-            <p className="rounded-xl bg-surface p-3 text-sm text-muted">Aucun véhicule disponible dans ces zones pour l&apos;instant.</p>
+            <p className="rounded-lg bg-concrete p-3 text-sm text-muted">Aucun véhicule disponible dans ces zones pour l&apos;instant.</p>
           ) : (
             <ul className="grid max-h-[420px] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
               {candidates.map((v) => {
                 const on = picked.includes(v.code);
                 return (
                   <li key={v.code}>
-                    <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${on ? "border-asphalt bg-line-soft" : "border-line hover:border-asphalt"}`}>
-                      <input type="checkbox" name="vehicles" value={v.code} checked={on} onChange={() => toggleVehicle(v.code)} className="mt-0.5 size-4 accent-[#15171c]" />
+                    <label className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${on ? "border-ink bg-line-soft" : "border-line hover:border-ink"}`}>
+                      <input type="checkbox" name="vehicles" value={v.code} checked={on} onChange={() => toggleVehicle(v.code)} className="mt-0.5 size-4 accent-[#16181D]" />
                       <span className="flex flex-col">
                         <strong>{v.code} · {v.model}</strong>
                         <span className="text-muted">{v.city} · ~{nf.format(v.kmPerWeek)} km/sem. · {v.surfaceM2} m² · {v.owner}</span>
@@ -204,22 +204,22 @@ export function ProposalBuilder(props: {
       </div>
 
       <aside className="flex flex-col gap-4 xl:sticky xl:top-6" aria-label="Récapitulatif">
-        <div className="flex flex-col gap-3 rounded-[20px] bg-asphalt p-6 text-surface" data-testid="builder-summary">
-          <span className="eyebrow text-signal">Récapitulatif</span>
+        <div className="flex flex-col gap-3 rounded-lg bg-ink p-6 text-paper" data-testid="builder-summary">
+          <span className="eyebrow text-paper">Récapitulatif</span>
           <div className="flex items-baseline gap-2">
-            <span className="font-display text-[44px] leading-none font-black tracking-[-0.03em]" data-testid="builder-monthly">{eur(monthlyHt)}</span>
+            <span className="font-display text-[44px] leading-none font-extrabold tracking-[-0.03em]" data-testid="builder-monthly">{eur(monthlyHt)}</span>
             <span className="text-line">HTVA / mois</span>
           </div>
           <span className="text-sm text-line">{eur(Math.round(monthlyHt * (1 + props.vatRate)))} TVAC · {eur(monthlyHt * months)} HTVA sur {months} mois</span>
-          <dl className="mt-2 grid grid-cols-2 gap-3 border-t border-asphalt-2 pt-4 text-sm">
-            <div><dt className="text-muted-dark">Km / mois</dt><dd className="font-display text-xl font-black">~{nf.format(kmMonth)}</dd></div>
-            <div><dt className="text-muted-dark">Contacts / mois</dt><dd className="font-display text-xl font-black">~{nf.format(kmMonth * props.contactsPerKm)}</dd></div>
-            <div><dt className="text-muted-dark">Coût / 1 000 contacts</dt><dd className="font-display text-xl font-black">{kmMonth ? eur(Math.round((monthlyHt / (kmMonth * props.contactsPerKm)) * 1000)) : "—"}</dd></div>
+          <dl className="mt-2 grid grid-cols-2 gap-3 border-t border-ink-2 pt-4 text-sm">
+            <div><dt className="text-muted-dark">Km / mois</dt><dd className="font-display text-xl font-extrabold">~{nf.format(kmMonth)}</dd></div>
+            <div><dt className="text-muted-dark">Contacts / mois</dt><dd className="font-display text-xl font-extrabold">~{nf.format(kmMonth * props.contactsPerKm)}</dd></div>
+            <div><dt className="text-muted-dark">Coût / 1 000 contacts</dt><dd className="font-display text-xl font-extrabold">{kmMonth ? eur(Math.round((monthlyHt / (kmMonth * props.contactsPerKm)) * 1000)) : "—"}</dd></div>
             <div><dt className="text-muted-dark">Zones</dt><dd className="font-semibold">{cities.join(", ") || "—"}</dd></div>
           </dl>
           <p className="text-xs text-muted-dark">Estimation : {props.contactsPerKm} personnes exposées par km en ville, {picked.length ? "km habituels des véhicules choisis" : "450 km/semaine par véhicule"}.</p>
         </div>
-        <button type="submit" disabled={pending} className="btn btn-lg btn-signal font-bold disabled:opacity-60" data-testid="builder-save">
+        <button type="submit" disabled={pending} className="btn btn-lg btn-primary font-bold disabled:opacity-60" data-testid="builder-save">
           {pending ? "Enregistrement…" : "Enregistrer et voir l'aperçu"}
         </button>
         <p className="text-center text-xs text-muted">Rien n&apos;est envoyé à ce stade : vous relisez la page client avant l&apos;envoi.</p>

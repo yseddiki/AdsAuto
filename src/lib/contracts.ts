@@ -136,7 +136,7 @@ export async function startDocusignSigning(c: Contract): Promise<string | null> 
     envelopeId = await docusign.createEnvelope({
       pdf,
       fileName: `${c.reference}.pdf`,
-      subject: `Adsmove : contrat ${c.reference} à signer`,
+      subject: `Ads Auto : contrat ${c.reference} à signer`,
       signerName: c.signerName,
       signerEmail: c.signerEmail,
       clientUserId: c.id,
@@ -223,12 +223,12 @@ async function markSigned(contractId: string, v: { signedPdfKey: string; signedA
 
 /* ---------------- Paiement ---------------- */
 
-/** Signé et payé : prévenir Adsmove qu'il faut proposer les véhicules et planifier le floqueur. */
+/** Signé et payé : prévenir Ads Auto qu'il faut proposer les véhicules et planifier le floqueur. */
 async function notifyReadyForWrap(campaignId: string) {
   const db = await getDb();
   const c = await db.query.campaigns.findFirst({ where: eq(s.campaigns.id, campaignId), with: { brand: true } });
   if (!c) return;
-  const to = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsmove.be";
+  const to = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsauto.be";
   await sendEmail(campaignReadyInternalEmail({ brand: c.brand.name, contractRef: c.contractRef, vehicleCount: c.vehicleCount, wrapDeadline: c.wrapDeadline }, to));
 }
 

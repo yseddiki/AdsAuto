@@ -1,8 +1,8 @@
-# Adsmove
+# Ads Auto
 
 La pub qui roule. Chaque kilomètre prouvé.
 
-Adsmove relie des **prestataires** (artisans, livreurs, agences de déménagement) qui roulent tous les jours en camionnette, et des **marques** qui veulent être vues dans la rue. Les véhicules sont floqués et équipés d'un GPS ; les objectifs de chaque contrat (zones, trajets A → B, kilomètres) sont suivis automatiquement.
+Ads Auto relie des **prestataires** (artisans, livreurs, agences de déménagement) qui roulent tous les jours en camionnette, et des **marques** qui veulent être vues dans la rue. Les véhicules sont floqués et équipés d'un GPS ; les objectifs de chaque contrat (zones, trajets A → B, kilomètres) sont suivis automatiquement.
 
 ## Pages
 
@@ -23,7 +23,7 @@ Adsmove relie des **prestataires** (artisans, livreurs, agences de déménagemen
 | `/marque` | marque | Tableau de bord : KPI de la semaine, carte des véhicules, objectifs du contrat, km/jour, contrat |
 | `/marque/rapport` | marque | Dernier rapport hebdomadaire (même contenu que l'e-mail du lundi) |
 | `/prestataire` | prestataire | Objectifs du jour, rendez-vous de flocage, véhicules avec suivi GPS par téléphone (Traccar Client) et carte du jour, campagne proposée → convention à signer, conventions signées, paiements reçus, ajout de véhicule avec photos |
-| `/admin` | admin | Back-office Adsmove (voir ci-dessous) |
+| `/admin` | admin | Back-office Ads Auto (voir ci-dessous) |
 | `/apercu-emails/{prestataire,marque,objectif-atteint}` | mode démo | Aperçu des e-mails sur les données d'exemple |
 
 ## Mise en route de l'infrastructure
@@ -35,7 +35,7 @@ Voir **[INFRA.md](INFRA.md)** : DigitalOcean (app, PostgreSQL, Spaces), domaine 
 1. La marque choisit sa formule et ses zones sur `/commander` → une campagne « à signer » et son contrat PDF sont créés.
 2. Signature : DocuSign (intégré au site) si configuré, sinon signature électronique simple (nom saisi + case, certificat avec date, IP et empreinte du document ajouté au PDF).
 3. Paiement : abonnement mensuel Stripe (carte, Bancontact, SEPA) limité à la durée du contrat. Webhook `/api/stripe/webhook`.
-4. Adsmove propose la campagne aux prestataires depuis l'admin ; chacun accepte et signe sa convention, son véhicule rejoint la campagne.
+4. Ads Auto propose la campagne aux prestataires depuis l'admin ; chacun accepte et signe sa convention, son véhicule rejoint la campagne.
 5. Flocage posé → l'admin démarre la campagne ; le suivi GPS alimente le tableau de bord et les rapports.
 
 ## Données (Postgres + Drizzle)
@@ -54,8 +54,8 @@ Schéma : `src/lib/db/schema.ts` — utilisateurs, marques, prestataires, véhic
 - Tant qu'Auth0 n'est pas configuré **et** que le mode démo est actif, `/connexion` propose deux comptes de démonstration (marque, prestataire). Ils disparaissent dès que les clés Auth0 sont renseignées.
 
 Configuration Auth0 : créer une application **Regular Web Application**, puis
-- Allowed Callback URLs : `https://adsmove.be/auth/callback` (et `http://localhost:3000/auth/callback`)
-- Allowed Logout URLs : `https://adsmove.be` (et `http://localhost:3000`)
+- Allowed Callback URLs : `https://adsauto.be/auth/callback` (et `http://localhost:3000/auth/callback`)
+- Allowed Logout URLs : `https://adsauto.be` (et `http://localhost:3000`)
 - Renseigner `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_SECRET` (`openssl rand -hex 32`), `APP_BASE_URL`.
 
 ## GPS
@@ -67,7 +67,7 @@ Trois entrées, une seule logique de traitement (`src/lib/gps.ts`) :
 - **API directe** avec une clé générée dans `/admin` :
 
 ```bash
-curl -X POST https://adsmove.be/api/gps \
+curl -X POST https://adsauto.be/api/gps \
   -H "Authorization: Bearer gps_xxx" -H "content-type: application/json" \
   -d '{"positions":[{"lat":50.846,"lng":4.352,"speedKmh":32,"recordedAt":"2026-10-12T08:15:00Z"}]}'
 ```
@@ -102,15 +102,15 @@ Stack : Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · D
 
 1. Créer l'app depuis ce dépôt : `doctl apps create --spec .do/app.yaml` (ou panneau DigitalOcean → Create App → GitHub `yseddiki/AdsAuto`, branche `main`, puis importer la spec). La spec crée la base Postgres, le job de migration et le service web. Chaque push sur `main` redéploie.
 2. App → Settings → Environment variables : renseigner les secrets `SENDGRID_API_KEY`, `CRON_SECRET`, et pour Auth0 `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_SECRET`.
-3. **Domaine (Infomaniak)** : DigitalOcean → Settings → Domains → `adsmove.be` ; chez Infomaniak (Zone DNS), créer les enregistrements indiqués (CNAME `www` → `<app>.ondigitalocean.app`, ALIAS/ANAME pour la racine, ou déléguer les DNS à DigitalOcean).
-4. **SendGrid** : authentifier le domaine `adsmove.be` (Sender Authentication) et ajouter les CNAME chez Infomaniak.
-5. **GitHub** → Settings → Secrets and variables → Actions : variable `APP_URL` (`https://adsmove.be`) et secret `CRON_SECRET` (même valeur que sur DigitalOcean).
+3. **Domaine (Infomaniak)** : DigitalOcean → Settings → Domains → `adsauto.be` ; chez Infomaniak (Zone DNS), créer les enregistrements indiqués (CNAME `www` → `<app>.ondigitalocean.app`, ALIAS/ANAME pour la racine, ou déléguer les DNS à DigitalOcean).
+4. **SendGrid** : authentifier le domaine `adsauto.be` (Sender Authentication) et ajouter les CNAME chez Infomaniak.
+5. **GitHub** → Settings → Secrets and variables → Actions : variable `APP_URL` (`https://adsauto.be`) et secret `CRON_SECRET` (même valeur que sur DigitalOcean).
 
 La carte utilise les tuiles OpenStreetMap ; pour du trafic réel, prendre un fournisseur (MapTiler, Stadia…) via `NEXT_PUBLIC_MAP_TILES_URL`.
 
 ## Back-office (`/admin`) : l'outil de vente et d'exploitation
 
-Le modèle : Adsmove prospecte les marques, place les véhicules des propriétaires, envoie le floqueur et paie les propriétaires chaque mois.
+Le modèle : Ads Auto prospecte les marques, place les véhicules des propriétaires, envoie le floqueur et paie les propriétaires chaque mois.
 
 | Page | Sert à |
 | --- | --- |
@@ -123,7 +123,7 @@ Le modèle : Adsmove prospecte les marques, place les véhicules des propriétai
 | **Versements** | Montant dû à chaque propriétaire pour le mois (prorata des jours floqués), « viré » → e-mail au propriétaire |
 | **Demandes de devis** | Demandes du site, à suivre comme prospects |
 
-En mode démo, `/connexion` propose aussi « Entrer comme Adsmove (admin, démo) ».
+En mode démo, `/connexion` propose aussi « Entrer comme Ads Auto (admin, démo) ».
 
 **Objectifs géographiques** (`src/lib/zones.ts`) : chaque position GPS reçue met à jour les objectifs « passages » (entrées dans la zone, avec une marge contre le bruit GPS), « stationnement » (minutes à l'arrêt dans la zone) et « trajet A → B » (arrivée en B moins de 4 h après un passage en A).
 
@@ -141,4 +141,4 @@ En mode démo, `/connexion` propose aussi « Entrer comme Adsmove (admin, démo)
 - [ ] Purge automatique des positions GPS après 13 mois (annoncée dans la politique de confidentialité)
 - [ ] Faire relire les modèles de contrat (`src/lib/contract-pdf.ts`) par un juriste
 - [ ] Retirer les données de démonstration avant les premiers vrais clients
-- [ ] Metricool : marque Adsmove pour publier les campagnes sur les réseaux
+- [ ] Metricool : marque Ads Auto pour publier les campagnes sur les réseaux

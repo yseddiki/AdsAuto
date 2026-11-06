@@ -309,7 +309,7 @@ export const quoteRequests = pgTable("quote_requests", {
   createdAt: createdAt(),
 });
 
-/** Marque prospectée par Adsmove (CRM). */
+/** Marque prospectée par Ads Auto (CRM). */
 export const prospects = pgTable(
   "prospects",
   {

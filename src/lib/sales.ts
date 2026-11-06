@@ -10,18 +10,18 @@ import { proposalAcceptedInternalEmail, proposalDeclinedInternalEmail, proposalV
 import type { CurrentUser } from "./auth";
 
 /**
- * Outil de vente Adsmove : prospects (CRM), propositions commerciales envoyées par lien,
+ * Outil de vente Ads Auto : prospects (CRM), propositions commerciales envoyées par lien,
  * acceptation par la marque → campagne + contrat → signature → paiement (parcours de commande habituel).
  */
 
-export const SALES_INBOX = process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsmove.be";
+export const SALES_INBOX = process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsauto.be";
 
 export const PROSPECT_STATUS = {
-  "a-contacter": { label: "À contacter", cls: "bg-line-soft text-asphalt" },
-  contacte: { label: "Contacté", cls: "bg-sky text-asphalt" },
-  rdv: { label: "Rendez-vous", cls: "bg-signal-soft text-signal-ink" },
-  proposition: { label: "Proposition envoyée", cls: "bg-signal text-asphalt" },
-  gagne: { label: "Gagné", cls: "bg-route-soft text-route" },
+  "a-contacter": { label: "À contacter", cls: "bg-line-soft text-ink" },
+  contacte: { label: "Contacté", cls: "bg-band-soft text-ink" },
+  rdv: { label: "Rendez-vous", cls: "bg-brand-soft text-brand" },
+  proposition: { label: "Proposition envoyée", cls: "bg-brand text-paper" },
+  gagne: { label: "Gagné", cls: "bg-ok-soft text-ok" },
   perdu: { label: "Perdu", cls: "bg-danger-soft text-danger" },
 } as const;
 export type ProspectStatus = keyof typeof PROSPECT_STATUS;
@@ -29,9 +29,9 @@ export const PROSPECT_STATUSES = Object.keys(PROSPECT_STATUS) as ProspectStatus[
 
 export const PROPOSAL_STATUS = {
   brouillon: { label: "Brouillon", cls: "bg-line-soft text-muted" },
-  envoyee: { label: "Envoyée", cls: "bg-sky text-asphalt" },
-  vue: { label: "Consultée", cls: "bg-signal-soft text-signal-ink" },
-  acceptee: { label: "Acceptée", cls: "bg-route-soft text-route" },
+  envoyee: { label: "Envoyée", cls: "bg-band-soft text-ink" },
+  vue: { label: "Consultée", cls: "bg-brand-soft text-brand" },
+  acceptee: { label: "Acceptée", cls: "bg-ok-soft text-ok" },
   refusee: { label: "Refusée", cls: "bg-danger-soft text-danger" },
   expiree: { label: "Expirée", cls: "bg-line-soft text-muted" },
 } as const;
@@ -112,7 +112,7 @@ export async function getProposalByToken(token: string) {
   return (await db.query.proposals.findFirst({ where: eq(s.proposals.token, token) })) ?? null;
 }
 
-/** Première ouverture par le client : statut « consultée » et notification à Adsmove (une seule fois). */
+/** Première ouverture par le client : statut « consultée » et notification à Ads Auto (une seule fois). */
 export async function recordProposalView(p: Proposal) {
   const db = await getDb();
   const [row] = await db
@@ -126,7 +126,7 @@ export async function recordProposalView(p: Proposal) {
   }
 }
 
-/** Véhicules mis en avant dans la proposition (codes choisis par Adsmove). */
+/** Véhicules mis en avant dans la proposition (codes choisis par Ads Auto). */
 export async function proposalVehicles(codes: string[]) {
   if (!codes.length) return [];
   const db = await getDb();

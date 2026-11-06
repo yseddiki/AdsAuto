@@ -76,10 +76,10 @@ export default async function WrappingPage({ searchParams }: { searchParams: Pro
         ) : (
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {wrappers.map((w) => (
-              <li key={w.id} className={`flex flex-col gap-2 rounded-2xl border p-4 ${w.active ? "border-line" : "border-dashed border-line opacity-60"}`}>
+              <li key={w.id} className={`flex flex-col gap-2 rounded-lg border p-4 ${w.active ? "border-line" : "border-dashed border-line opacity-60"}`}>
                 <div className="flex items-start justify-between gap-2">
                   <span className="flex flex-col"><strong>{w.name}</strong>{w.company && <span className="text-sm text-muted">{w.company}</span>}</span>
-                  <Pill cls={w.active ? "bg-route-soft text-route" : "bg-line-soft text-muted"}>{w.active ? "Actif" : "Inactif"}</Pill>
+                  <Pill cls={w.active ? "bg-ok-soft text-ok" : "bg-line-soft text-muted"}>{w.active ? "Actif" : "Inactif"}</Pill>
                 </div>
                 <span className="text-sm"><a href={`mailto:${w.email}`} className="underline">{w.email}</a>{w.phone ? <> · <a href={`tel:${w.phone}`} className="underline">{w.phone}</a></> : null}</span>
                 <span className="text-sm text-muted">{w.cities.join(", ") || "Toutes zones"}{w.defaultCostCents ? ` · ~${money(w.defaultCostCents)} / véhicule` : ""}</span>
@@ -89,7 +89,7 @@ export default async function WrappingPage({ searchParams }: { searchParams: Pro
             ))}
           </ul>
         )}
-        <details className="rounded-2xl border border-line p-4" open={wrappers.length === 0}>
+        <details className="rounded-lg border border-line p-4" open={wrappers.length === 0}>
           <summary className="cursor-pointer font-semibold">Ajouter un floqueur</summary>
           <form action={createWrapper} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="wrapper-form">
             <label className="label">Nom *<input name="name" required className="field" placeholder="Prénom Nom" /></label>
@@ -102,7 +102,7 @@ export default async function WrappingPage({ searchParams }: { searchParams: Pro
               <legend className="mb-1 text-sm font-semibold">Zones couvertes</legend>
               <div className="flex flex-wrap gap-2">
                 {CITIES.map((c) => (
-                  <label key={c} className="flex min-h-10 cursor-pointer items-center rounded-full border border-line px-3.5 text-sm font-semibold has-[:checked]:border-asphalt has-[:checked]:bg-asphalt has-[:checked]:text-surface">
+                  <label key={c} className="flex min-h-10 cursor-pointer items-center rounded-full border border-line px-3.5 text-sm font-semibold has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-paper">
                     <input type="checkbox" name="cities" value={c} className="sr-only" />
                     {c}
                   </label>

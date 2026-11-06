@@ -10,7 +10,7 @@ type V = { code: string; label: string; city: string; kind: "van" | "truck" };
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={on} className={`min-h-11 rounded-full border px-[18px] text-[15px] font-semibold transition-colors ${on ? "border-asphalt bg-asphalt text-surface" : "border-line bg-raised hover:border-asphalt"}`}>
+    <button type="button" onClick={onClick} aria-pressed={on} className={`min-h-11 rounded-full border px-[18px] text-[15px] font-semibold transition-colors ${on ? "border-ink bg-ink text-paper" : "border-line bg-paper hover:border-ink"}`}>
       {children}
     </button>
   );
@@ -20,7 +20,7 @@ function Step({ n, title, children, error }: { n: number; title: string; childre
   return (
     <fieldset className="card flex flex-col gap-3.5 p-6">
       <legend className="float-left mb-1 flex w-full items-center gap-3 font-display text-xl font-extrabold">
-        <span className="inline-flex size-8 items-center justify-center rounded-lg bg-signal text-base">{n}</span>
+        <span className="inline-flex size-8 items-center justify-center rounded-[4px] bg-brand text-base text-paper">{n}</span>
         {title}
       </legend>
       {children}
@@ -82,7 +82,7 @@ export function OrderForm({
         <Step n={1} title="Votre formule" error={err.plan}>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
             {plans.map((p) => (
-              <button key={p.id} type="button" aria-pressed={planId === p.id} onClick={() => setPlanId(p.id)} className={`flex flex-col gap-2 rounded-2xl border-2 p-5 text-left ${planId === p.id ? "border-signal bg-signal-soft" : "border-line bg-raised hover:border-asphalt"}`}>
+              <button key={p.id} type="button" aria-pressed={planId === p.id} onClick={() => setPlanId(p.id)} className={`flex flex-col gap-2 rounded-lg border-2 p-5 text-left ${planId === p.id ? "border-brand bg-brand-soft" : "border-line bg-paper hover:border-ink"}`}>
                 <span className="flex items-baseline justify-between gap-2">
                   <strong className="font-display text-xl">{p.name}</strong>
                   <span className="font-bold">{euro(p.monthlyPriceCents)}<span className="text-sm font-normal text-muted"> /véh./mois HTVA</span></span>
@@ -90,7 +90,7 @@ export function OrderForm({
                 <span className="text-sm text-muted">{p.tagline}</span>
                 <ul className="mt-1 flex flex-col gap-1.5 text-sm">
                   {p.features.map((f) => (
-                    <li key={f} className="flex gap-2"><CheckIcon size={16} className="mt-0.5 shrink-0 text-route" />{f}</li>
+                    <li key={f} className="flex gap-2"><CheckIcon size={16} className="mt-0.5 shrink-0 text-ok" />{f}</li>
                   ))}
                 </ul>
               </button>
@@ -106,9 +106,9 @@ export function OrderForm({
             <div className="flex flex-col gap-2">
               <span className="text-sm font-semibold" id="count-l">Nombre de véhicules</span>
               <div className="flex items-center gap-2" role="group" aria-labelledby="count-l">
-                <button type="button" onClick={() => setCount((n) => Math.max(1, n - 1))} aria-label="Retirer un véhicule" className="size-11 rounded-[10px] border border-line bg-raised text-2xl">−</button>
-                <span className="min-w-14 text-center font-display text-[32px] font-black" aria-live="polite">{count}</span>
-                <button type="button" onClick={() => setCount((n) => Math.min(200, n + 1))} aria-label="Ajouter un véhicule" className="size-11 rounded-[10px] border border-line bg-raised text-2xl">+</button>
+                <button type="button" onClick={() => setCount((n) => Math.max(1, n - 1))} aria-label="Retirer un véhicule" className="size-11 rounded-[4px] border border-line bg-paper text-2xl">−</button>
+                <span className="min-w-14 text-center font-display text-[32px] font-extrabold" aria-live="polite">{count}</span>
+                <button type="button" onClick={() => setCount((n) => Math.min(200, n + 1))} aria-label="Ajouter un véhicule" className="size-11 rounded-[4px] border border-line bg-paper text-2xl">+</button>
               </div>
             </div>
             <div className="flex flex-col gap-2">
@@ -120,14 +120,14 @@ export function OrderForm({
             <span className="text-sm font-semibold">Flocage</span>
             <div className="flex flex-wrap gap-2">{WRAPS.map((w) => <Chip key={w} on={wrap === w} onClick={() => setWrap(w)}>{w}</Chip>)}</div>
           </div>
-          <details className="rounded-xl border border-line p-4" open={Boolean(initialVehicle)}>
+          <details className="rounded-lg border border-line p-4" open={Boolean(initialVehicle)}>
             <summary className="cursor-pointer font-semibold">Choisir des véhicules précis (facultatif) · {preferred.length} sélectionné{preferred.length > 1 ? "s" : ""}</summary>
             <p className="mt-2 text-sm text-muted">Sinon, nous sélectionnons pour vous les meilleurs véhicules dans vos zones.</p>
             <div className="mt-3 grid max-h-64 grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2 overflow-y-auto">
               {candidates.length === 0 && <span className="text-sm text-muted">Aucun véhicule libre pour ces critères : nous en recrutons pour vous.</span>}
               {candidates.map((v) => (
-                <label key={v.code} className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-sm ${preferred.includes(v.code) ? "border-asphalt bg-line-soft" : "border-line"}`}>
-                  <input type="checkbox" checked={preferred.includes(v.code)} onChange={() => toggle(preferred, setPreferred, v.code)} className="size-4 accent-asphalt" />
+                <label key={v.code} className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-sm ${preferred.includes(v.code) ? "border-ink bg-line-soft" : "border-line"}`}>
+                  <input type="checkbox" checked={preferred.includes(v.code)} onChange={() => toggle(preferred, setPreferred, v.code)} className="size-4 accent-ink" />
                   <span><strong>{v.code}</strong> · {v.label}</span>
                 </label>
               ))}
@@ -151,7 +151,7 @@ export function OrderForm({
         </Step>
       </div>
 
-      <aside className="sticky top-6 flex min-w-0 flex-[1_1_340px] flex-col gap-4 rounded-[20px] bg-asphalt p-7 text-surface">
+      <aside className="sticky top-6 flex min-w-0 flex-[1_1_340px] flex-col gap-4 rounded-lg bg-ink p-7 text-paper">
         <h2 className="font-display text-[22px] font-extrabold">Récapitulatif</h2>
         <dl className="flex flex-col gap-3 text-[15px]">
           {[
@@ -167,14 +167,14 @@ export function OrderForm({
             </div>
           ))}
         </dl>
-        <div className="flex flex-col gap-1 rounded-[14px] bg-asphalt-2 p-4 text-sm">
+        <div className="flex flex-col gap-1 rounded-lg bg-ink-2 p-4 text-sm">
           <div className="flex justify-between"><span className="text-line">Par mois HTVA</span><span>{euro(t.monthlyHt)}</span></div>
           <div className="flex justify-between"><span className="text-line">TVA 21 %</span><span>{euro(t.monthlyVat)}</span></div>
-          <div className="mt-1 flex items-baseline justify-between"><span className="font-bold">Par mois TVAC</span><span className="font-display text-[28px] font-black text-signal">{euro(t.monthlyTtc)}</span></div>
+          <div className="mt-1 flex items-baseline justify-between"><span className="font-bold">Par mois TVAC</span><span className="font-display text-[28px] font-extrabold text-paper">{euro(t.monthlyTtc)}</span></div>
           <span className="text-xs text-line">Flocage, pose, retrait et suivi inclus · {months} mois minimum</span>
         </div>
         {err.form && <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-danger" role="alert">{err.form}</p>}
-        <button type="submit" disabled={pending} className="btn btn-lg btn-signal font-bold disabled:opacity-60">{pending ? "Préparation du contrat…" : "Continuer vers le contrat"}</button>
+        <button type="submit" disabled={pending} className="btn btn-lg btn-primary font-bold disabled:opacity-60">{pending ? "Préparation du contrat…" : "Continuer vers le contrat"}</button>
         <span className="text-[13px] text-line">Étape suivante : vous relisez et signez le contrat en ligne, puis vous payez le premier mois.</span>
       </aside>
     </form>

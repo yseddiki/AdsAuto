@@ -40,13 +40,13 @@ export default async function AdminQuotes({ searchParams }: { searchParams: Prom
                     <tr key={q.id} className="border-t border-line-soft align-top">
                       <td className="py-3 whitespace-nowrap">{q.createdAt.toLocaleDateString("fr-BE")}</td>
                       <td className="py-3"><strong>{q.company}</strong></td>
-                      <td className="py-3">{q.contactName}<br /><a href={`mailto:${q.email}`} className="text-signal-ink underline">{q.email}</a>{q.phone ? <><br /><a href={`tel:${q.phone}`} className="underline">{q.phone}</a></> : null}</td>
+                      <td className="py-3">{q.contactName}<br /><a href={`mailto:${q.email}`} className="text-brand underline">{q.email}</a>{q.phone ? <><br /><a href={`tel:${q.phone}`} className="underline">{q.phone}</a></> : null}</td>
                       <td className="py-3">{q.vehicleCount} véh. · {q.mix} · {q.duration}<br /><span className="text-muted">{q.cities.join(", ")} · {q.wrap}{q.vehicleCode ? ` · ${q.vehicleCode}` : ""}</span>{q.notes ? <><br /><em className="text-muted">{q.notes}</em></> : null}</td>
                       <td className="py-3">
                         <form action={setQuoteStatus} className="flex flex-wrap gap-1">
                           <input type="hidden" name="quoteId" value={q.id} />
                           {Object.entries(QUOTE_STATUS).map(([k, l]) => (
-                            <button key={k} name="status" value={k} aria-pressed={q.status === k} className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${q.status === k ? "border-asphalt bg-asphalt text-surface" : "border-line hover:border-asphalt"}`}>{l}</button>
+                            <button key={k} name="status" value={k} aria-pressed={q.status === k} className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${q.status === k ? "border-ink bg-ink text-paper" : "border-line hover:border-ink"}`}>{l}</button>
                           ))}
                         </form>
                       </td>
@@ -56,7 +56,7 @@ export default async function AdminQuotes({ searchParams }: { searchParams: Prom
                         ) : (
                           <form action={quoteToProspect}>
                             <input type="hidden" name="quoteId" value={q.id} />
-                            <button className="btn btn-signal min-h-9 px-3 text-sm font-bold whitespace-nowrap" data-testid="quote-to-prospect">Suivre comme prospect</button>
+                            <button className="btn btn-primary min-h-9 px-3 text-sm font-bold whitespace-nowrap" data-testid="quote-to-prospect">Suivre comme prospect</button>
                           </form>
                         )}
                       </td>

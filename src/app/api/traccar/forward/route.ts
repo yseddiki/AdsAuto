@@ -18,7 +18,7 @@ function authorized(req: Request) {
 
 /**
  * Positions renvoyées par notre serveur Traccar (boîtiers GPS type Teltonika).
- * traccar.xml : forward.type=json, forward.url=https://adsmove.be/api/traccar/forward?secret=<TRACCAR_FORWARD_SECRET>
+ * traccar.xml : forward.type=json, forward.url=https://adsauto.be/api/traccar/forward?secret=<TRACCAR_FORWARD_SECRET>
  * Le véhicule est retrouvé par l'identifiant du boîtier (IMEI = « uniqueId » dans Traccar).
  */
 export async function POST(req: Request) {

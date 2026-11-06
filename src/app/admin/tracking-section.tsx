@@ -29,12 +29,12 @@ export async function TrackingSection() {
               <strong>{v.code}</strong> · {v.model} · {p.firstName} {p.lastName}{" "}
               {v.trackingDeviceId ? (
                 <span className="text-muted">
-                  · {v.trackingMode === "boitier" ? "boîtier" : "app"} <code className="font-semibold text-asphalt">{v.trackingDeviceId}</code>
+                  · {v.trackingMode === "boitier" ? "boîtier" : "app"} <code className="font-semibold text-ink">{v.trackingDeviceId}</code>
                 </span>
               ) : (
                 <span className="text-muted">· pas de suivi</span>
               )}{" "}
-              <span className={v.gpsOnline ? "text-route" : "text-muted"}>{v.lastSeenAt ? `· vu ${v.lastSeenAt.toLocaleString("fr-BE", { timeZone: "Europe/Brussels" })}` : ""}</span>
+              <span className={v.gpsOnline ? "text-ok" : "text-muted"}>{v.lastSeenAt ? `· vu ${v.lastSeenAt.toLocaleString("fr-BE", { timeZone: "Europe/Brussels" })}` : ""}</span>
             </span>
             <form action={adminSetTracking} className="flex flex-wrap items-center gap-2">
               <input type="hidden" name="vehicleId" value={v.id} />

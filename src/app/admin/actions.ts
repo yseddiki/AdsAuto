@@ -237,7 +237,7 @@ export async function sendProposal(fd: FormData) {
   if (!p) back("/admin/propositions", { err: "Proposition introuvable." });
   if (p.status === "acceptee" || p.status === "refusee") back(path, { err: "La proposition a déjà reçu une réponse." });
   if (!p.email) back(path, { err: "Ajoutez l'e-mail du contact pour l'envoyer (ou copiez le lien)." });
-  const res = await sendEmail(proposalEmail(p, admin.name ?? "L'équipe Adsmove"));
+  const res = await sendEmail(proposalEmail(p, admin.name ?? "L'équipe Ads Auto"));
   if (res.error) back(path, { err: `Envoi impossible : ${res.error}` });
   await db
     .update(s.proposals)
@@ -317,7 +317,7 @@ export async function adminMarkWrapped(fd: FormData) {
   await requireAdmin();
   const campaignId = uuid(fd.get("campaignId"));
   const vehicleId = uuid(fd.get("vehicleId"));
-  const res = await completeWrap(campaignId, vehicleId, [], "Adsmove (validation manuelle)");
+  const res = await completeWrap(campaignId, vehicleId, [], "Ads Auto (validation manuelle)");
   back(`/admin/campagnes/${campaignId}`, "error" in res ? { err: res.error! } : { ok: "Flocage marqué comme posé." });
 }
 

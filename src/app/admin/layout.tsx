@@ -8,7 +8,7 @@ import { getDb, schema as s } from "@/lib/db";
 import { todayBrussels } from "@/lib/format";
 import { AdminNav } from "./admin-nav";
 
-export const metadata: Metadata = { title: { default: "Back-office", template: "%s · Back-office Adsmove" }, robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { default: "Back-office", template: "%s · Back-office Ads Auto" }, robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -42,16 +42,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   ];
 
   return (
-    <div className="min-h-screen bg-surface">
-      <header className="bg-asphalt text-surface">
+    <div className="min-h-screen bg-concrete">
+      <header className="bg-ink text-paper">
         <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-4">
             <Logo />
-            <span className="rounded-full border border-asphalt-2 bg-asphalt-2 px-3 py-1 text-xs font-bold tracking-[0.06em] text-signal uppercase">Back-office</span>
+            <span className="rounded-full border border-ink-2 bg-ink-2 px-3 py-1 text-xs font-bold tracking-[0.06em] text-paper uppercase">Back-office</span>
           </div>
           <div className="flex items-center gap-4 text-sm">
             <span className="hidden text-line sm:inline">{user.email}{DEMO_LOGIN ? " · démo" : ""}</span>
-            <LogoutButton className="font-semibold text-surface underline underline-offset-4 hover:text-signal" />
+            <LogoutButton className="font-semibold text-paper underline underline-offset-4 hover:text-paper" />
           </div>
         </div>
       </header>

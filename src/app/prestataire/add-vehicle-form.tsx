@@ -38,11 +38,11 @@ export function AddVehicleForm() {
 
   if (status === "done") {
     return (
-      <div className="flex items-center gap-4 rounded-2xl bg-route-soft p-6">
-        <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-route text-white"><CheckIcon size={26} /></span>
+      <div className="flex items-center gap-4 rounded-lg bg-ok-soft p-6">
+        <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-lg bg-ok text-white"><CheckIcon size={26} /></span>
         <div className="flex flex-col">
           <strong className="text-lg">Véhicule envoyé pour vérification</strong>
-          <span className="text-muted">Il apparaîtra dans la galerie dès qu&apos;Adsmove l&apos;aura vérifié, sous 48 h.</span>
+          <span className="text-muted">Il apparaîtra dans la galerie dès qu&apos;Ads Auto l&apos;aura vérifié, sous 48 h.</span>
         </div>
       </div>
     );
@@ -64,7 +64,7 @@ export function AddVehicleForm() {
       </label>
       <label className="label">Activité<input name="trade" placeholder="ex. plombier, déménageur" className="field" /></label>
       <label className="label">Disponible à partir du<input name="availableFrom" type="date" className="field" /></label>
-      <label className="label col-span-full items-center gap-2.5 rounded-[14px] border-2 border-dashed border-line bg-surface p-6 text-center">
+      <label className="label col-span-full items-center gap-2.5 rounded-lg border-2 border-dashed border-line bg-concrete p-6 text-center">
         <CameraIcon />
         Photos du véhicule (jusqu&apos;à 4 : avant, arrière, deux côtés)
         <span className="font-normal text-muted">JPG, PNG ou WebP, 10 Mo maximum par photo</span>
@@ -72,12 +72,12 @@ export function AddVehicleForm() {
         {err("photos")}
       </label>
       <label className="col-span-full flex items-start gap-2.5 text-sm">
-        <input type="checkbox" name="gpsConsent" className="mt-0.5 size-5 accent-asphalt" />
-        J&apos;accepte que le véhicule soit suivi par GPS pendant les campagnes (application sur mon téléphone ou boîtier installé par Adsmove).
+        <input type="checkbox" name="gpsConsent" className="mt-0.5 size-5 accent-ink" />
+        J&apos;accepte que le véhicule soit suivi par GPS pendant les campagnes (application sur mon téléphone ou boîtier installé par Ads Auto).
       </label>
       {errors.gpsConsent && <span className="col-span-full -mt-2 text-sm font-semibold text-danger">{errors.gpsConsent}</span>}
       {errors.form && <p className="col-span-full rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-danger" role="alert">{errors.form}</p>}
-      <button type="submit" disabled={status === "sending"} className="btn btn-lg btn-signal col-span-full justify-self-start font-bold disabled:opacity-60">
+      <button type="submit" disabled={status === "sending"} className="btn btn-lg btn-primary col-span-full justify-self-start font-bold disabled:opacity-60">
         {status === "sending" ? "Envoi…" : "Mettre mon véhicule en ligne"}
       </button>
     </form>

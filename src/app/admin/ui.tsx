@@ -1,12 +1,12 @@
 import Link from "next/link";
 
-/** Petits composants partagés du back-office Adsmove. */
+/** Petits composants partagés du back-office Ads Auto. */
 
 export function PageHead({ eyebrow, title, children, actions }: { eyebrow?: string; title: string; children?: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-1.5">
-        {eyebrow && <span className="eyebrow text-signal-ink">{eyebrow}</span>}
+        {eyebrow && <span className="eyebrow text-brand">{eyebrow}</span>}
         <h1 className="h-display text-[clamp(28px,3.2vw,40px)] leading-[1.05]">{title}</h1>
         {children && <p className="max-w-[70ch] text-muted">{children}</p>}
       </div>
@@ -24,15 +24,15 @@ export function Pill({ cls, children, testId }: { cls: string; children: React.R
 }
 
 export function Stat({ label, value, hint, href, tone = "default" }: { label: string; value: React.ReactNode; hint?: React.ReactNode; href?: string; tone?: "default" | "signal" | "dark" }) {
-  const toneCls = tone === "signal" ? "bg-signal border-signal" : tone === "dark" ? "bg-asphalt text-surface border-asphalt" : "bg-raised border-line";
+  const toneCls = tone === "signal" ? "bg-brand text-paper border-brand" : tone === "dark" ? "bg-ink text-paper border-ink" : "bg-paper border-line";
   const inner = (
     <>
-      <span className={`text-sm ${tone === "dark" ? "text-line" : tone === "signal" ? "text-asphalt/80" : "text-muted"}`}>{label}</span>
-      <span className="font-display text-[34px] leading-none font-black tracking-[-0.02em]">{value}</span>
-      {hint && <span className={`text-xs ${tone === "dark" ? "text-muted-dark" : tone === "signal" ? "text-asphalt/80" : "text-muted"}`}>{hint}</span>}
+      <span className={`text-sm ${tone === "dark" ? "text-line" : tone === "signal" ? "text-paper/80" : "text-muted"}`}>{label}</span>
+      <span className="font-display text-[34px] leading-none font-extrabold tracking-[-0.02em]">{value}</span>
+      {hint && <span className={`text-xs ${tone === "dark" ? "text-muted-dark" : tone === "signal" ? "text-paper/80" : "text-muted"}`}>{hint}</span>}
     </>
   );
-  const cls = `flex flex-col gap-2 rounded-2xl border p-5 ${toneCls}`;
+  const cls = `flex flex-col gap-2 rounded-lg border p-5 ${toneCls}`;
   return href ? (
     <Link href={href} className={`${cls} transition-transform hover:-translate-y-0.5`}>
       {inner}
@@ -59,7 +59,7 @@ export function Section({ title, id, children, actions, description }: { title: 
 
 export function Empty({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-line bg-surface p-5 text-sm text-muted">
+    <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-line bg-concrete p-5 text-sm text-muted">
       <p>{children}</p>
       {action}
     </div>
@@ -70,7 +70,7 @@ export function Empty({ children, action }: { children: React.ReactNode; action?
 export function Flash({ ok, err }: { ok?: string; err?: string }) {
   if (!ok && !err) return null;
   return (
-    <p role="status" data-testid={err ? "flash-error" : "flash-ok"} className={`rounded-xl p-3 text-sm font-semibold ${err ? "bg-danger-soft text-danger" : "bg-route-soft text-route"}`}>
+    <p role="status" data-testid={err ? "flash-error" : "flash-ok"} className={`rounded-lg p-3 text-sm font-semibold ${err ? "bg-danger-soft text-danger" : "bg-ok-soft text-ok"}`}>
       {err ?? ok}
     </p>
   );

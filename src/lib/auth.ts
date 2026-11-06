@@ -27,7 +27,7 @@ export async function getIdentity(): Promise<Identity | null> {
   if (DEMO_LOGIN) {
     const role = (await cookies()).get(DEMO_COOKIE)?.value;
     if (role === "marque" || role === "prestataire" || role === "admin") {
-      return { sub: DEMO_SUBS[role], email: `demo-${role}@adsmove.be`, name: null, emailVerified: false };
+      return { sub: DEMO_SUBS[role], email: `demo-${role}@adsauto.be`, name: null, emailVerified: false };
     }
   }
   return null;

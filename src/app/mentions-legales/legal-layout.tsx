@@ -26,12 +26,12 @@ export const LEGAL_UPDATED = "5 novembre 2026";
  * Mesure ~70 caractères, interlignage généreux, titres en Archivo.
  */
 const PROSE = [
-  "text-[16.5px] leading-[1.75] text-asphalt",
+  "text-[16.5px] leading-[1.75] text-ink",
   "[&_p]:mt-4 [&_p:first-child]:mt-0",
   "[&_h3]:mt-8 [&_h3]:font-display [&_h3]:text-lg [&_h3]:font-extrabold [&_h3]:tracking-[-0.01em]",
-  "[&_ul]:mt-4 [&_ul]:flex [&_ul]:flex-col [&_ul]:gap-2 [&_ul]:pl-5 [&_ul]:list-disc [&_ul]:marker:text-signal-ink",
+  "[&_ul]:mt-4 [&_ul]:flex [&_ul]:flex-col [&_ul]:gap-2 [&_ul]:pl-5 [&_ul]:list-disc [&_ul]:marker:text-brand",
   "[&_ol]:mt-4 [&_ol]:flex [&_ol]:flex-col [&_ol]:gap-2 [&_ol]:pl-5 [&_ol]:list-decimal",
-  "[&_a]:font-medium [&_a]:text-signal-ink [&_a]:underline [&_a]:underline-offset-2 [&_a:hover]:text-asphalt",
+  "[&_a]:font-medium [&_a]:text-brand [&_a]:underline [&_a]:underline-offset-2 [&_a:hover]:text-ink",
   "[&_strong]:font-semibold",
   "[&_dl]:mt-4 [&_dl]:grid [&_dl]:gap-x-6 [&_dl]:gap-y-2 sm:[&_dl]:grid-cols-[minmax(0,200px)_1fr] [&_dt]:font-semibold [&_dd]:text-muted [&_dd]:mb-2 sm:[&_dd]:mb-0",
   "[&_table]:mt-4 [&_table]:w-full [&_table]:border-collapse [&_table]:text-[15px] [&_th]:border-b [&_th]:border-line [&_th]:py-2.5 [&_th]:pr-4 [&_th]:text-left [&_th]:align-top [&_th]:font-semibold [&_td]:border-b [&_td]:border-line-soft [&_td]:py-2.5 [&_td]:pr-4 [&_td]:align-top [&_td]:text-muted [&_td]:hyphens-auto [&_th]:hyphens-auto",
@@ -54,7 +54,7 @@ export function LegalPage({
     <>
       <SiteHeader />
       <main>
-        <header className="border-b border-line bg-raised">
+        <header className="border-b border-line bg-paper">
           <div className="container-page flex flex-col gap-6 pt-12 pb-10 sm:pt-16">
             <nav aria-label="Pages légales" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
               {LEGAL_PAGES.map((p) => {
@@ -65,7 +65,7 @@ export function LegalPage({
                     href={p.href}
                     aria-current={active ? "page" : undefined}
                     className={`inline-flex min-h-11 flex-none items-center rounded-full px-4 text-sm font-semibold transition-colors ${
-                      active ? "bg-asphalt text-surface" : "text-muted hover:bg-line-soft hover:text-asphalt"
+                      active ? "bg-ink text-paper" : "text-muted hover:bg-line-soft hover:text-ink"
                     }`}
                   >
                     {p.label}
@@ -74,13 +74,13 @@ export function LegalPage({
               })}
             </nav>
             <div className="flex max-w-[760px] flex-col gap-4">
-              <span className="eyebrow text-signal-ink">{eyebrow}</span>
+              <span className="eyebrow text-brand">{eyebrow}</span>
               <h1 className="h-display text-[clamp(36px,5vw,60px)] leading-[1.02]">{title}</h1>
               <div className="text-lg leading-8 text-muted">{intro}</div>
               <p className="text-sm text-muted">Dernière mise à jour&nbsp;: {LEGAL_UPDATED}</p>
             </div>
             {DEMO_MODE && (
-              <p role="note" className="self-start rounded-lg border border-signal bg-signal-soft px-3 py-2 text-[13px] font-medium text-signal-ink">
+              <p role="note" className="self-start rounded-lg border border-brand bg-brand-soft px-3 py-2 text-[13px] font-medium text-brand">
                 Document à faire valider par un juriste avant mise en production.
               </p>
             )}
@@ -89,13 +89,13 @@ export function LegalPage({
 
         <div className="container-page grid gap-10 py-14 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16 lg:py-20">
           <aside className="lg:sticky lg:top-8 lg:self-start">
-            <nav aria-label="Sommaire" className="flex flex-col gap-3 rounded-2xl border border-line-soft bg-raised p-5 lg:border-0 lg:bg-transparent lg:p-0">
+            <nav aria-label="Sommaire" className="flex flex-col gap-3 rounded-lg border border-line-soft bg-paper p-5 lg:border-0 lg:bg-transparent lg:p-0">
               <span className="eyebrow text-muted">Sommaire</span>
               <ol className="flex flex-col gap-1 text-[15px]">
                 {sections.map((s, i) => (
                   <li key={s.id}>
-                    <a href={`#${s.id}`} className="flex gap-2.5 rounded-md py-1 text-muted transition-colors hover:text-asphalt">
-                      <span className="w-5 flex-none text-right font-semibold tabular-nums text-signal-ink">{i + 1}</span>
+                    <a href={`#${s.id}`} className="flex gap-2.5 rounded-[4px] py-1 text-muted transition-colors hover:text-ink">
+                      <span className="w-5 flex-none text-right font-semibold tabular-nums text-brand">{i + 1}</span>
                       <span>{s.title}</span>
                     </a>
                   </li>
@@ -108,7 +108,7 @@ export function LegalPage({
             {sections.map((s, i) => (
               <section key={s.id} id={s.id} aria-labelledby={`${s.id}-title`} className="scroll-mt-8">
                 <h2 id={`${s.id}-title`} className="mb-5 flex items-baseline gap-3 font-display text-[clamp(22px,2.4vw,28px)] leading-tight font-extrabold tracking-[-0.02em]">
-                  <span className="font-black text-signal-ink tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="font-extrabold text-brand tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                   {s.title}
                 </h2>
                 {s.content}

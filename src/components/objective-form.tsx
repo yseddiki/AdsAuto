@@ -6,7 +6,7 @@ import { adminAddObjective } from "@/app/actions";
 
 const ZonePicker = dynamic(() => import("./zone-picker-impl"), {
   ssr: false,
-  loading: () => <div className="flex h-[260px] items-center justify-center rounded-xl bg-line-soft text-sm text-muted">Chargement de la carte…</div>,
+  loading: () => <div className="flex h-[260px] items-center justify-center rounded-lg bg-line-soft text-sm text-muted">Chargement de la carte…</div>,
 });
 
 const TYPES = [
@@ -70,7 +70,7 @@ export function ObjectiveForm({ campaignId, vehicles }: { campaignId: string; ve
       {type !== "km" && (
         <div className={`grid grid-cols-1 gap-3 ${type === "trajet" ? "xl:grid-cols-2" : ""}`}>
           <ZonePicker key={`${type}-a`} name="zone" label={type === "trajet" ? "Zone de départ A" : "Zone"} />
-          {type === "trajet" && <ZonePicker key="b" name="zoneTo" label="Zone d'arrivée B" color="#0B6E4F" />}
+          {type === "trajet" && <ZonePicker key="b" name="zoneTo" label="Zone d'arrivée B" color="#A3192F" />}
         </div>
       )}
       <button className="btn btn-dark self-start" data-testid="objective-submit">Ajouter l&apos;objectif</button>

@@ -85,7 +85,7 @@ export default async function AdminHome() {
       <PageHead eyebrow={frDay(today, { weekday: "long", day: "numeric", month: "long" })} title="Aujourd'hui" actions={
         <>
           <Link href="/admin/prospects#nouveau" className="btn btn-outline-dark" data-testid="cta-new-prospect">Nouveau prospect</Link>
-          <Link href="/admin/propositions/nouvelle" className="btn btn-signal font-bold" data-testid="cta-new-proposal">Créer une proposition</Link>
+          <Link href="/admin/propositions/nouvelle" className="btn btn-primary font-bold" data-testid="cta-new-proposal">Créer une proposition</Link>
         </>
       }>
         Prospecter les marques, leur envoyer une proposition, placer les véhicules, envoyer le floqueur, payer les propriétaires.
@@ -107,7 +107,7 @@ export default async function AdminHome() {
               {todos.map((t, i) => (
                 <li key={i}>
                   <Link href={t.href} data-testid={t.testId} className="group flex items-center gap-3 py-3">
-                    <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${t.tone === "danger" ? "bg-danger" : t.tone === "signal" ? "bg-signal" : "bg-line"}`} />
+                    <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${t.tone === "danger" ? "bg-danger" : t.tone === "signal" ? "bg-brand" : "bg-line"}`} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <strong className="truncate group-hover:underline">{t.title}</strong>
                       <span className="truncate text-sm text-muted">{t.detail}</span>
@@ -127,7 +127,7 @@ export default async function AdminHome() {
                 <li key={st} className="grid grid-cols-[130px_1fr_32px] items-center gap-3 text-sm">
                   <span className="truncate">{PROSPECT_STATUS[st].label}</span>
                   <span className="h-2.5 overflow-hidden rounded-full bg-line-soft">
-                    <span className={`block h-full rounded-full ${st === "gagne" ? "bg-route" : st === "perdu" ? "bg-danger" : "bg-asphalt"}`} style={{ width: `${(n / funnelMax) * 100}%` }} />
+                    <span className={`block h-full rounded-full ${st === "gagne" ? "bg-ok" : st === "perdu" ? "bg-danger" : "bg-ink"}`} style={{ width: `${(n / funnelMax) * 100}%` }} />
                   </span>
                   <span className="text-right font-bold tabular-nums">{n}</span>
                 </li>

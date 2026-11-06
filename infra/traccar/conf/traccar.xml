@@ -7,8 +7,8 @@
     <entry key='database.user'>sa</entry>
     <entry key='database.password'></entry>
 
-    <!-- Renvoi de chaque position à Adsmove (même secret que TRACCAR_FORWARD_SECRET sur DigitalOcean) -->
+    <!-- Renvoi de chaque position à Ads Auto (même secret que TRACCAR_FORWARD_SECRET sur DigitalOcean) -->
     <entry key='forward.type'>json</entry>
-    <entry key='forward.url'>https://adsmove.be/api/traccar/forward?secret=REMPLACER_PAR_TRACCAR_FORWARD_SECRET</entry>
+    <entry key='forward.url'>https://adsauto.be/api/traccar/forward?secret=REMPLACER_PAR_TRACCAR_FORWARD_SECRET</entry>
     <entry key='forward.retry.enable'>true</entry>
 </properties>

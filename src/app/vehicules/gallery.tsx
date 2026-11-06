@@ -19,7 +19,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       type="button"
       onClick={onClick}
       aria-pressed={on}
-      className={`min-h-10 rounded-full border px-4 text-sm font-semibold transition-colors ${on ? "border-asphalt bg-asphalt text-surface" : "border-line bg-raised text-asphalt hover:border-asphalt"}`}
+      className={`choice min-h-10 text-[15px] ${on ? "choice-on" : "choice-off"}`}
     >
       {children}
     </button>
@@ -46,38 +46,38 @@ export function Gallery({ vehicles, cities }: { vehicles: Vehicle[]; cities: rea
 
   return (
     <div className="flex flex-col gap-7">
-      <div className="card flex flex-col gap-3.5 px-5 py-[18px] shadow-[0_12px_32px_rgba(21,23,28,0.08)]">
+      <div className="flex flex-col gap-3.5 border-b border-line pb-6">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="w-[90px] text-[13px] font-bold tracking-[0.04em] text-muted uppercase">Type</span>
+          <span className="w-full text-[15px] font-semibold sm:w-[90px]">Type</span>
           {TYPES.map((t) => (
             <Chip key={t.id} on={type === t.id} onClick={() => { setType(t.id); reset(); }}>{t.label}</Chip>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="w-[90px] text-[13px] font-bold tracking-[0.04em] text-muted uppercase">Ville</span>
+          <span className="w-full text-[15px] font-semibold sm:w-[90px]">Ville</span>
           {["Toutes", ...cities].map((c) => (
             <Chip key={c} on={city === c} onClick={() => { setCity(c); reset(); }}>{c}</Chip>
           ))}
         </div>
-        <label className="flex items-center gap-2.5 text-sm font-semibold">
-          <input type="checkbox" checked={onlyAvailable} onChange={(e) => { setOnlyAvailable(e.target.checked); reset(); }} className="size-5 accent-asphalt" />
+        <label className="flex items-center gap-2.5 text-[15px] font-semibold">
+          <input type="checkbox" checked={onlyAvailable} onChange={(e) => { setOnlyAvailable(e.target.checked); reset(); }} className="size-5 accent-brand" />
           Disponibles uniquement
         </label>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="font-semibold" aria-live="polite">{list.length} véhicule{list.length > 1 ? "s" : ""}</span>
-        <span className="text-sm text-muted">Triés par km / semaine</span>
+        <span className="text-[15px] text-muted">Triés par km par semaine</span>
       </div>
 
       {list.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-raised p-10 text-center text-muted">
-          Aucun véhicule pour ce filtre pour l&apos;instant. <Link href="/devis" className="font-semibold text-signal-ink underline">Demandez un devis</Link>, nous recrutons dans votre zone.
+        <div className="rounded-[8px] bg-concrete p-8 text-ink">
+          Aucun véhicule pour ce filtre pour l&apos;instant. <Link href="/devis" className="link">Demandez un devis</Link>, nous recrutons dans votre zone.
         </div>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-5">
-          {list.slice(0, shown).map((v, i) => (
-            <VehicleCard key={v.id} v={v} index={i} />
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-5">
+          {list.slice(0, shown).map((v) => (
+            <VehicleCard key={v.id} v={v} />
           ))}
         </div>
       )}

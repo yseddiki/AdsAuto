@@ -9,16 +9,16 @@ import { campaignStartedEmail, wrapAppointmentEmail, wrapDoneInternalEmail, wrap
 import { addDays } from "./format";
 
 /**
- * Flocage : Adsmove envoie un floqueur partenaire poser la campagne sur chaque véhicule.
+ * Flocage : Ads Auto envoie un floqueur partenaire poser la campagne sur chaque véhicule.
  * Fiche d'intervention par lien personnel (/flocage/<jeton>) : le floqueur voit les visuels et valide la pose avec des photos.
  */
 
-export const OPS_INBOX = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsmove.be";
+export const OPS_INBOX = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsauto.be";
 
 export const WRAP_STATUS = {
   "a-planifier": { label: "À planifier", cls: "bg-danger-soft text-danger" },
-  planifie: { label: "Planifié", cls: "bg-signal-soft text-signal-ink" },
-  pose: { label: "Posé", cls: "bg-route-soft text-route" },
+  planifie: { label: "Planifié", cls: "bg-brand-soft text-brand" },
+  pose: { label: "Posé", cls: "bg-ok-soft text-ok" },
   retire: { label: "Retiré", cls: "bg-line-soft text-muted" },
 } as const;
 

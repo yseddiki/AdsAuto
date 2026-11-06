@@ -36,7 +36,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
               const st = CAMPAIGN_STATUS[c.status]!;
               return (
                 <li key={c.id}>
-                  <Link href={`/admin/campagnes/${c.id}`} className="flex flex-col gap-3 rounded-2xl border border-line p-4 transition-colors hover:border-asphalt sm:flex-row sm:items-center" data-testid={`campaign-${c.contractRef}`}>
+                  <Link href={`/admin/campagnes/${c.id}`} className="flex flex-col gap-3 rounded-lg border border-line p-4 transition-colors hover:border-ink sm:flex-row sm:items-center" data-testid={`campaign-${c.contractRef}`}>
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="flex flex-wrap items-center gap-2"><strong className="text-lg">{c.brand.name}</strong><Pill cls={st.cls}>{st.label}</Pill></span>
                       <span className="text-sm text-muted">{c.contractRef} · {c.plan ? PLANS[c.plan].name : "—"} · {c.cities.join(", ") || "—"} · {c.months} mois</span>

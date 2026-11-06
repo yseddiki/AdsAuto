@@ -29,7 +29,7 @@ export default async function CommanderPage({ searchParams }: { searchParams: Pr
       <SiteHeader />
       <main className="container-page flex flex-col gap-8 pt-12 pb-24">
         <div className="flex max-w-[760px] flex-col gap-3">
-          <span className="eyebrow text-signal-ink">Commande en ligne</span>
+          <span className="eyebrow text-brand">Commande en ligne</span>
           <h1 className="h-display text-[clamp(34px,4vw,52px)] leading-[1.02]">Lancez votre campagne</h1>
           <p className="text-lg leading-7 text-muted">
             Choisissez votre formule et vos zones. Vous signez le contrat en ligne, vous payez au mois, et nous floquons vos véhicules.
