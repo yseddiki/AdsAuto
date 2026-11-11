@@ -4,7 +4,7 @@
 # Les SECRETS (Auth0, SendGrid, Stripe…) ne sont volontairement PAS dans ce fichier :
 # ajoutez-les dans App → Settings → Environment variables, cochez « Encrypt ». Liste : INFRA.md, « Secrets ».
 #
-# Base : voir le bloc « databases » ci-dessous (base App Platform par défaut, ou votre cluster).
+# Base : cluster Managed PostgreSQL (bloc « databases » ci-dessous).
 # App Platform fournit DATABASE_URL.
 # Les migrations s'appliquent toutes seules au démarrage ; /api/health échoue si la base ne répond pas,
 # et le déploiement garde l'ancienne version en ligne.
@@ -17,16 +17,15 @@ name: adsauto-frontend
 region: lon
 
 databases:
-  # Par défaut : petite base créée par App Platform (≈ 7 $/mois, sans sauvegardes), rien à préparer.
+  # Cluster « Managed PostgreSQL » (sauvegardes quotidiennes), même région que l'app (LON1).
+  # cluster_name = nom EXACT du cluster (page Databases). Ne pas ajouter db_name / db_user :
+  # App Platform connecte alors l'app avec l'utilisateur admin du cluster (droits de créer les tables).
+  # La petite base « dev » d'App Platform (production: false) ne convient pas : son utilisateur n'a pas le droit
+  # de créer de schéma (erreur « permission denied for database db » au démarrage).
   - name: db
     engine: PG
-    production: false
-  # Production : votre cluster « Managed PostgreSQL » (sauvegardes quotidiennes), même région que l'app.
-  # Remplacez les 3 lignes ci-dessus par (nom EXACT du cluster, page Databases) :
-  #   - name: db
-  #     engine: PG
-  #     production: true
-  #     cluster_name: <nom-du-cluster>
+    production: true
+    cluster_name: adsauto-db
 
 ingress:
   rules:
@@ -142,9 +141,10 @@ services:
       # Sans Spaces, les fichiers sont gardés dans la base Postgres (survivent aux déploiements).
       # Pour passer à Spaces plus tard : SPACES_ENDPOINT, SPACES_REGION, SPACES_BUCKET + secrets SPACES_KEY / SPACES_SECRET.
 
-# Domaine : une fois adsauto.be acheté, décommentez et suivez INFRA.md §3 (DNS chez Infomaniak).
-# domains:
-#   - domain: adsauto.be
-#     type: PRIMARY
-#   - domain: www.adsauto.be
-#     type: ALIAS
+# Domaine (DNS chez Infomaniak, INFRA.md §3). À garder dans la spec : sinon, recoller ce fichier détache le domaine.
+# www : ajouter chez Infomaniak un CNAME « www » → <app>.ondigitalocean.app.
+domains:
+  - domain: adsauto.be
+    type: PRIMARY
+  - domain: www.adsauto.be
+    type: ALIAS
