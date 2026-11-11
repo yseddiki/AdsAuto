@@ -2,8 +2,8 @@
 mission: lancement (tâche #9, plus les ajouts deals, qa, fondateur et finance reçus en cours de route, dont #16)
 agent: dev
 date: 2026-11-11
-statut: à relire
-pour: qa, puis orchestrateur (merge et migration après validation humaine), deals, finance, ads, social
+statut: à relire (corrections qa faites)
+pour: qa (contre-relecture), puis orchestrateur (merge et migration après validation humaine), deals, finance, ads, social
 ---
 
 ## Résumé
@@ -12,7 +12,7 @@ pour: qa, puis orchestrateur (merge et migration après validation humaine), dea
 - Décisions du fondateur appliquées. Pro GPS (boîtier) est « En développement » et refusé côté serveur. L'exploitant est une personne physique (`COMPANY_KIND`). Le régime TVA est réglé à un seul endroit (`COMPANY_VAT_REGIME`, franchise possible). `COMPANY_PHONE` est ajouté. Le site ne promet plus de boîtier.
 
 ## Livrables
-Branche `preinscription-proprietaires` (worktree `C:\youssef\AdsAuto-preinscription`). Elle n'est pas poussée. Trois commits sur `main` :
+Travail fusionné par l'orchestrateur dans la branche `lancement` (worktree `C:\youssef\AdsAuto-lancement`), non poussée. Les corrections qa sont dans le commit `a8c00d7` sur `lancement` (voir « Corrections qa » en fin de document). Commits d'origine, faits sur `preinscription-proprietaires` à partir de `main` :
 - `0d65d76` : pré-inscription, table `owner_leads`, e-mails, admin « Candidats propriétaires ».
 - `8e32e85` : liste d'opposition, UTM des devis, limite de débit, pages légales dynamiques, libellés de l'accueil et du devis, `.gitignore` des prospects.
 - `03ff470` : Pro GPS en développement, personne physique, régime TVA, `COMPANY_PHONE`.
@@ -20,6 +20,8 @@ Branche `preinscription-proprietaires` (worktree `C:\youssef\AdsAuto-preinscript
 **Migrations (additives uniquement)**
 - `drizzle/0005_preinscription_proprietaires.sql` : type `owner_lead_status` et table `owner_leads`.
 - `drizzle/0006_optouts_utm_devis.sql` : table `email_optouts`, plus 3 colonnes nullables `utm_*` sur `quote_requests`.
+- (`0007_suivi_trajets` : autre dev.)
+- `drizzle/0008_journal_candidats.sql` (correction qa B2) : colonne `events jsonb not null default '[]'` sur `owner_leads`.
 
 **Fichiers principaux**
 - Pré-inscription :
@@ -68,7 +70,7 @@ Branche `preinscription-proprietaires` (worktree `C:\youssef\AdsAuto-preinscript
   - Mobile 390 px sur `/proprietaires?utm_source=email&utm_campaign=vague1&utm_content=bouton-haut`. Un envoi vide affiche 9 erreurs ; un envoi rempli affiche l'écran « Pré-inscription envoyée ».
   - Dans `/admin/candidats`, la ligne affiche « Source : email · vague1 · bouton-haut ». Le filtre `campagne:vague1` fonctionne. Le changement de statut et la note sont enregistrés, et le bandeau de confirmation s'affiche. La ligne « nouveau(x) candidat(s) » apparaît dans « À faire ».
   - L'export CSV renvoie 200 pour un admin et 403 sans session. Une cellule qui commence par `=` est neutralisée (préfixe `'`).
-  - Logs : `[email:dry-run] Candidat : … → contact@adsauto.be` et `[email:dry-run] Pré-inscription reçue … → <candidat>`. Un renvoi avec la même adresse ne crée pas de doublon, ne réécrit pas la fiche (le renvoi est ajouté en note) et ne renvoie pas la confirmation.
+  - Logs : `[email:dry-run] Candidat : … → contact@adsauto.be` et `[email:dry-run] Pré-inscription reçue … → <candidat>`. Un renvoi avec la même adresse ne crée pas de doublon, ne réécrit pas la fiche et ne renvoie pas la confirmation. Depuis la correction qa B2, le renvoi va dans le journal automatique et non plus dans la note.
   - `/desinscription?e=…` : l'adresse est pré-remplie et un clic suffit. L'accusé de réception part une seule fois, même après deux demandes. L'export de la liste d'opposition fonctionne. `?err=__proto__` n'affiche rien.
   - Un devis venu de `?utm_source=email&utm_campaign=vague1&utm_content=marques` affiche sa provenance dans `/admin/devis` et dans les notes du prospect.
   - Limite de débit : la 6e requête invalide passait d'abord en 429. La règle a été corrigée (30 essais, 5 envois valides) pour qu'une personne qui corrige ses erreurs ne soit pas bloquée.
@@ -80,7 +82,7 @@ Branche `preinscription-proprietaires` (worktree `C:\youssef\AdsAuto-preinscript
 - Serveurs de test arrêtés. Le port 3100 est libre.
 
 ## En attente de validation humaine
-- Merge de la branche, puis **migrations 0005 et 0006 en production**. Elles sont additives (2 tables, 1 type enum, 3 colonnes nullables) et le job « migrate » les applique.
+- Merge de la branche, puis **migrations 0005, 0006 et 0008 en production** (et 0007 de l'autre dev). Elles sont additives (2 tables, 1 type enum, 3 colonnes nullables, 1 colonne avec valeur par défaut) et le job « migrate » les applique.
 - **DigitalOcean (à faire dans le panneau, je n'ai rien modifié)** :
   - ajouter `COMPANY_KIND=personne-physique` et `COMPANY_VAT_REGIME` (assujetti ou franchise : décision de finance) ;
   - supprimer `COMPANY_LEGAL_FORM=SRL` ;
@@ -99,10 +101,10 @@ Branche `preinscription-proprietaires` (worktree `C:\youssef\AdsAuto-preinscript
   - l'anti-formule du CSV ;
   - le refus de `pro` côté serveur dans les 5 points d'entrée (commande, création, envoi et partage de proposition, acceptation) ;
   - `vatTerms()` côté navigateur : la page serveur passe le régime en prop, et un composant qui l'oublierait retomberait sur « assujetti » ;
-  - la liaison de compte par e-mail, qui ne vérifie pas que l'e-mail Auth0 est vérifié. Elle ne fait que changer le statut d'un candidat, mais c'est à valider ;
   - la limite de débit en mémoire : elle est remise à zéro à chaque déploiement et propre à chaque instance.
+  - Contre-relecture des corrections : voir « Corrections qa » ci-dessous.
 - **Autre dev (GPS)** :
-  - `src/app/api/vehicules/route.ts:66` affiche encore « L'accord pour le boîtier GPS est nécessaire. » (formulaire véhicule du prestataire, hors de mon périmètre) ;
+  - les mentions de boîtier de `add-vehicle-form.tsx` et de `api/vehicules/route.ts` sont déjà corrigées dans `89de868` ;
   - le seed démo garde `V002` en mode `boitier` ;
   - les libellés internes (`tracking-section`, admin véhicules) ne sont pas touchés.
 - **deals** :
@@ -139,3 +141,71 @@ Encoder l'adresse si elle contient un `+` (`%2B`). Sans `?e=`, la page propose d
 - Côté interne seulement, pas en public : le tableau « Par vague d'e-mails » de `/admin/candidats`.
 - Chiffres réels disponibles : nombre de candidats par vague, comptes créés, véhicules validés (admin, export CSV). Il n'y en a encore aucun en production. Ne pas publier de chiffre avant les premières vagues.
 - Message pour les marques : l'offre vendue aujourd'hui est **Essentiel**, avec un suivi GPS par l'application du chauffeur. Ne pas promettre de boîtier : Pro GPS est « en développement ».
+
+## Corrections qa
+Rapport : `team/handoffs/2026-11-11-preinscription-qa.md` (verdict « À corriger »). Toutes les corrections sont dans le commit `a8c00d7` sur `lancement`.
+
+**B1 (liaison candidat → compte)**
+- `CurrentUser` expose maintenant `emailVerified` (`src/lib/auth.ts`). C'est l'e-mail vérifié par Auth0 ; les comptes démo comptent comme vérifiés.
+- `linkOwnerLeadToProvider({ email, providerId, emailVerified })` (`src/lib/owner-leads-db.ts`) ne relie la fiche (« Compte créé » + `providerId`) que si l'adresse est vérifiée.
+- Si l'adresse n'est pas vérifiée, le statut et la liaison ne changent pas. Seul un événement est ajouté au journal automatique : « Compte prestataire créé avec cette adresse, non vérifiée par Auth0 : fiche non reliée ».
+- Appel modifié dans `completeSignup` (`src/app/actions.ts`).
+- Limite connue : quelqu'un qui vérifie son adresse plus tard n'est pas relié automatiquement. L'admin voit l'événement au journal et peut passer la fiche à « Compte créé » à la main.
+
+**B2 (note admin effaçable)**
+- Nouvelle colonne `owner_leads.events` (jsonb, migration additive `0008_journal_candidats.sql`). `npm run db:generate` n'a produit que cette colonne, sans migration parasite.
+- Les renvois du formulaire public vont dans ce journal, qui garde les 10 derniers événements (`OWNER_LEAD_MAX_EVENTS`).
+- La note de l'admin n'est plus jamais modifiée par le formulaire public : seul `updateOwnerLead` (admin) l'écrit.
+- Le journal s'affiche replié sous chaque candidat dans `/admin/candidats` et sort dans une colonne « Journal automatique » de l'export CSV.
+
+**P1 (Stripe en régime assujetti)**
+Solution choisie : **bloquer Stripe**. C'est la plus sûre :
+- aucun encaissement d'un mauvais montant ;
+- aucune facture Stripe sans ligne de TVA ;
+- le montant du contrat reste juste.
+
+Fonctionnement :
+- `STRIPE_CONFIGURED` est maintenant `clé Stripe présente ET STRIPE_TAX_READY` (`src/lib/config.ts`).
+- `STRIPE_TAX_READY` vaut vrai en franchise, ou en assujetti si `STRIPE_TAX_RATE_ID` est renseigné ou `STRIPE_AUTOMATIC_TAX=true`.
+- Clé présente sans gestion de la TVA :
+  - `STRIPE_BLOCKED` est vrai ;
+  - la commande passe en « facture à régler par virement » (`/commandes/[id]?paiement=virement`, logique existante) ;
+  - un avertissement `[stripe] Paiement en ligne désactivé…` est journalisé au démarrage ;
+  - `/api/health` renvoie `stripeBlocked: true` et `vatRegime`.
+
+À faire avant d'activer le paiement en ligne en assujetti : créer un taux TVA 21 % dans Stripe et renseigner `STRIPE_TAX_RATE_ID` (ou activer Stripe Tax), puis vérifier que `/api/health` renvoie `stripe: true, stripeBlocked: false`.
+
+**Mineurs**
+1. Date invalide (`2026-13-45`, `2026-02-30`) : `isRealDate()` (`src/lib/owner-leads.ts`) renvoie le message « Date de prochain contact invalide. » au lieu d'une erreur 500.
+2. Compteur « à recontacter » : la règle est unique (`LEAD_FOLLOW_UP_STATUSES` et `isLeadDue()` : nouveau, contacté, compte créé, avec une date atteinte). Elle est utilisée par l'accueil admin (requête SQL) et par `/admin/candidats`.
+   - Un candidat « Nouveau » avec une date dépassée apparaît maintenant aussi dans « À recontacter ». Il compte donc aussi dans la ligne « nouveaux candidats ».
+3. CSV : un numéro `+32 470 12 34 56` (seulement des chiffres et séparateurs, 6 à 30 caractères après le `+`) sort sans apostrophe. Les vraies formules restent neutralisées : `=…`, `+1+1`, `+cmd|…`, `@SUM`, `-2+3`.
+4. Confirmation de pré-inscription : `isOptedOut()` est consulté. Une adresse désinscrite ne la reçoit pas, mais l'équipe est quand même prévenue.
+5. Mentions de boîtier dans `add-vehicle-form.tsx` et `api/vehicules/route.ts` : déjà corrigées par l'autre dev (`89de868`), rien à faire.
+6. Ancienne commande Pro « à payer » : `startPayment` (`src/app/commandes/actions.ts`) la refuse. La page `/commandes/[id]?paiement=indisponible` affiche « La formule Pro GPS n'est pas encore disponible : cette commande ne peut pas être payée… » et propose Essentiel.
+7. Effet d'un changement de régime TVA (documenté, pas de code) :
+   - `COMPANY_VAT_REGIME` est lu à chaque rendu. Le changer modifie aussitôt l'affichage des montants sur `/commandes/[id]`, les propositions et les nouveaux e-mails, **y compris pour les campagnes existantes**.
+   - Leur contrat PDF déjà généré garde l'ancien régime, et un abonnement Stripe déjà créé garde son montant et sa taxe.
+   - Changer de régime ne doit donc se faire qu'avec finance : refaire ou avenanter les contrats en cours, et mettre à jour les abonnements Stripe en cours dans le tableau de bord Stripe.
+   - Les nouveaux contrats prennent le nouveau régime.
+
+**Production, à vérifier seulement**
+- Limite de débit : vérifier une fois en production que DigitalOcean pose bien l'en-tête `do-connecting-ip` et écrase celui envoyé par le client. Par exemple, journaliser temporairement les en-têtes reçus par `/api/health`, ou comparer avec une requête qui envoie un faux `do-connecting-ip`.
+- Si l'en-tête est absent, la limite retombe sur `x-forwarded-for`, que le client peut falsifier.
+
+**Vérifications** (worktree `C:\youssef\AdsAuto-lancement`)
+- `npm run typecheck` : OK.
+- `npm run build` : OK.
+- `npm run test:flow` : « Tout est vert ». 9 contrôles ajoutés :
+  - note admin intacte après 15 renvois de taille maximale ;
+  - journal plafonné à 10 ;
+  - pas de doublon ;
+  - adresse non vérifiée : non reliée et notée au journal, pas dans la note ;
+  - adresse vérifiée : reliée ;
+  - CSV `+32` sans apostrophe ;
+  - formules neutralisées.
+- `npx next dev -p 3100` puis `BASE_URL=http://localhost:3100 npm run simulate:trip` : « Tout est vert » (39 OK) sur une base PGlite neuve.
+  - Le script n'est pas idempotent : relancé sur une base qui a déjà servi (`.data/pglite` du worktree, ou une 2e fois), il échoue sur « objectif de test de V001 pas encore compté », car la campagne de test de V001 existe déjà.
+  - C'est sans lien avec ces corrections. Pour le relancer, utiliser un `PGLITE_DIR` vide.
+- `/api/health` en local : `stripe: false, stripeBlocked: false, vatRegime: "assujetti"`.
+- Aucune clé SendGrid ajoutée. Serveur arrêté, port 3100 libre.
