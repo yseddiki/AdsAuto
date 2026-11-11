@@ -1,0 +1,255 @@
+import Link from "next/link";
+import { DemoBanner, Logo } from "@/components/site-chrome";
+import { FileIcon, FlagIcon, GridIcon, MailIcon, MapIcon, TruckIcon } from "@/components/icons";
+import { LiveMap } from "@/components/live-map";
+import { LogoutButton } from "@/components/logout";
+import { ProgressBar, StatusPill } from "@/components/objective-status";
+import { getDb } from "@/lib/db";
+import { formatObjectiveValue, frDay, isReached, nf, objectiveProgress } from "@/lib/format";
+import type { Campaign } from "@/lib/types";
+
+/**
+ * Tableau de bord d'une campagne tel que la marque le voit.
+ * Utilisé par /marque (marque connectée) et /marque/apercu/[id] (admin, « voir comme la marque », lecture seule).
+ * Les km affichés sont les km mesurés par GPS ; les km estimés (suivi interrompu) n'y figurent jamais.
+ */
+
+function nextMonday(from = new Date()) {
+  const d = new Date(from);
+  d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
+  return d.toLocaleDateString("fr-BE", { weekday: "long", day: "numeric", month: "short" });
+}
+
+const navFor = (reportHref: string, readOnly: boolean) => [
+  { href: "#", label: "Vue d'ensemble", Icon: GridIcon, active: true },
+  { href: "#carte", label: "Carte en direct", Icon: MapIcon },
+  { href: "#objectifs", label: "Objectifs", Icon: () => <FlagIcon filled={false} /> },
+  { href: "/vehicules", label: "Véhicules", Icon: TruckIcon },
+  { href: reportHref, label: "Dernier rapport", Icon: MailIcon },
+  { href: "#contrat", label: "Contrat", Icon: FileIcon },
+  ...(readOnly ? [] : [{ href: "/commander", label: "Nouvelle campagne", Icon: GridIcon }]),
+];
+
+const ORDER_STATUS: Record<string, string> = {
+  "a-signer": "Contrat à signer",
+  "a-payer": "Paiement à effectuer",
+  "en-preparation": "Flocage en préparation",
+  active: "Active",
+  terminee: "Terminée",
+  annulee: "Annulée",
+  brouillon: "Brouillon",
+};
+
+export async function Orders({ brandId }: { brandId: string }) {
+  const db = await getDb();
+  const rows = await db.query.campaigns.findMany({
+    where: (c, { and, eq, inArray }) => and(eq(c.brandId, brandId), inArray(c.status, ["a-signer", "a-payer", "en-preparation"])),
+    orderBy: (c, { desc }) => [desc(c.createdAt)],
+  });
+  if (!rows.length) return null;
+  return (
+    <section className="card flex flex-col gap-2 rounded-lg p-5">
+      <h2 className="text-base font-bold">Mes commandes en cours</h2>
+      <ul className="flex flex-col">
+        {rows.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft py-2.5 last:border-0">
+            <span><strong>{c.contractRef}</strong> · {c.vehicleCount} véhicule{c.vehicleCount > 1 ? "s" : ""} · {c.cities.join(", ")}</span>
+            <span className="flex items-center gap-3">
+              <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-[13px] font-bold text-brand">{ORDER_STATUS[c.status]}</span>
+              <Link href={`/commandes/${c.id}`} className="text-sm font-semibold text-brand underline">Suivre</Link>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function Shell({ brand, initials, children, reportHref = "/marque/rapport", readOnly = false, banner }: { brand: string; initials: string; children: React.ReactNode; reportHref?: string; readOnly?: boolean; banner?: React.ReactNode }) {
+  const NAV = navFor(reportHref, readOnly);
+  return (
+    <>
+      <DemoBanner />
+      {banner}
+      <div className="flex min-h-screen flex-wrap bg-concrete text-[15px] leading-[22px]">
+        <aside className="flex max-w-full flex-[1_1_240px] flex-col gap-7 bg-ink px-4 py-6 text-paper lg:max-w-[260px]">
+          <div className="px-2"><Logo width={116} /></div>
+          <nav aria-label="Espace marque" className="flex flex-col gap-1">
+            {NAV.map(({ href, label, Icon, active }) => (
+              <Link key={label} href={href} prefetch={false} aria-current={active ? "page" : undefined} className={`flex min-h-11 items-center gap-2.5 rounded-[4px] px-3 ${active ? "bg-brand font-bold text-paper" : "text-paper hover:bg-ink-2"}`}>
+                <Icon />
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <div className="mt-auto flex flex-col gap-2">
+            <div className="flex items-center gap-2.5 rounded-lg bg-ink-2 p-3">
+              <span className="inline-flex size-9 items-center justify-center rounded-full bg-ok-bright font-extrabold text-ink">{initials}</span>
+              <div className="flex flex-col"><strong className="text-sm">{brand}</strong><span className="text-xs text-line">{readOnly ? "Vue de la marque (lecture seule)" : "Compte marque"}</span></div>
+            </div>
+            {!readOnly && <LogoutButton className="min-h-10 w-full rounded-[4px] px-3 text-left text-sm text-line hover:bg-ink-2" />}
+          </div>
+        </aside>
+        <main className="flex min-w-0 flex-[999_1_640px] flex-col gap-6 px-[clamp(16px,3vw,40px)] pt-7 pb-14">{children}</main>
+      </div>
+    </>
+  );
+}
+
+export function CampaignDashboard({ c, isDemo, reportHref = "/marque/rapport", readOnly = false, banner, orders }: { c: Campaign; isDemo: boolean; reportHref?: string; readOnly?: boolean; banner?: React.ReactNode; orders?: React.ReactNode }) {
+  const reached = c.objectives.filter(isReached).length;
+  const pctReached = c.objectives.length ? Math.round((reached / c.objectives.length) * 100) : 0;
+  const delta = c.kmLastWeek ? Math.round(((c.kmThisWeek - c.kmLastWeek) / c.kmLastWeek) * 100) : null;
+  const online = c.fleet.filter((f) => f.online).length;
+  const maxKm = Math.max(1, ...c.kmPerDay.map((d) => d.km));
+  const best = c.kmPerDay.reduce((a, d) => (d.km > a.km ? d : a), c.kmPerDay[0]!);
+  const vehicleLabel = (code: string) => c.fleet.find((f) => f.vehicleId === code)?.label ?? code;
+
+  return (
+    <Shell brand={c.brand} initials={c.brandInitials} reportHref={reportHref} readOnly={readOnly} banner={banner}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13px] text-muted">Campagne en cours · {frDay(c.start)} → {frDay(c.end)} · semaine {c.weekNumber}/{c.weekCount}</span>
+          <h1 className="font-display text-[34px] leading-[38px] font-extrabold tracking-[-0.02em]">{c.name}</h1>
+          {c.isTest && <span className="tag self-start bg-brand-soft text-brand" data-testid="brand-test-tag">Campagne de test · vrais km GPS, non facturée</span>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-ok-soft px-3 py-1.5 text-[13px] font-bold text-ok">
+            <span className="size-2 animate-pulse rounded-full bg-ok" />
+            {online} véhicule{online > 1 ? "s" : ""} en circulation
+          </span>
+          <Link href={reportHref} prefetch={false} className="btn btn-dark">Voir le dernier rapport</Link>
+        </div>
+      </div>
+
+      {orders}
+
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+        <div className="flex flex-col gap-1 rounded-lg bg-brand p-5 text-paper">
+          <span className="text-[13px] font-semibold">Km cette semaine</span>
+          <span className="font-display text-[40px] leading-[44px] font-extrabold">{nf.format(c.kmThisWeek)}</span>
+          <span className="text-[13px]">{delta === null ? "Première semaine" : `${delta >= 0 ? "+" : ""}${delta} % vs même jour semaine dernière`}</span>
+          {c.untrackedMinutes > 0 && <span className="text-[13px]">Suivi interrompu {c.untrackedMinutes} min (non compté)</span>}
+        </div>
+        <div className="card flex flex-col gap-1 p-5">
+          <span className="text-[13px] font-semibold text-muted">Objectifs atteints</span>
+          <span className="font-display text-[40px] leading-[44px] font-extrabold">{reached}<span className="text-2xl text-muted"> / {c.objectives.length}</span></span>
+          <div className="h-2 rounded-full bg-line-soft"><div className="h-2 rounded-full bg-ok" style={{ width: `${pctReached}%` }} /></div>
+        </div>
+        <div className="card flex flex-col gap-1 p-5">
+          <span className="text-[13px] font-semibold text-muted">Heures de circulation</span>
+          <span className="font-display text-[40px] leading-[44px] font-extrabold">{c.hoursThisWeek} h</span>
+          <span className="text-[13px] text-muted">dont {c.peakHours} h en heure de pointe</span>
+        </div>
+        <div className="card flex flex-col gap-1 p-5">
+          <span className="text-[13px] font-semibold text-muted">Communes traversées</span>
+          <span className="font-display text-[40px] leading-[44px] font-extrabold">{c.communesCovered}</span>
+          <span className="text-[13px] text-muted">{c.communesTargeted} communes ciblées au contrat</span>
+        </div>
+      </div>
+
+      <div id="carte" className="flex scroll-mt-6 flex-wrap gap-4">
+        <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-3 rounded-lg bg-ink p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-paper">
+            <strong className="text-base">Carte en direct</strong>
+            <div className="flex flex-wrap gap-4 text-[13px] text-line">
+              <span className="inline-flex items-center gap-1.5"><span className="h-1 w-[18px] rounded-full bg-ok-bright" />Trajet du jour</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-full border-2 border-paper bg-brand" />Véhicule</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-full bg-brand/40" />Zone ciblée</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-full border-2 border-paper bg-danger" />Hors ligne</span>
+            </div>
+          </div>
+          <LiveMap fleet={c.fleet.filter((f) => f.route.length > 0)} zones={c.zones} height={440} animate={isDemo && !c.isTest} hideOfflinePosition={!isDemo} />
+        </div>
+        <div className="card flex min-w-0 flex-[1_1_300px] flex-col gap-1 rounded-lg p-[18px]">
+          <strong className="mb-1 text-base">Flotte · temps réel</strong>
+          <ul className="flex flex-col">
+            {c.fleet.map((f) => (
+              <li key={f.vehicleId} className="flex items-center gap-2.5 border-b border-line-soft py-2.5 last:border-0">
+                <span className={`size-2.5 shrink-0 rounded-full ${f.online ? "bg-ok" : "bg-danger"}`} aria-label={f.online ? "En ligne" : "Hors ligne"} />
+                <div className="flex flex-1 flex-col">
+                  <strong className="text-sm">{f.label} · {f.driver}</strong>
+                  <span className={`text-[13px] ${f.online ? "text-muted" : "text-danger"}`}>{f.location}</span>
+                </div>
+                <span className="text-[13px] font-semibold">{f.kmToday} km</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-4">
+        <div id="objectifs" className="card flex min-w-0 flex-[999_1_560px] scroll-mt-6 flex-col gap-3 rounded-lg p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold">Objectifs du contrat · cette semaine</h2>
+            <span className="text-[13px] text-muted">Validés par GPS</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] border-collapse text-sm">
+              <thead>
+                <tr className="text-left text-muted">
+                  <th scope="col" className="py-2 pr-2 font-semibold">Objectif</th>
+                  <th scope="col" className="p-2 font-semibold">Véhicule</th>
+                  <th scope="col" className="w-[34%] p-2 font-semibold">Progression</th>
+                  <th scope="col" className="py-2 pl-2 font-semibold">Statut</th>
+                </tr>
+              </thead>
+              <tbody>
+                {c.objectives.map((o) => (
+                  <tr key={o.id} className="border-t border-line-soft">
+                    <td className="py-3 pr-2">{o.label}</td>
+                    <td className="p-2 whitespace-nowrap">{vehicleLabel(o.vehicleId)}</td>
+                    <td className="p-2">
+                      <ProgressBar o={o} />
+                      <span className="text-xs text-muted">{formatObjectiveValue(o)} · {objectiveProgress(o)} %</span>
+                    </td>
+                    <td className="py-3 pl-2"><StatusPill o={o} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4">
+          <div className="card flex flex-col gap-3 rounded-lg p-5">
+            <h2 className="text-base font-bold">Km par jour</h2>
+            <svg role="img" aria-label={`Kilomètres par jour : ${c.kmPerDay.map((d) => `${d.day} ${d.km}`).join(", ")}`} viewBox="0 0 300 160" className="block h-auto w-full">
+              <line x1="0" y1="130" x2="300" y2="130" stroke="#CFD1CB" />
+              {c.kmPerDay.map((d, i) => {
+                const h = Math.round((d.km / maxKm) * 100);
+                const x = 8 + i * 42;
+                const top = d === best && d.km > 0;
+                return (
+                  <g key={d.day}>
+                    <rect x={x} y={130 - h} width="30" height={h} rx="4" fill={top ? "#A3192F" : "#16181D"} />
+                    <text x={x + 15} y="148" textAnchor="middle" fontSize="11" fill="#5A5E66">{d.day[0]}</text>
+                    {top && <text x={x + 15} y={124 - h} textAnchor="middle" fontSize="11" fontWeight="700" fill="#16181D">{nf.format(d.km)}</text>}
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+          <div className="flex flex-col gap-2.5 rounded-lg bg-ink p-5 text-paper">
+            <span className="inline-flex items-center gap-2 font-bold"><MailIcon className="text-paper" />Prochain rapport</span>
+            <span className="font-display text-xl font-extrabold first-letter:uppercase">{nextMonday()} · 8 h 00</span>
+            <span className="text-sm text-line">
+              {c.reportRecipients.length ? `Envoyé à ${c.reportRecipients[0]}${c.reportRecipients.length > 1 ? ` et ${c.reportRecipients.length - 1} autre${c.reportRecipients.length > 2 ? "s" : ""}` : ""}` : "Aucun destinataire configuré"}
+            </span>
+            <Link href={reportHref} prefetch={false} className="text-sm font-semibold text-paper hover:underline">Voir le dernier rapport</Link>
+          </div>
+          <div id="contrat" className="card flex scroll-mt-6 flex-col gap-2.5 rounded-lg p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold">Contrat {c.contractRef}</h2>
+              <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${c.signedAt ? "bg-ok-soft text-ok" : "bg-brand-soft text-brand"}`}>{c.signedAt ? "Signé" : "À signer"}</span>
+            </div>
+            <span className="text-sm text-muted">
+              {c.signedAt ? `Signé électroniquement le ${frDay(c.signedAt)}` : "En attente de signature"} · {c.fleet.length} véhicules · {c.objectives.length} objectifs / semaine
+            </span>
+          </div>
+        </div>
+      </div>
+      {isDemo && !c.isTest && <span className="text-xs text-muted">Compte de démonstration : toutes les données affichées sont des exemples.</span>}
+    </Shell>
+  );
+}

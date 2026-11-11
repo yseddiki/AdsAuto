@@ -5,6 +5,8 @@ import { sendEmail } from "@/lib/email/send";
 import { purgeOldPositions } from "@/lib/gps";
 import { purgeExpiredDocuments } from "@/lib/documents";
 import { dailyObjectivesEmail } from "@/lib/email/templates";
+import { sendInactivityReminders } from "@/lib/inactivity";
+import { closeStaleTrips } from "@/lib/trips";
 
 export const dynamic = "force-dynamic";
 
@@ -22,5 +24,9 @@ export async function POST(req: Request) {
   const purge = await purgeOldPositions();
   // RGPD : pièces d'identité non vérifiées après 30 jours, et fichiers à supprimer restés en stockage.
   const documents = await purgeExpiredDocuments();
-  return NextResponse.json({ job: "daily-objectives", count: results.length, results, purge, documents });
+  // Trajets oubliés ouverts (plus de 12 h sans position) : clôturés au dernier point.
+  const staleTrips = await closeStaleTrips();
+  // Véhicules en campagne sans trajet depuis 2 jours ouvrés : rappel au propriétaire, une seule fois.
+  const inactivity = await sendInactivityReminders();
+  return NextResponse.json({ job: "daily-objectives", count: results.length, results, purge, documents, staleTrips, inactivity });
 }

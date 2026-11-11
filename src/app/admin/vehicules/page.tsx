@@ -143,7 +143,7 @@ export default async function AdminVehicles() {
 
       <TrackingSection />
 
-      <Section title="Clés API GPS (boîtiers connectés directement)" description={<>Chaque boîtier envoie ses positions à <code>/api/gps</code> avec sa clé. Régénérer une clé désactive l&apos;ancienne.</>}>
+      <Section title="Clés API GPS (boîtiers) · en développement" description={<>Pas de boîtier proposé pour l&apos;instant : le suivi se fait avec l&apos;application Ads Auto (/conduite). Clés gardées pour les essais de boîtiers : chaque boîtier envoie ses positions à <code>/api/gps</code> avec sa clé.</>}>
         {inCampaign.length === 0 ? (
           <Empty>Aucun véhicule en campagne.</Empty>
         ) : (

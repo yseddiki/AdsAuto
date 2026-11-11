@@ -15,7 +15,9 @@
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "tsx scripts/db.ts seed",
     "db:purge-demo": "node scripts/purge-demo.mjs",
-    "test:flow": "tsx --conditions=react-server scripts/flow-test.ts"
+    "test:flow": "tsx --conditions=react-server scripts/flow-test.ts",
+    "tunnel": "node scripts/tunnel.mjs",
+    "simulate:trip": "node scripts/simulate-trip.mjs"
   },
   "dependencies": {
     "@auth0/nextjs-auth0": "4.30.0",

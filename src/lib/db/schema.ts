@@ -38,6 +38,9 @@ export const wrapStatusEnum = pgEnum("wrap_status", ["a-planifier", "planifie", 
 export const payoutStatusEnum = pgEnum("payout_status", ["a-payer", "paye"]);
 export const documentKindEnum = pgEnum("document_kind", ["piece-identite", "certificat-immatriculation", "assurance"]);
 export const documentStatusEnum = pgEnum("document_status", ["a-verifier", "verifie", "refuse"]);
+export const tripStatusEnum = pgEnum("trip_status", ["en-cours", "en-arret", "termine"]);
+/** conduite : GPS actif ; arret : pause demandée par le chauffeur (GPS coupé) ; non-suivi : suivi interrompu (km estimés). */
+export const tripSegmentKindEnum = pgEnum("trip_segment_kind", ["conduite", "arret", "non-suivi"]);
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -99,6 +102,8 @@ export const vehicles = pgTable(
     gpsOnline: boolean("gps_online").notNull().default(false),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
     lastLocationLabel: text("last_location_label"),
+    /** Véhicule créé pour tester le parcours (campagne de test) : jamais dans la galerie publique. */
+    isTest: boolean("is_test").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [index("vehicles_status_idx").on(t.status), index("vehicles_provider_idx").on(t.providerId)],
@@ -139,6 +144,8 @@ export const campaigns = pgTable("campaigns", {
   paidAt: timestamp("paid_at", { withTimezone: true }),
   stripeCheckoutSessionId: text("stripe_checkout_session_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
+  /** Campagne de test (« Marque test ») : marquée test partout et exclue des totaux financiers. */
+  isTest: boolean("is_test").notNull().default(false),
   createdAt: createdAt(),
 });
 
@@ -194,6 +201,8 @@ export const campaignVehicles = pgTable(
     /** Jeton de la fiche d'intervention envoyée au floqueur (/flocage/<jeton>) */
     wrapToken: text("wrap_token").unique(),
     wrapPhotoKeys: text("wrap_photo_keys").array().notNull().default(sql`'{}'::text[]`),
+    /** Rappel « pas de trajet depuis 2 jours ouvrés » envoyé au propriétaire (une fois par période de silence) */
+    inactivityReminderAt: timestamp("inactivity_reminder_at", { withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.campaignId, t.vehicleId] })],
 );
@@ -461,6 +470,61 @@ export const providerDocuments = pgTable(
   (t) => [index("provider_documents_provider_idx").on(t.providerId)],
 );
 
+/**
+ * Trajet enregistré depuis l'écran chauffeur (/conduite) : Démarrer → Arrêt → Reprendre → … → Terminer.
+ * Les totaux sont recalculés depuis les segments à chaque événement (état mémorisé au fil de l'eau).
+ * km mesurés (GPS, comptés dans daily_stats et les objectifs) et km estimés (suivi interrompu) restent séparés.
+ */
+export const trips = pgTable(
+  "trips",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    vehicleId: uuid("vehicle_id")
+      .notNull()
+      .references(() => vehicles.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    /** Compte qui a démarré le trajet */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    status: tripStatusEnum("status").notNull().default("en-cours"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** Dernier point GPS compté pour ce trajet */
+    lastPointAt: timestamp("last_point_at", { withTimezone: true }),
+    /** Dernier point venu de l'écran chauffeur (une seule source à la fois avec Traccar Client) */
+    lastWebPointAt: timestamp("last_web_point_at", { withTimezone: true }),
+    kmMeasured: real("km_measured").notNull().default(0),
+    kmEstimated: real("km_estimated").notNull().default(0),
+    drivingSeconds: integer("driving_seconds").notNull().default(0),
+    stopSeconds: integer("stop_seconds").notNull().default(0),
+    stopCount: integer("stop_count").notNull().default(0),
+    untrackedSeconds: integer("untracked_seconds").notNull().default(0),
+    /** Clôturé automatiquement (trajet oublié ouvert) */
+    autoClosed: boolean("auto_closed").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("trips_vehicle_time_idx").on(t.vehicleId, t.startedAt),
+    // Un seul trajet ouvert par véhicule.
+    uniqueIndex("trips_one_open_per_vehicle").on(t.vehicleId).where(sql`${t.status} <> 'termine'`),
+  ],
+);
+
+export const tripSegments = pgTable(
+  "trip_segments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tripId: uuid("trip_id")
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    kind: tripSegmentKindEnum("kind").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** conduite : km mesurés ; non-suivi : km estimés (vol d'oiseau × coefficient routier) */
+    km: real("km").notNull().default(0),
+  },
+  (t) => [index("trip_segments_trip_idx").on(t.tripId, t.startedAt)],
+);
+
 /* Relations (pour db.query.*) */
 export const usersRelations = relations(users, ({ many }) => ({ brands: many(brands), providers: many(providers) }));
 export const brandsRelations = relations(brands, ({ one, many }) => ({ owner: one(users, { fields: [brands.ownerUserId], references: [users.id] }), campaigns: many(campaigns) }));
@@ -513,6 +577,14 @@ export const providerDocumentsRelations = relations(providerDocuments, ({ one })
   provider: one(providers, { fields: [providerDocuments.providerId], references: [providers.id] }),
   vehicle: one(vehicles, { fields: [providerDocuments.vehicleId], references: [vehicles.id] }),
   reviewer: one(users, { fields: [providerDocuments.reviewedBy], references: [users.id] }),
+}));
+export const tripsRelations = relations(trips, ({ one, many }) => ({
+  vehicle: one(vehicles, { fields: [trips.vehicleId], references: [vehicles.id] }),
+  campaign: one(campaigns, { fields: [trips.campaignId], references: [campaigns.id] }),
+  segments: many(tripSegments),
+}));
+export const tripSegmentsRelations = relations(tripSegments, ({ one }) => ({
+  trip: one(trips, { fields: [tripSegments.tripId], references: [trips.id] }),
 }));
 export const payoutsRelations = relations(payouts, ({ one }) => ({
   provider: one(providers, { fields: [payouts.providerId], references: [providers.id] }),

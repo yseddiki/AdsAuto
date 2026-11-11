@@ -49,7 +49,8 @@ export async function computePayouts(month: string): Promise<PayoutLine[]> {
     .innerJoin(s.vehicles, eq(s.vehicles.id, s.campaignVehicles.vehicleId))
     .innerJoin(s.offers, and(eq(s.offers.campaignId, s.campaignVehicles.campaignId), eq(s.offers.vehicleId, s.campaignVehicles.vehicleId), eq(s.offers.status, "acceptee")))
     .innerJoin(s.providers, eq(s.providers.id, s.vehicles.providerId))
-    .where(and(inArray(s.campaigns.status, ["active", "terminee"]), isNotNull(s.campaignVehicles.wrappedOn), isNotNull(s.offers.monthlyAmountCents)));
+    // Campagnes de test : jamais de versement.
+    .where(and(inArray(s.campaigns.status, ["active", "terminee"]), eq(s.campaigns.isTest, false), isNotNull(s.campaignVehicles.wrappedOn), isNotNull(s.offers.monthlyAmountCents)));
 
   const lines: PayoutLine[] = [];
   for (const r of rows) {

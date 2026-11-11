@@ -5,6 +5,7 @@ import { getDb, schema as s } from "@/lib/db";
 import { frDay, todayBrussels } from "@/lib/format";
 import { PROSPECT_STATUS, PROSPECT_STATUSES, effectiveStatus } from "@/lib/sales";
 import { computePayouts, previousMonth } from "@/lib/payouts";
+import { SILENT_WORKING_DAYS, listSilentVehicles } from "@/lib/inactivity";
 import { Empty, PageHead, Pill, Section, Stat, money } from "./ui";
 
 export const metadata: Metadata = { title: "Aujourd'hui" };
@@ -17,7 +18,8 @@ export default async function AdminHome() {
   const today = todayBrussels();
 
   const [active, prospects, proposals, prepCampaigns, unpaid, pendingVehicles, newQuotes, toPay, available, activity] = await Promise.all([
-    db.select().from(s.campaigns).where(eq(s.campaigns.status, "active")),
+    // Campagnes de test exclues des revenus et des marges.
+    db.select().from(s.campaigns).where(and(eq(s.campaigns.status, "active"), eq(s.campaigns.isTest, false))),
     db.select().from(s.prospects).orderBy(s.prospects.nextActionOn),
     db.select().from(s.proposals).orderBy(desc(s.proposals.createdAt)),
     db.query.campaigns.findMany({ where: eq(s.campaigns.status, "en-preparation"), with: { brand: true, vehicles: true } }),
@@ -69,6 +71,15 @@ export default async function AdminHome() {
     todos.push({ href: `/admin/propositions/${p.id}`, title: `${p.company} a consulté ${p.reference}`, detail: `Vue ${p.viewCount} fois · appeler pour conclure`, tone: "signal", testId: "todo-viewed" });
   }
   for (const c of unpaid) todos.push({ href: `/admin/campagnes/${c.id}`, title: `${c.brand.name} : paiement en attente`, detail: `Contrat signé ${c.signedAt ? `le ${c.signedAt.toLocaleDateString("fr-BE")}` : ""} · relancer ou noter le virement`, tone: "default", testId: "todo-unpaid" });
+  for (const v of (await listSilentVehicles()).slice(0, 8)) {
+    todos.push({
+      href: `/admin/vehicules/${v.code}`,
+      title: `${v.code} en campagne sans trajet depuis ${v.workingDays} jours ouvrés`,
+      detail: `${v.brand}${v.isTest ? " (test)" : ""} · ${v.model}${v.lastSeenAt ? ` · dernière position le ${frDay(v.lastActivityDay, { day: "numeric", month: "short" })}` : " · aucune position reçue"}${v.reminderAt ? " · rappel envoyé au propriétaire" : ""}`,
+      tone: v.workingDays >= SILENT_WORKING_DAYS + 2 ? "danger" : "signal",
+      testId: "todo-silent-vehicle",
+    });
+  }
   if (newQuotes[0]?.n) todos.push({ href: "/admin/devis", title: `${newQuotes[0].n} demande(s) de devis à traiter`, detail: "Les transformer en prospects et répondre sous 24 h", tone: "signal", testId: "todo-quotes" });
   if (pendingVehicles[0]?.n) todos.push({ href: "/admin/vehicules", title: `${pendingVehicles[0].n} véhicule(s) à vérifier`, detail: "Photos, plaque, zone : valider ou refuser", tone: "default", testId: "todo-check" });
   const lastMonth = previousMonth();

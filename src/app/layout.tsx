@@ -34,6 +34,9 @@ export const metadata: Metadata = {
     apple: { url: "/apple-touch-icon.png", sizes: "180x180" },
   },
   formatDetection: { telephone: false },
+  // Web app installée sur l'écran d'accueil de l'iPhone : plein écran, barre d'état sombre, titre court.
+  appleWebApp: { capable: true, title: "Ads Auto", statusBarStyle: "black-translucent" },
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
 export const viewport: Viewport = { themeColor: "#16181D" };

@@ -8,7 +8,7 @@ import { addDays, todayBrussels } from "@/lib/format";
 import { PLANS } from "@/lib/plans";
 import { WRAP_STATUS } from "@/lib/wrapping";
 import { adminDeleteObjective, adminMarkPaid, adminProposeVehicle } from "../../../actions";
-import { adminEndCampaign, adminMarkRemoved, adminMarkWrapped, adminStartCampaignAction, scheduleWrapAction } from "../../actions";
+import { adminEndCampaign, adminMarkRemoved, adminMarkWrapped, adminStartCampaignAction, deleteTestCampaignAction, scheduleWrapAction } from "../../actions";
 import { Empty, Flash, PageHead, Pill, Section, dateFr, dateTimeFr, money } from "../../ui";
 import { CAMPAIGN_STATUS, PAY } from "../status";
 
@@ -80,8 +80,9 @@ export default async function CampaignAdminPage({ params, searchParams }: { para
         <Link href="/admin/campagnes" className="text-sm font-semibold text-muted hover:text-ink">← Campagnes</Link>
         <PageHead eyebrow={`${c.contractRef} · ${plan?.name ?? "—"}`} title={c.brand.name} actions={
           <>
+            {(c.status === "active" || c.status === "terminee") && <Link href={`/marque/apercu/${c.id}`} prefetch={false} className="btn btn-dark" data-testid="view-as-brand">Voir comme la marque</Link>}
             {contract && <a href={`/contrats/${contract.id}/pdf`} className="btn btn-outline-dark">Contrat {signed ? "signé" : "(non signé)"}</a>}
-            <Link href={`/commandes/${c.id}`} className="btn btn-outline-dark">Page client</Link>
+            {!c.isTest && <Link href={`/commandes/${c.id}`} className="btn btn-outline-dark">Page client</Link>}
           </>
         }>
           {c.vehicleCount} véhicule{c.vehicleCount > 1 ? "s" : ""} · {c.cities.join(", ") || "—"} · {c.months} mois · {c.wrap ?? "Flocage complet"}
@@ -90,6 +91,18 @@ export default async function CampaignAdminPage({ params, searchParams }: { para
         <div className="flex flex-wrap items-center gap-3 text-sm"><Pill cls={st.cls} testId="campaign-status">{st.label}</Pill><span className="text-muted">{PAY[c.paymentStatus]}</span>{c.wrapDeadline && c.status === "en-preparation" && <span className={c.wrapDeadline < todayBrussels() ? "font-semibold text-danger" : "text-muted"}>· Pose promise avant le {dateFr(c.wrapDeadline, { day: "numeric", month: "long" })}</span>}</div>
       </div>
       <Flash ok={ok} err={err} />
+      {c.isTest && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-l-4 border-brand bg-brand-soft p-4" data-testid="test-campaign-banner">
+          <p className="text-sm">
+            <strong>Campagne de test.</strong> Vrais trajets GPS, objectifs et e-mails (objet « [Test] », envoyés à {c.reportRecipients.join(", ") || "personne"}). Non facturée, exclue des revenus, marges et versements.
+            {" "}Le chauffeur l&apos;utilise depuis <Link href="/conduite" className="link">/conduite</Link>.
+          </p>
+          <form action={deleteTestCampaignAction}>
+            <input type="hidden" name="campaignId" value={c.id} />
+            <button className="btn btn-outline-dark min-h-10 px-4 text-sm" data-testid="test-campaign-delete">Supprimer la campagne de test</button>
+          </form>
+        </div>
+      )}
 
       <ol className="grid grid-cols-1 gap-2 sm:grid-cols-5" aria-label="Avancement">
         {STEPS.map((label, i) => {
@@ -120,12 +133,12 @@ export default async function CampaignAdminPage({ params, searchParams }: { para
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      {!c.isTest && <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <div className="card flex flex-col gap-1 p-4"><span className="text-sm text-muted">Facturé à la marque</span><strong className="font-display text-2xl">{money(revenue)}<span className="text-sm font-semibold text-muted">/mois</span></strong></div>
         <div className="card flex flex-col gap-1 p-4"><span className="text-sm text-muted">Propriétaires</span><strong className="font-display text-2xl">{money(ownerCost)}<span className="text-sm font-semibold text-muted">/mois</span></strong></div>
         <div className="card flex flex-col gap-1 p-4"><span className="text-sm text-muted">Flocage (total)</span><strong className="font-display text-2xl">{money(wrapCost)}</strong></div>
         <div className="flex flex-col gap-1 rounded-lg bg-ink p-4 text-paper"><span className="text-sm text-line">Marge sur le contrat</span><strong className="font-display text-2xl" data-testid="campaign-margin">{money(marginTotal)}</strong><span className="text-xs text-muted-dark">{money(marginMonth)}/mois avant flocage</span></div>
-      </div>
+      </div>}
 
       <Section title="Visuels de la marque" description="Envoyés par la marque depuis sa page de commande. Le floqueur y accède depuis sa fiche.">
         {c.artworkKeys.length === 0 ? (

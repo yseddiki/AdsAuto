@@ -54,6 +54,31 @@ function bar(pct: number, color: string) {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;"><tr><td style="background:${C.concrete};height:8px;font-size:0;line-height:0;"><div style="width:${pct}%;height:8px;background:${color};"></div></td></tr></table>`;
 }
 
+/** Campagne de test : la mention « Test » est mise en tête de l'objet (et l'e-mail part quand même, pour vérifier le parcours). */
+export function asTest(mail: OutgoingEmail, isTest: boolean | undefined): OutgoingEmail {
+  if (!isTest) return mail;
+  return { ...mail, subject: `[Test] ${mail.subject}`, category: mail.category ? `${mail.category}-test` : "test" };
+}
+
+/** Destinataire « interne » d'une campagne de test dont le véhicule n'a pas de compte propriétaire. */
+export function testRecipientView(email: string, reached: Objective): Provider {
+  return {
+    id: "",
+    firstName: "équipe Ads Auto",
+    lastName: "",
+    email,
+    vehicles: [],
+    active: null,
+    todayObjectives: [reached],
+    weekDone: 0,
+    weekTotal: 0,
+    monthObjectivesDone: 0,
+    monthObjectivesTotal: 0,
+    pendingOffer: null,
+    contracts: [],
+  };
+}
+
 const frDate = (d: Date) => d.toLocaleDateString("fr-BE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Brussels" });
 
 /* ---------- 1. Objectifs du jour (prestataire, chaque matin) ---------- */
@@ -99,7 +124,7 @@ ${photoDue ? `<table role="presentation" width="100%" cellpadding="0" cellspacin
     `Suivre en direct : ${SITE}/prestataire`,
   ].join("\n");
 
-  return { to: p.email, subject: `Vos ${todo.length} objectifs du ${day}`, html, text, category: "daily-objectives" };
+  return asTest({ to: p.email, subject: `Vos ${todo.length} objectifs du ${day}`, html, text, category: "daily-objectives" }, p.active?.isTest);
 }
 
 /* ---------- 1b. Green flag : objectif atteint (prestataire, en cours de journée) ---------- */
@@ -148,7 +173,8 @@ ${kpi("Objectifs", `${reached} / ${c.objectives.length}`, C.concrete)}
 ${kpi("Heures de route", `${c.hoursThisWeek} h`, C.concrete)}
 ${kpi("Communes", String(c.communesCovered), C.concrete)}
 </tr></table>
-<p style="margin:16px 0 0;color:${C.muted};">${delta >= 0 ? `+${delta}` : delta} % de kilomètres par rapport à la semaine précédente · ${c.peakHours} h en heure de pointe.</p>
+${c.isTest ? `<p style="margin:0 0 12px;padding:10px 12px;background:${C.brandSoft};border-radius:4px;font-size:14px;"><strong>Campagne de test</strong> : vrais kilomètres GPS, rien n'est facturé.</p>` : ""}
+<p style="margin:16px 0 0;color:${C.muted};">${delta >= 0 ? `+${delta}` : delta} % de kilomètres par rapport à la semaine précédente · ${c.peakHours} h en heure de pointe.${c.untrackedMinutes > 0 ? ` Suivi interrompu ${c.untrackedMinutes} min (ces trajets ne sont pas comptés).` : ""}</p>
 <h2 style="margin:24px 0 4px;${DISPLAY}font-size:20px;">Objectifs du contrat</h2>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;">${rows}</table>
 ${
@@ -171,13 +197,16 @@ ${
     `Tableau de bord : ${SITE}/marque`,
   ].join("\n");
 
-  return {
-    to: c.reportRecipients,
-    subject: `Votre semaine sur la route : ${nf.format(c.kmThisWeek)} km, ${reached} objectifs atteints`,
-    html,
-    text,
-    category: "weekly-report",
-  };
+  return asTest(
+    {
+      to: c.reportRecipients,
+      subject: `Votre semaine sur la route : ${nf.format(c.kmThisWeek)} km, ${reached} objectifs atteints`,
+      html,
+      text,
+      category: "weekly-report",
+    },
+    c.isTest,
+  );
 }
 
 /* ---------- 3. Demande de devis ---------- */

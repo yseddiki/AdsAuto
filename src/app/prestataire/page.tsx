@@ -18,6 +18,8 @@ import { DocumentsSection } from "./documents-section";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb, schema as s } from "@/lib/db";
 import { providerPayouts } from "@/lib/payouts";
+import { driverVehicles, openTripFor } from "@/lib/trips";
+import { CopyButton } from "@/components/copy-button";
 
 export const metadata: Metadata = { title: "Espace prestataire" };
 export const dynamic = "force-dynamic";
@@ -53,6 +55,17 @@ export default async function ProviderSpace({ searchParams }: { searchParams: Pr
   ]);
   const paidTotal = payouts.filter((x) => x.p.status === "paye").reduce((a, x) => a + x.p.amountCents, 0);
 
+  // État honnête du suivi : pas de « suivi actif » tant qu'aucune marque n'est en route.
+  const drivable = await driverVehicles(user);
+  const openTrip = await openTripFor(drivable.map((v) => v.id));
+  const trackState = (vehicleId: string) => {
+    const dv = drivable.find((x) => x.id === vehicleId);
+    if (openTrip?.vehicleId === vehicleId) return openTrip.status === "en-arret" ? { label: "En arrêt", cls: "bg-ink text-paper" } : { label: "En trajet", cls: "bg-ok text-white" };
+    if (!dv?.campaigns.length) return { label: "Pas encore de campagne", cls: "bg-line-soft text-muted" };
+    return { label: "Prêt — appuyez sur Démarrer", cls: "bg-brand-soft text-brand" };
+  };
+  const activeVehicleId = p.active ? drivable.find((x) => x.campaigns.some((c) => c.id === p.active!.campaignId))?.id : undefined;
+
   const left = p.todayObjectives.filter((o) => !isReached(o)).length;
   const today = new Date().toLocaleDateString("fr-BE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Brussels" });
   const title = !p.active
@@ -69,6 +82,7 @@ export default async function ProviderSpace({ searchParams }: { searchParams: Pr
           <Logo width={116} />
           <nav aria-label="Espace prestataire" className="flex flex-wrap gap-1.5 text-[15px] font-semibold">
             <Link href="/prestataire" aria-current="page" className="inline-flex min-h-10 items-center rounded-full bg-ink px-3.5 text-paper">Aujourd&apos;hui</Link>
+            <Link href="/conduite" className="inline-flex min-h-10 items-center rounded-full bg-brand px-3.5 text-paper">Conduite</Link>
             <Link href="#vehicules" className="inline-flex min-h-10 items-center rounded-full px-3.5 hover:bg-line-soft">Mes véhicules</Link>
             <Link href="#documents" className="inline-flex min-h-10 items-center rounded-full px-3.5 hover:bg-line-soft">Documents</Link>
             <Link href="#contrats" className="inline-flex min-h-10 items-center rounded-full px-3.5 hover:bg-line-soft">Campagnes</Link>
@@ -147,13 +161,14 @@ export default async function ProviderSpace({ searchParams }: { searchParams: Pr
                 <div className="flex justify-between text-sm"><span className="text-line">Cette semaine</span><span className="font-bold text-ok-bright">{p.weekDone} / {p.weekTotal}</span></div>
               </section>
               <section className="card flex flex-col gap-3 rounded-lg p-5">
+                <Link href="/conduite" className="btn btn-lg btn-primary w-full font-bold" data-testid="open-driver">Ouvrir l&apos;écran de conduite</Link>
                 <div className="flex flex-col gap-2 rounded-lg bg-concrete p-4">
                   <span className="text-[13px] font-semibold text-muted">Floqué aux couleurs de</span>
                   <Plate text={p.active.brand} size="md" label={`${p.active.vehicle.model} floqué ${p.active.brand}`} />
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <strong>{p.active.vehicle.model}{p.active.vehicle.plate ? ` · ${p.active.vehicle.plate}` : ""}</strong>
-                  <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${p.active.vehicle.gpsOnline ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>{p.active.vehicle.gpsOnline ? "GPS connecté" : "GPS hors ligne"}</span>
+                  {activeVehicleId && <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${trackState(activeVehicleId).cls}`}>{trackState(activeVehicleId).label}</span>}
                 </div>
                 {(p.active.vehicle.wrappedOn || p.active.vehicle.removalOn) && (
                   <span className="text-sm text-muted">
@@ -185,38 +200,47 @@ export default async function ProviderSpace({ searchParams }: { searchParams: Pr
                 <span><strong>{v.model}</strong>{v.plate ? ` · ${v.plate}` : ""} <span className="text-sm text-muted">({v.code})</span></span>
                 <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${STATUS[v.status].cls}`}>{STATUS[v.status].label}</span>
               </div>
-              {v.status !== "refuse" &&
-                (v.trackingMode === "boitier" ? (
-                  <p className="text-sm text-muted">Suivi par boîtier GPS installé{v.lastSeenAt ? ` · dernière position ${new Date(v.lastSeenAt).toLocaleString("fr-BE", { timeZone: "Europe/Brussels" })}` : ""}.</p>
-                ) : v.trackingDeviceId ? (
-                  <div className="flex flex-wrap gap-4 rounded-lg bg-concrete p-4">
-                    <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2 text-sm">
-                      <strong className="text-base">Suivi par téléphone (Traccar Client)</strong>
-                      <ol className="list-decimal space-y-1 pl-5">
-                        <li>Installez l&apos;app gratuite <strong>Traccar Client</strong> (App Store / Google Play).</li>
-                        <li>Dans les réglages : <em>Server URL</em> = <code className="rounded bg-paper px-1.5 py-0.5 select-all">{SITE_URL}/api/traccar/osmand</code></li>
-                        <li><em>Device identifier</em> = <code className="rounded bg-paper px-1.5 py-0.5 font-bold select-all">{v.trackingDeviceId}</code></li>
-                        <li>Précision : haute · Fréquence : 30 s · puis activez le service au départ.</li>
-                      </ol>
-                      <div className="mt-1 flex flex-wrap gap-4">
-                        <span className={v.gpsOnline ? "font-semibold text-ok" : "font-semibold text-muted"}>{v.gpsOnline ? "● Suivi actif" : "○ En attente de positions"}</span>
-                        <span>Aujourd&apos;hui : <strong>{v.kmToday} km</strong></span>
-                        {v.lastSeenAt && <span className="text-muted">Dernière position : {new Date(v.lastSeenAt).toLocaleTimeString("fr-BE", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit" })}</span>}
-                      </div>
+              {v.status !== "refuse" && (
+                <div className="flex flex-wrap gap-4 rounded-lg bg-concrete p-4">
+                  <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <strong className="text-base">Suivi par l&apos;application Ads Auto</strong>
+                      <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${trackState(v.id).cls}`} data-testid={`track-state-${v.code}`}>{trackState(v.id).label}</span>
                     </div>
-                    {v.routeToday.length > 0 && (
-                      <div className="min-w-0 flex-[1_1_320px]">
-                        <LiveMap animate={false} height={240} zoom={13} fleet={[{ vehicleId: v.code, label: v.model, driver: `${p.firstName} ${p.lastName}`, online: v.gpsOnline, location: "", kmToday: v.kmToday, route: v.routeToday }]} />
-                      </div>
+                    <p>Au départ, ouvrez l&apos;écran de conduite et appuyez sur <strong>Démarrer</strong> ; <strong>Terminer</strong> à l&apos;arrivée. Le GPS du téléphone ne tourne que pendant le trajet.</p>
+                    <div className="flex flex-wrap items-center gap-4">
+                      <Link href="/conduite" className="btn btn-dark min-h-11 px-4">Écran de conduite</Link>
+                      <span>Aujourd&apos;hui : <strong>{v.kmToday} km</strong></span>
+                      {v.lastSeenAt && <span className="text-muted">Dernière position : {new Date(v.lastSeenAt).toLocaleTimeString("fr-BE", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit" })}</span>}
+                    </div>
+                    {v.trackingMode === "boitier" ? (
+                      <p className="text-muted">Boîtier GPS : en développement.</p>
+                    ) : (
+                      <details className="mt-1">
+                        <summary className="cursor-pointer font-semibold">Option : suivi écran verrouillé avec Traccar Client</summary>
+                        {v.trackingDeviceId ? (
+                          <ol className="mt-2 list-decimal space-y-1 pl-5">
+                            <li>Installez l&apos;app gratuite <strong>Traccar Client</strong> (App Store / Google Play).</li>
+                            <li><em>Server URL</em> = <code className="rounded bg-paper px-1.5 py-0.5 select-all">{SITE_URL}/api/traccar/osmand</code> <CopyButton text={`${SITE_URL}/api/traccar/osmand`} label="Copier" doneLabel="Copié ✓" className="ml-1 text-sm font-semibold text-brand underline" /></li>
+                            <li><em>Device identifier</em> = <code className="rounded bg-paper px-1.5 py-0.5 font-bold select-all">{v.trackingDeviceId}</code> <CopyButton text={v.trackingDeviceId} label="Copier" doneLabel="Copié ✓" className="ml-1 text-sm font-semibold text-brand underline" /></li>
+                            <li>Précision : haute · Fréquence : 30 s. Démarrez toujours vos trajets dans l&apos;écran de conduite.</li>
+                          </ol>
+                        ) : (
+                          <form action={enableAppTracking} className="mt-2">
+                            <input type="hidden" name="vehicleId" value={v.id} />
+                            <button className="btn btn-outline-dark min-h-10 px-4 text-sm">Obtenir mon identifiant Traccar</button>
+                          </form>
+                        )}
+                      </details>
                     )}
                   </div>
-                ) : (
-                  <form action={enableAppTracking} className="flex flex-wrap items-center gap-3 rounded-lg bg-concrete p-4 text-sm">
-                    <input type="hidden" name="vehicleId" value={v.id} />
-                    <span className="flex-1">Suivez ce véhicule avec votre téléphone : pas de boîtier à installer.</span>
-                    <button className="btn btn-dark min-h-10 px-4 text-sm">Activer le suivi par téléphone</button>
-                  </form>
-                ))}
+                  {v.routeToday.length > 0 && (
+                    <div className="min-w-0 flex-[1_1_320px]">
+                      <LiveMap animate={false} height={240} zoom={13} fleet={[{ vehicleId: v.code, label: v.model, driver: `${p.firstName} ${p.lastName}`, online: v.gpsOnline, location: "", kmToday: v.kmToday, route: v.routeToday }]} />
+                    </div>
+                  )}
+                </div>
+              )}
             </article>
           ))}
         </section>

@@ -125,6 +125,7 @@ export async function enableAppTracking(formData: FormData) {
       .where(eq(s.vehicles.id, v.id));
   }
   revalidatePath("/prestataire");
+  revalidatePath("/conduite");
 }
 
 /* ---------- Admin ---------- */

@@ -14,6 +14,7 @@ import { proposalEmail } from "@/lib/email/sales-templates";
 import { ACTIVITY_KINDS, PROSPECT_STATUSES, SECTORS, SOURCES, logActivity, newToken, nextProposalRef, type ProspectStatus } from "@/lib/sales";
 import { completeWrap, markWrapRemoved, scheduleWrap, startCampaign } from "@/lib/wrapping";
 import { generatePayouts, markPayoutPaid } from "@/lib/payouts";
+import { createTestCampaign, deleteTestCampaign } from "@/lib/test-campaign";
 
 const str = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const uuid = (v: FormDataEntryValue | null) => {
@@ -389,4 +390,31 @@ export async function markPayoutPaidAction(fd: FormData) {
   const month = str(fd.get("month"), 10);
   await markPayoutPaid(id, str(fd.get("ref"), 80) || null);
   back(`/admin/versements${/^\d{4}-\d{2}-01$/.test(month) ? `?mois=${month}` : ""}`, { ok: "Versement noté comme payé : le prestataire est prévenu." });
+}
+
+/* =================== Campagne de test =================== */
+
+/** Crée une campagne de test pour un véhicule existant, ou pour un nouveau véhicule de test (vehicleId = « nouveau »). */
+export async function createTestCampaignAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const raw = str(fd.get("vehicleId"), 40);
+  const vehicleId = raw === "nouveau" ? null : uuid(fd.get("vehicleId"));
+  const backTo = str(fd.get("back"), 120).startsWith("/admin") ? str(fd.get("back"), 120) : "/admin/campagnes";
+  if (raw !== "nouveau" && !vehicleId) back(backTo, { err: "Choisissez un véhicule." });
+  const km = Number(str(fd.get("kmTarget"), 6).replace(",", "."));
+  if (!Number.isFinite(km) || km < 1 || km > 500) back(backTo, { err: "Objectif : entre 1 et 500 km par jour." });
+  const res = await createTestCampaign({ adminEmail: admin.email, vehicleId, kmTarget: km });
+  if ("error" in res) {
+    if (res.campaignId) redirect(`/admin/campagnes/${res.campaignId}?err=${encodeURIComponent(res.error!)}`);
+    back(backTo, { err: res.error! });
+  }
+  redirect(`/admin/campagnes/${res.campaignId}?ok=${encodeURIComponent(`Campagne de test créée pour ${res.vehicleCode}. Ouvrez /conduite sur le téléphone et appuyez sur Démarrer.`)}`);
+}
+
+export async function deleteTestCampaignAction(fd: FormData) {
+  await requireAdmin();
+  const id = uuid(fd.get("campaignId"));
+  const res = await deleteTestCampaign(id);
+  if ("error" in res) back(`/admin/campagnes/${id}`, { err: res.error! });
+  back("/admin/campagnes", { ok: "Campagne de test supprimée, avec ses trajets et ses positions de test." });
 }

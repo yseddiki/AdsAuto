@@ -18,8 +18,9 @@ export async function TrackingSection() {
     <section className="card flex flex-col gap-3 p-6">
       <h2 className="font-display text-2xl font-extrabold">Suivi GPS des véhicules</h2>
       <p className="text-sm text-muted">
-        <strong>Application</strong> : le prestataire installe Traccar Client, URL <code>{SITE_URL}/api/traccar/osmand</code>, identifiant ci-dessous (il peut aussi l&apos;activer seul depuis son espace).{" "}
-        <strong>Boîtier</strong> : saisir l&apos;IMEI ; le boîtier est déclaré dans le serveur Traccar avec le même identifiant.
+        <strong>Application Ads Auto</strong> (par défaut) : le chauffeur démarre ses trajets sur <code>{SITE_URL}/conduite</code>, rien à configurer.{" "}
+        <strong>Arrière-plan (option)</strong> : Traccar Client, URL <code>{SITE_URL}/api/traccar/osmand</code> et identifiant ci-dessous (le chauffeur l&apos;obtient aussi depuis l&apos;écran de conduite).{" "}
+        <strong>Boîtier</strong> : en développement, pas proposé aux clients.
       </p>
       {rows.length === 0 && <p className="text-muted">Aucun véhicule de prestataire inscrit.</p>}
       <ul className="flex flex-col">
@@ -38,11 +39,11 @@ export async function TrackingSection() {
             </span>
             <form action={adminSetTracking} className="flex flex-wrap items-center gap-2">
               <input type="hidden" name="vehicleId" value={v.id} />
-              <select name="mode" defaultValue={v.trackingMode ?? "app"} className="field min-h-9 py-0 text-sm">
-                <option value="app">App</option>
-                <option value="boitier">Boîtier</option>
+              <select name="mode" defaultValue="app" className="field min-h-9 py-0 text-sm">
+                <option value="app">App (Traccar en arrière-plan)</option>
+                <option value="boitier" disabled>Boîtier · en développement</option>
               </select>
-              <input name="deviceId" placeholder="IMEI (vide = générer pour l'app)" className="field min-h-9 w-56 text-sm" />
+              <input name="deviceId" placeholder="Vide = générer un identifiant" className="field min-h-9 w-56 text-sm" />
               <button className="btn btn-outline-dark min-h-9 px-3 text-sm">Enregistrer</button>
             </form>
           </li>

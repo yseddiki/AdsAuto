@@ -70,6 +70,8 @@ export function demoCampaign(today = todayBrussels()): Campaign {
     fleet,
     zones: showcase.zones,
     objectives,
+    isTest: false,
+    untrackedMinutes: 0,
   };
 }
 
