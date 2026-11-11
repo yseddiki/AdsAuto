@@ -10,6 +10,7 @@ import { todayBrussels } from "@/lib/format";
 import { WRAP_STATUS } from "@/lib/wrapping";
 import { CAMPAIGN_STATUS } from "../../campagnes/status";
 import { DocumentCard } from "../../proprietaires/document-card";
+import { createTestCampaignAction } from "../../actions";
 import { Empty, Flash, PageHead, Pill, Section, dateFr, dateTimeFr } from "../../ui";
 
 export const metadata: Metadata = { title: "Fiche véhicule" };
@@ -80,6 +81,7 @@ export default async function AdminVehicle({ params, searchParams }: { params: P
           <div className="flex flex-wrap items-center gap-3">
             <PlateTag code={v.code} />
             <Pill cls={STATUS[v.status]!.cls}>{STATUS[v.status]!.label}</Pill>
+            {v.isTest && <Pill cls="bg-brand-soft text-brand">Véhicule de test</Pill>}
           </div>
           <dl className="grid grid-cols-[150px_1fr] gap-x-4 gap-y-2.5 text-sm">
             <dt className="text-muted">Plaque</dt><dd className="font-semibold">{v.plate ?? "—"}</dd>
@@ -128,14 +130,26 @@ export default async function AdminVehicle({ params, searchParams }: { params: P
             <strong className="text-base">Suivi GPS</strong>
             <span className={online ? "font-semibold text-ok" : "font-semibold text-muted"}>{online ? "● En ligne" : "○ Hors ligne"}</span>
             <span>
-              Mode : {v.trackingMode === "boitier" ? "boîtier" : v.trackingMode === "app" ? "application Traccar Client" : "non configuré"}
-              {v.trackingDeviceId ? <> · <code>{v.trackingDeviceId}</code></> : null}
+              Mode : application Ads Auto (écran chauffeur /conduite)
+              {v.trackingMode === "app" && v.trackingDeviceId ? <> · arrière-plan Traccar Client <code>{v.trackingDeviceId}</code></> : null}
+              {v.trackingMode === "boitier" ? <> · boîtier <code>{v.trackingDeviceId}</code> <Pill cls="bg-line-soft text-muted">En développement</Pill></> : null}
             </span>
             <span>Dernière position reçue : <strong>{lastSeen ? dateTimeFr(lastSeen) : "jamais"}</strong>{v.lastLocationLabel && online ? ` · ${v.lastLocationLabel}` : ""}</span>
             <span>Aujourd&apos;hui : <strong className="tabular-nums">{Math.round((stat?.km ?? 0) * 10) / 10} km</strong>{stat?.minutes ? ` · ${Math.round(stat.minutes)} min de conduite` : ""}</span>
           </div>
         </Section>
       </div>
+
+      {v.status !== "refuse" && !current.some(({ c }) => c.isTest && c.status === "active") && (
+        <Section title="Campagne de test" description="« Déjà floqué » sans vraie marque : le propriétaire (ou vous, pour un véhicule de test) roule depuis /conduite, les km valident l'objectif, les e-mails partent avec « [Test] » dans l'objet. Exclue des revenus et des versements.">
+          <form action={createTestCampaignAction} className="flex flex-wrap items-end gap-3" data-testid="vehicle-test-campaign-form">
+            <input type="hidden" name="vehicleId" value={v.id} />
+            <input type="hidden" name="back" value={back} />
+            <label className="label">Objectif (km / jour)<input name="kmTarget" inputMode="numeric" defaultValue="5" className="field w-32" /></label>
+            <button className="btn btn-primary font-bold">Créer une campagne de test pour ce véhicule</button>
+          </form>
+        </Section>
+      )}
 
       <Section title="Campagnes" description="En cours puis passées.">
         {links.length === 0 ? (
@@ -147,7 +161,7 @@ export default async function AdminVehicle({ params, searchParams }: { params: P
               <tbody>
                 {[...current, ...past].map(({ l, c, b }) => (
                   <tr key={c.id} className="border-t border-line-soft">
-                    <td className="py-2.5"><Link href={`/admin/campagnes/${c.id}`} className="font-semibold hover:underline">{c.contractRef}</Link><span className="text-muted"> · {c.name}</span></td>
+                    <td className="py-2.5"><Link href={`/admin/campagnes/${c.id}`} className="font-semibold hover:underline">{c.contractRef}</Link><span className="text-muted"> · {c.name}</span>{c.isTest && <> <Pill cls="bg-brand-soft text-brand">Test</Pill></>}</td>
                     <td>{b.name}</td>
                     <td className="whitespace-nowrap">{dateFr(c.startDate)} → {dateFr(c.endDate)}</td>
                     <td><Pill cls={CAMPAIGN_STATUS[c.status]?.cls ?? "bg-line-soft text-muted"}>{CAMPAIGN_STATUS[c.status]?.label ?? c.status}</Pill></td>

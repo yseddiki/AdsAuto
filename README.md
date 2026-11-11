@@ -22,6 +22,9 @@ Ads Auto relie des **prestataires** (artisans, livreurs, agences de déménageme
 | `/connexion`, `/inscription`, `/espace` | — | Connexion (Auth0 ou démo), choix du rôle à la première connexion, redirection vers son espace |
 | `/marque` | marque | Tableau de bord : KPI de la semaine, carte des véhicules, objectifs du contrat, km/jour, contrat |
 | `/marque/rapport` | marque | Dernier rapport hebdomadaire (même contenu que l'e-mail du lundi) |
+| `/conduite` | prestataire, admin (véhicules de test) | Écran chauffeur (web app installable) : Démarrer → Arrêt → Reprendre → Terminer, GPS du téléphone pendant le trajet seulement, km, temps de conduite, objectif du jour, carte, historique |
+| `/conduite/installer` | public | Aide : ajouter l'écran chauffeur à l'écran d'accueil (iPhone, Android) |
+| `/marque/apercu/[id]` | admin | « Voir comme la marque » : tableau de bord d'une campagne en lecture seule (et `/rapport`) |
 | `/prestataire` | prestataire | Objectifs du jour, rendez-vous de flocage, véhicules avec suivi GPS par téléphone (Traccar Client) et carte du jour, campagne proposée → convention à signer, conventions signées, paiements reçus, ajout de véhicule avec photos |
 | `/admin` | admin | Back-office Ads Auto (voir ci-dessous) |
 | `/apercu-emails/{prestataire,marque,objectif-atteint}` | mode démo | Aperçu des e-mails sur les données d'exemple |
@@ -60,7 +63,24 @@ Configuration Auth0 : créer une application **Regular Web Application**, puis
 
 ## GPS
 
-Trois entrées, une seule logique de traitement (`src/lib/gps.ts`) :
+### Écran chauffeur (par défaut) : `/conduite`
+
+Le chauffeur suit ses trajets avec l'**application Ads Auto**, une web app gratuite (pas d'App Store) installable sur l'écran d'accueil :
+
+- **Démarrer → Arrêt → Reprendre → … → Terminer**. Le GPS du téléphone (API Geolocation, haute précision) ne tourne que pendant la conduite ; pendant un arrêt il est coupé et l'écran peut s'éteindre.
+- Positions filtrées (précision > 50 m, sauts aberrants), envoyées par lots toutes les ~20 s à `/api/conduite` (session Auth0 ou démo, le chauffeur doit posséder le véhicule ; un admin ne peut conduire que des véhicules de **campagne de test**). Même traitement que Traccar : `ingestPositions` (km du jour, objectifs, « objectif atteint »).
+- Tout est **enregistré au fil de l'eau** (tables `trips`, `trip_segments`) : si iOS ferme la page, l'écran retrouve le trajet, ses km et son chrono. File locale (localStorage) renvoyée au retour du réseau. Trajet oublié ouvert : clôturé après 12 h sans position, fin au dernier point.
+- **Suivi interrompu** (app en arrière-plan, écran verrouillé, plus de 3 min sans point) : la distance est **estimée** (vol d'oiseau × 1,3) et gardée à part. Les km estimés ne valident aucun objectif et n'apparaissent pas chez la marque (seulement « suivi interrompu X min »).
+- Limites d'une page web sur iPhone : pas de GPS écran verrouillé. L'écran reste allumé (Screen Wake Lock) pendant la conduite ; au retour, l'app indique « le suivi était en pause de 10 h 02 à 10 h 15 ». Option gratuite : **Traccar Client** en arrière-plan (adresse et identifiant à copier depuis l'écran) ; ses positions comptent pour le trajet en cours, une seule source à la fois (pas de double comptage).
+- Règles de km partagées navigateur / serveur : `src/lib/trip-math.ts`. Logique des trajets : `src/lib/trips.ts`.
+
+**Campagne de test** (back-office → Campagnes, ou fiche véhicule) : « Marque test », campagne active dès aujourd'hui, objectif km bas (5 km/jour par défaut), soit sur le véhicule d'un propriétaire, soit sur un **nouveau véhicule de test à votre nom** (vous conduisez avec votre compte admin). Marquée test partout, exclue des revenus, marges et versements ; e-mails avec « [Test] » dans l'objet. « Voir comme la marque » sur la page de la campagne. « Supprimer la campagne de test » efface aussi ses trajets et positions de test.
+
+**Véhicule silencieux** : un véhicule en campagne sans position depuis 2 jours ouvrés apparaît dans « Aujourd'hui » (back-office) ; son propriétaire reçoit un rappel par e-mail, une fois (cron du matin).
+
+### Autres entrées (Traccar, boîtiers : boîtier en développement, pas proposé aux clients)
+
+Une seule logique de traitement (`src/lib/gps.ts`) :
 
 - **Application Traccar Client** (téléphone du chauffeur) → `/api/traccar/osmand` (protocole OsmAnd, paramètres d'URL ou JSON), identifiant `am-…` du véhicule.
 - **Boîtiers via serveur Traccar** → `/api/traccar/forward?secret=…` (`forward.type=json`), véhicule retrouvé par l'IMEI. Docker : `infra/traccar/`.
@@ -86,6 +106,17 @@ En mode démo, le véhicule V001 accepte la clé `gps_demo_master04`.
 Sans `SENDGRID_API_KEY`, rien n'est envoyé : les e-mails sont écrits dans les logs.
 
 Les routes `/api/cron/*` exigent `Authorization: Bearer $CRON_SECRET`. Elles sont appelées par `.github/workflows/scheduled-emails.yml` (deux heures UTC pour l'heure d'été/hiver ; l'app vérifie l'heure de Bruxelles). Lancer à la main : **Actions → E-mails planifiés → Run workflow**, ou `curl -X POST "$APP_URL/api/cron/weekly-report?force=1" -H "Authorization: Bearer $CRON_SECRET"`.
+
+## Tester sur un téléphone (HTTPS gratuit)
+
+Le GPS d'un iPhone n'est disponible qu'en HTTPS. En local, un **tunnel Cloudflare rapide** (gratuit, sans compte) expose le serveur :
+
+1. Installer `cloudflared` une fois : Windows `winget install --id Cloudflare.cloudflared` · macOS `brew install cloudflared`.
+2. Terminal 1 : `npm run dev -- -p 3300`
+3. Terminal 2 : `npm run tunnel` (port 3300 par défaut, `TUNNEL_PORT` pour un autre) → une adresse `https://….trycloudflare.com` s'affiche.
+4. Sur le téléphone : ouvrir `https://….trycloudflare.com/connexion`, « Entrer comme prestataire (démo) », puis `/conduite`. L'adresse change à chaque lancement du tunnel.
+
+Simulation sans téléphone (trajets dans Bruxelles avec arrêts, coupure, rechargement, sécurité de la route) : serveur lancé sans `SENDGRID_API_KEY`, puis `npm run simulate:trip`.
 
 ## Développement
 
@@ -138,6 +169,7 @@ En mode démo, `/connexion` propose aussi « Entrer comme Ads Auto (admin, démo
 - [x] Objectifs trajet / stationnement / passages : zones géographiques et détection automatique
 - [x] Outil de vente : prospects, propositions en ligne, flocage (floqueurs, fiches d'intervention), versements aux propriétaires
 - [x] Pages propriétaires, légales, 404, sitemap, robots
+- [x] Écran chauffeur (web app) : trajets, arrêts, suivi interrompu estimé à part, campagne de test, vue marque pour l'admin
 - [ ] Purge automatique des positions GPS après 13 mois (annoncée dans la politique de confidentialité)
 - [ ] Faire relire les modèles de contrat (`src/lib/contract-pdf.ts`) par un juriste
 - [ ] Retirer les données de démonstration avant les premiers vrais clients

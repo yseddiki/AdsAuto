@@ -4,24 +4,25 @@ import { getDb, schema as s } from "./db";
 import { getProviderView } from "./data";
 import { mondayOf, todayBrussels } from "./format";
 import { sendEmail } from "./email/send";
-import { objectiveReachedEmail } from "./email/templates";
+import { asTest, objectiveReachedEmail, testRecipientView } from "./email/templates";
 import { TRIP_WINDOW_H, detectZoneEvents, type Pt } from "./zones";
+import { countedStepKm, haversineKm } from "./trip-math";
+
+export { haversineKm };
 
 /**
  * Réception commune des positions GPS, quelle que soit la source :
  * boîtier (API /api/gps), application Traccar Client (/api/traccar/osmand) ou serveur Traccar (/api/traccar/forward).
  */
 
-export type GpsPoint = { lat: number; lng: number; speedKmh: number | null; recordedAt: Date };
+/**
+ * segmentStart : premier point d'un segment de trajet (reprise après un arrêt, suivi interrompu) :
+ * la distance depuis le point précédent n'est pas comptée comme mesurée (elle est estimée à part, cf. trips.ts).
+ */
+export type GpsPoint = { lat: number; lng: number; speedKmh: number | null; recordedAt: Date; segmentStart?: boolean };
 
-export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
-  const R = 6371;
-  const toRad = (x: number) => (x * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
+/** Distance mesurée comptée pour chaque point enregistré (0 pour le premier d'un segment ou un pas ignoré). */
+export type StepKm = { at: Date; km: number };
 
 /** Valide un point : coordonnées plausibles, horodatage ni futur (> 5 min) ni trop ancien (> 7 jours). */
 export function validPoint(p: { lat: number; lng: number; recordedAt: Date }) {
@@ -55,35 +56,36 @@ export async function ingestPositions(vehicleId: string, input: GpsPoint[]) {
   if (!engaged) {
     const latest = points.at(-1);
     if (latest) await db.update(s.vehicles).set({ gpsOnline: true, lastSeenAt: latest.recordedAt }).where(eq(s.vehicles.id, vehicleId));
-    return { stored: 0, km: {} as Record<string, number>, reached: [] as string[], ignored: "hors campagne" as const };
+    return { stored: 0, km: {} as Record<string, number>, reached: [] as string[], steps: [] as StepKm[], ignored: "hors campagne" as const };
   }
 
   // Positions déjà reçues (renvoi) ou plus anciennes que la dernière connue : ignorées.
   const [prev] = await db.select().from(s.gpsPositions).where(eq(s.gpsPositions.vehicleId, vehicleId)).orderBy(desc(s.gpsPositions.recordedAt)).limit(1);
   const fresh = prev ? points.filter((p) => p.recordedAt > prev.recordedAt) : points;
-  if (fresh.length === 0) return { stored: 0, km: {} as Record<string, number>, reached: [] as string[] };
+  if (fresh.length === 0) return { stored: 0, km: {} as Record<string, number>, reached: [] as string[], steps: [] as StepKm[] };
 
   const perDay = new Map<string, { km: number; minutes: number }>();
+  const steps: StepKm[] = [];
   let last: GpsPoint | null = prev ? { lat: prev.lat, lng: prev.lng, speedKmh: prev.speedKmh, recordedAt: prev.recordedAt } : null;
   for (const p of fresh) {
-    if (last) {
-      const gapMin = (p.recordedAt.getTime() - last.recordedAt.getTime()) / 60_000;
-      const km = haversineKm(last, p);
-      // Sauts aberrants (> 150 km/h de moyenne) et longues coupures ignorés ; bruit GPS < 30 m ignoré.
-      if (gapMin > 0 && gapMin <= 30 && km / (gapMin / 60) <= 150 && km >= 0.03) {
-        const day = todayBrussels(p.recordedAt);
-        const acc = perDay.get(day) ?? { km: 0, minutes: 0 };
-        acc.km += km;
-        acc.minutes += gapMin;
-        perDay.set(day, acc);
-      }
+    // Sauts aberrants (> 150 km/h de moyenne) et longues coupures ignorés ; bruit GPS < 30 m ignoré (règle partagée : trip-math.ts).
+    // Début de segment (reprise après un arrêt, suivi interrompu) : pas de distance mesurée depuis le point précédent.
+    const km = last && !p.segmentStart ? countedStepKm(last, p) : 0;
+    if (km > 0) {
+      const gapMin = (p.recordedAt.getTime() - last!.recordedAt.getTime()) / 60_000;
+      const day = todayBrussels(p.recordedAt);
+      const acc = perDay.get(day) ?? { km: 0, minutes: 0 };
+      acc.km += km;
+      acc.minutes += gapMin;
+      perDay.set(day, acc);
     }
+    steps.push({ at: p.recordedAt, km });
     last = p;
   }
 
   await db.transaction(async (tx) => {
     for (let i = 0; i < fresh.length; i += 500) {
-      await tx.insert(s.gpsPositions).values(fresh.slice(i, i + 500).map((p) => ({ vehicleId, ...p })));
+      await tx.insert(s.gpsPositions).values(fresh.slice(i, i + 500).map((p) => ({ vehicleId, lat: p.lat, lng: p.lng, speedKmh: p.speedKmh, recordedAt: p.recordedAt })));
     }
     for (const [day, acc] of perDay) {
       await tx
@@ -98,7 +100,7 @@ export async function ingestPositions(vehicleId: string, input: GpsPoint[]) {
   });
 
   const reached = [...(await updateKmObjectives(vehicleId)), ...(await updateZoneObjectives(vehicleId, prev ?? null, fresh))];
-  return { stored: fresh.length, km: Object.fromEntries([...perDay].map(([d, a]) => [d, Math.round(a.km * 10) / 10])), reached };
+  return { stored: fresh.length, km: Object.fromEntries([...perDay].map(([d, a]) => [d, Math.round(a.km * 10) / 10])), reached, steps };
 }
 
 /** Objectifs « km » : avancement recalculé ; e-mail au prestataire quand un objectif passe au vert (une seule fois). */
@@ -146,8 +148,16 @@ async function notifyReachedOnce(o: ObjectiveRow, periodStart: string, done: num
     .returning();
   if (!claimed.length) return false;
   const v = await db.query.vehicles.findFirst({ where: eq(s.vehicles.id, vehicleId) });
+  const camp = await db.query.campaigns.findFirst({ where: eq(s.campaigns.id, o.campaignId), columns: { isTest: true, reportRecipients: true } });
   const p = v?.providerId ? await getProviderView(v.providerId) : null;
-  if (p) await sendEmail(objectiveReachedEmail(p, { id: o.id, type: o.type, label: o.label, vehicleId: v!.code, target: o.target, done, unit: o.unit }));
+  const obj = { id: o.id, type: o.type, label: o.label, vehicleId: v?.code ?? "", target: o.target, done, unit: o.unit };
+  if (p) {
+    await sendEmail(asTest(objectiveReachedEmail(p, obj), camp?.isTest));
+  } else if (camp?.isTest && camp.reportRecipients.length) {
+    // Véhicule de test sans compte propriétaire : l'e-mail part aux destinataires de la campagne de test (l'admin).
+    const mail = objectiveReachedEmail(testRecipientView(camp.reportRecipients[0]!, obj), obj);
+    await sendEmail(asTest({ ...mail, to: camp.reportRecipients }, true));
+  }
   return true;
 }
 

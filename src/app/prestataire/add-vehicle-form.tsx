@@ -75,7 +75,7 @@ export function AddVehicleForm() {
       <label className="col-span-full flex items-start gap-2.5 text-sm">
         <input type="checkbox" name="gpsConsent" className="mt-0.5 size-5 accent-ink" />
         <span>
-          J&apos;accepte que le véhicule soit suivi par GPS pendant les campagnes (application sur mon téléphone ou boîtier installé par Ads Auto).{" "}
+          J&apos;accepte que le véhicule soit suivi par GPS pendant les campagnes, avec l&apos;application Ads Auto sur mon téléphone pendant les trajets que je démarre (et, si je l&apos;installe, l&apos;app Traccar Client).{" "}
           <Link href="/confidentialite#gps" className="link">Ce que nous gardons et combien de temps</Link>
         </span>
       </label>

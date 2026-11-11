@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb, schema as s } from "@/lib/db";
-import { ingestPositions } from "@/lib/gps";
+import { ingestDevicePositions } from "@/lib/trips";
 import { parseForward } from "@/lib/traccar";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +37,7 @@ export async function POST(req: Request) {
   // Boîtier inconnu : on répond 200 pour que Traccar ne réessaie pas en boucle.
   if (!vehicle) return Response.json({ ok: true, ignored: "unknown device" });
 
-  const result = await ingestPositions(vehicle.id, points);
+  // Trajet démarré dans l'écran chauffeur : les positions comptent pour ce trajet (une seule source à la fois).
+  const result = await ingestDevicePositions(vehicle.id, points);
   return Response.json({ ok: true, stored: result.stored });
 }

@@ -74,6 +74,10 @@ export interface Campaign {
   fleet: FleetVehicle[];
   zones: TargetZone[];
   objectives: Objective[];
+  /** Campagne de test (« Marque test ») : affichée comme telle, jamais facturée */
+  isTest: boolean;
+  /** Minutes de suivi interrompu cette semaine (mention seulement : ces km ne sont pas comptés) */
+  untrackedMinutes: number;
 }
 
 export interface ProviderVehicle {
@@ -111,6 +115,7 @@ export interface Provider {
     campaignId: string;
     brand: string;
     photoDue: string | null;
+    isTest: boolean;
   } | null;
   todayObjectives: Objective[];
   weekDone: number;

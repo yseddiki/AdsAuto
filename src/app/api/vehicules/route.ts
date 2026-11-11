@@ -63,7 +63,7 @@ export async function POST(req: Request) {
   if (!data.zone) errors.zone = "Indiquez votre zone de travail.";
   if (!(data.km in KM)) errors.km = "Choisissez une estimation.";
   if (data.availableFrom && !DATE_RE.test(data.availableFrom)) errors.availableFrom = "Date invalide.";
-  if (!data.gpsConsent) errors.gpsConsent = "L'accord pour le boîtier GPS est nécessaire.";
+  if (!data.gpsConsent) errors.gpsConsent = "L'accord pour le suivi GPS par l'application Ads Auto pendant vos trajets est nécessaire.";
   if (Object.keys(errors).length) return NextResponse.json({ ok: false, errors }, { status: 422 });
 
   const kind = KINDS[data.kind];

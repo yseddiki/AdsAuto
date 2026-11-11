@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { getDb, schema as s } from "@/lib/db";
-import { ingestPositions } from "@/lib/gps";
+import { ingestDevicePositions } from "@/lib/trips";
 import { parseOsmand } from "@/lib/traccar";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +40,8 @@ async function handle(req: Request) {
   });
   if (!vehicle) return new Response("unknown device", { status: 404 });
 
-  const result = await ingestPositions(vehicle.id, points);
+  // Trajet démarré dans l'écran chauffeur : les positions comptent pour ce trajet (une seule source à la fois).
+  const result = await ingestDevicePositions(vehicle.id, points);
   return Response.json({ ok: true, stored: result.stored });
 }
 

@@ -4,6 +4,7 @@ import { getDb, schema as s } from "./db";
 import type { Campaign, FleetVehicle, Objective, Provider, Vehicle } from "./types";
 import { WEEKDAYS_SHORT, addDays, brusselsMidnight, daysBetween, mondayOf, todayBrussels } from "./format";
 import { DEMO_MODE } from "./config";
+import { untrackedMinutes } from "./trips";
 
 /** Un boîtier est « en ligne » s'il a envoyé une position dans les 30 dernières minutes. */
 const isOnline = (v: { gpsOnline: boolean; lastSeenAt: Date | null }) =>
@@ -26,7 +27,11 @@ const initials = (name: string) =>
 
 export async function listPublicVehicles(): Promise<Vehicle[]> {
   const db = await getDb();
-  const rows = await db.select().from(s.vehicles).where(inArray(s.vehicles.status, [...PUBLIC_STATUSES])).orderBy(asc(s.vehicles.code));
+  const rows = await db
+    .select()
+    .from(s.vehicles)
+    .where(and(inArray(s.vehicles.status, [...PUBLIC_STATUSES]), eq(s.vehicles.isTest, false)))
+    .orderBy(asc(s.vehicles.code));
   return rows.map((v) => ({
     id: v.id,
     code: v.code,
@@ -103,18 +108,28 @@ export async function getCampaignView(campaignId: string, day = todayBrussels())
 
   // Trajet du jour seulement (RGPD) : jamais les jours précédents, donc jamais où le véhicule a passé la nuit.
   // Hors ligne, la carte montre le trajet sans la dernière position (voir LiveMap).
+  // Tout le tracé du jour (trajets de l'écran chauffeur compris), allégé à 400 points par véhicule.
   const fleet: FleetVehicle[] = [];
   for (const l of links) {
-    const pts = await db
+    let pts = await db
       .select({ lat: s.gpsPositions.lat, lng: s.gpsPositions.lng, at: s.gpsPositions.recordedAt })
       .from(s.gpsPositions)
-      .where(eq(s.gpsPositions.vehicleId, l.vehicle.id))
-      .orderBy(desc(s.gpsPositions.recordedAt))
-      .limit(40);
-    const route = pts
-      .filter((p) => DEMO_MODE || todayBrussels(p.at) === day)
-      .reverse()
-      .map((p) => [p.lat, p.lng] as [number, number]);
+      .where(and(eq(s.gpsPositions.vehicleId, l.vehicle.id), gte(s.gpsPositions.recordedAt, brusselsMidnight(day)), lte(s.gpsPositions.recordedAt, brusselsMidnight(addDays(day, 1)))))
+      .orderBy(asc(s.gpsPositions.recordedAt))
+      .limit(10_000);
+    if (!pts.length && DEMO_MODE) {
+      // Démo : données d'exemple datées du chargement de la base.
+      pts = (
+        await db
+          .select({ lat: s.gpsPositions.lat, lng: s.gpsPositions.lng, at: s.gpsPositions.recordedAt })
+          .from(s.gpsPositions)
+          .where(eq(s.gpsPositions.vehicleId, l.vehicle.id))
+          .orderBy(desc(s.gpsPositions.recordedAt))
+          .limit(40)
+      ).reverse();
+    }
+    const step = Math.max(1, Math.ceil(pts.length / 400));
+    const route = pts.filter((_, i) => i % step === 0 || i === pts.length - 1).map((p) => [p.lat, p.lng] as [number, number]);
     // La marque voit une entreprise ou un prénom + initiale, pas l'identité complète du particulier.
     const driver = l.provider ? l.provider.company ?? `${l.provider.firstName} ${l.provider.lastName.slice(0, 1)}.` : l.vehicle.ownerLabel ?? "";
     fleet.push({
@@ -156,6 +171,8 @@ export async function getCampaignView(campaignId: string, day = todayBrussels())
     fleet,
     zones: camp.zones,
     objectives,
+    isTest: camp.isTest,
+    untrackedMinutes: await untrackedMinutes(vehicleIds, brusselsMidnight(weekStart), brusselsMidnight(addDays(day, 1))),
   };
 }
 
@@ -211,6 +228,8 @@ export async function getProviderView(providerId: string, day = todayBrussels())
       .innerJoin(s.brands, eq(s.brands.id, s.campaigns.brandId))
       .innerJoin(s.vehicles, eq(s.vehicles.id, s.campaignVehicles.vehicleId))
       .where(and(inArray(s.campaignVehicles.vehicleId, vIds), eq(s.campaigns.status, "active")))
+      // Une vraie campagne passe avant une campagne de test sur le même véhicule.
+      .orderBy(asc(s.campaigns.isTest), desc(s.campaigns.startDate))
       .limit(1);
 
     if (link[0]) {
@@ -220,6 +239,7 @@ export async function getProviderView(providerId: string, day = todayBrussels())
         campaignId: campaign.id,
         brand: brand.name,
         photoDue: l.photoDue,
+        isTest: campaign.isTest,
       };
 
       const objs = await db
@@ -269,7 +289,8 @@ export async function getProviderView(providerId: string, day = todayBrussels())
     vehicles: await Promise.all(
       vs.map(async (v) => {
         const [stat] = await db.select({ km: s.dailyStats.km }).from(s.dailyStats).where(and(eq(s.dailyStats.vehicleId, v.id), eq(s.dailyStats.day, day)));
-        const pts = v.trackingDeviceId || v.gpsDeviceKeyHash
+        // Positions du jour (il n'y en a que pendant une campagne : écran de conduite, Traccar ou boîtier).
+        const pts = v.status !== "refuse"
           ? await db
               .select({ lat: s.gpsPositions.lat, lng: s.gpsPositions.lng })
               .from(s.gpsPositions)

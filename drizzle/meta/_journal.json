@@ -50,6 +50,13 @@
       "when": 1794421783870,
       "tag": "0006_optouts_utm_devis",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794423508647,
+      "tag": "0007_suivi_trajets",
+      "breakpoints": true
     }
   ]
 }
