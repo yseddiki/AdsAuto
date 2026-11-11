@@ -77,6 +77,12 @@ export default async function CommandePage({ params, searchParams }: { params: P
           </div>
 
           {paiement === "annule" && <p className="rounded-lg bg-danger-soft p-3 text-sm font-semibold text-danger">Paiement interrompu : vous pouvez le relancer ci-dessous.</p>}
+          {paiement === "indisponible" && (
+            <p className="rounded-lg bg-danger-soft p-3 text-sm font-semibold text-danger">
+              La formule {plan.name} n&apos;est pas encore disponible : cette commande ne peut pas être payée. Écrivez-nous à {COMPANY.email}, nous vous
+              proposons la formule {PLANS.essentiel.name}.
+            </p>
+          )}
           {paiement === "virement" && (
             <p className="rounded-lg bg-brand-soft p-3 text-sm text-brand">Le paiement en ligne n&apos;est pas encore activé : nous vous envoyons la facture par e-mail, à régler par virement.</p>
           )}

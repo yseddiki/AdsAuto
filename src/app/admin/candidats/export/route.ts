@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   const opposed = new Set(optouts.map((o) => o.email));
   const header = [
     "Reçu le", "Statut", "Prénom et nom", "Société", "Téléphone", "E-mail", "Commune ou code postal", "Type de véhicule", "Nombre de véhicules",
-    "Km par jour", "Secteur", "utm_source", "utm_campaign", "utm_content", "ref", "Prochain contact", "Note", "Compte relié", "Consentement le", "Liste d'opposition",
+    "Km par jour", "Secteur", "utm_source", "utm_campaign", "utm_content", "ref", "Prochain contact", "Note", "Journal automatique", "Compte relié", "Consentement le", "Liste d'opposition",
   ];
   const lines = rows.map((l) => [
     l.createdAt.toISOString(),
@@ -40,6 +40,7 @@ export async function GET(req: Request) {
     l.ref,
     l.nextContactOn,
     l.note,
+    l.events.map((e) => `${e.at.slice(0, 10)} ${e.text}`).join(" | "),
     l.providerId ? "oui" : "non",
     l.consentAt.toISOString(),
     opposed.has(l.email.toLowerCase()) ? "oui" : "non",

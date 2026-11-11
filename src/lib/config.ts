@@ -28,8 +28,6 @@ export const DOCUSIGN_CONFIGURED = Boolean(
   process.env.DOCUSIGN_INTEGRATION_KEY && process.env.DOCUSIGN_USER_ID && process.env.DOCUSIGN_ACCOUNT_ID && process.env.DOCUSIGN_PRIVATE_KEY,
 );
 
-export const STRIPE_CONFIGURED = Boolean(process.env.STRIPE_SECRET_KEY);
-
 export const SITE_URL = process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 /**
@@ -112,3 +110,29 @@ export const withExcl = (price: string, t: VatTerms = vatTerms()) => (t.excl ? `
 
 /** « 1 000 € HTVA · 1 210 € TVAC » (assujetti) ou « 1 000 € » (franchise). */
 export const exclAndIncl = (ht: string, ttc: string, t: VatTerms = vatTerms()) => (t.franchise ? ht : `${ht} ${t.excl} · ${ttc} ${t.incl}`);
+
+/* ---------- Stripe ---------- */
+
+const STRIPE_KEY_SET = Boolean(process.env.STRIPE_SECRET_KEY);
+
+/**
+ * La TVA est-elle correctement gérée par Stripe ? En franchise, il n'y a rien à ajouter. En régime assujetti,
+ * il faut un taux Stripe (STRIPE_TAX_RATE_ID) ou Stripe Tax (STRIPE_AUTOMATIC_TAX=true) : sinon Checkout
+ * encaisserait le montant hors TVA alors que le contrat annonce la TVA comprise.
+ */
+export const STRIPE_TAX_READY =
+  VAT_REGIME === "franchise" || Boolean(process.env.STRIPE_TAX_RATE_ID) || process.env.STRIPE_AUTOMATIC_TAX === "true";
+
+/**
+ * Paiement en ligne actif : clé Stripe présente ET TVA gérée. Clé présente sans TVA gérée (assujetti) : Stripe est
+ * bloqué par sécurité, la commande passe en facture à régler par virement (/commandes/[id]?paiement=virement),
+ * un avertissement est journalisé au démarrage et /api/health renvoie stripeBlocked: true.
+ */
+export const STRIPE_CONFIGURED = STRIPE_KEY_SET && STRIPE_TAX_READY;
+export const STRIPE_BLOCKED = STRIPE_KEY_SET && !STRIPE_TAX_READY;
+
+if (STRIPE_BLOCKED && typeof window === "undefined") {
+  console.warn(
+    "[stripe] Paiement en ligne désactivé : régime TVA « assujetti » sans STRIPE_TAX_RATE_ID ni STRIPE_AUTOMATIC_TAX=true. Les commandes passent en facture par virement.",
+  );
+}

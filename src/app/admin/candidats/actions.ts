@@ -5,11 +5,10 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb, schema as s } from "@/lib/db";
-import { LEAD_STATUSES, type LeadStatus } from "@/lib/owner-leads";
+import { LEAD_STATUSES, isRealDate, type LeadStatus } from "@/lib/owner-leads";
 import { filtersQuery, readFilters } from "./filters";
 
 const str = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 async function requireAdmin() {
   const user = await getCurrentUser();
@@ -30,7 +29,7 @@ export async function updateOwnerLead(fd: FormData) {
   const status = str(fd.get("status"), 20);
   if (!LEAD_STATUSES.includes(status as LeadStatus)) back({ err: "Statut inconnu." });
   const next = str(fd.get("nextContactOn"), 10);
-  if (next && !DATE_RE.test(next)) back({ err: "Date de prochain contact invalide." });
+  if (next && !isRealDate(next)) back({ err: "Date de prochain contact invalide." });
 
   const db = await getDb();
   const [row] = await db

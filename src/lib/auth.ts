@@ -41,6 +41,8 @@ export interface CurrentUser {
   brandId: string | null;
   providerId: string | null;
   isDemo: boolean;
+  /** Adresse e-mail vérifiée par Auth0. Les comptes de démonstration comptent comme vérifiés. */
+  emailVerified: boolean;
 }
 
 /** Utilisateur connecté, créé dans la base à sa première visite. */
@@ -81,6 +83,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     brandId: brand?.id ?? null,
     providerId: provider?.id ?? null,
     isDemo: id.sub.startsWith("demo|"),
+    emailVerified: id.emailVerified || id.sub.startsWith("demo|"),
   };
 }
 

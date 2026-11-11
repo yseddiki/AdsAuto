@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { AUTH0_CONFIGURED, DEMO_MODE, STRIPE_CONFIGURED } from "@/lib/config";
+import { AUTH0_CONFIGURED, DEMO_MODE, STRIPE_BLOCKED, STRIPE_CONFIGURED, VAT_REGIME } from "@/lib/config";
 import { STORAGE_BACKEND } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +23,9 @@ export async function GET() {
         demo: DEMO_MODE,
         auth0: AUTH0_CONFIGURED,
         stripe: STRIPE_CONFIGURED,
+        // Clé Stripe présente mais TVA non gérée (assujetti sans taux) : paiement en ligne bloqué, repli sur virement.
+        stripeBlocked: STRIPE_BLOCKED,
+        vatRegime: VAT_REGIME,
         email: Boolean(process.env.SENDGRID_API_KEY),
         ms: Date.now() - started,
       },

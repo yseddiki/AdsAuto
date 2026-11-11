@@ -18,6 +18,8 @@ export async function startPayment(fd: FormData) {
   const db = await getDb();
   const camp = await db.query.campaigns.findFirst({ where: and(eq(s.campaigns.id, id), eq(s.campaigns.brandId, user.brandId)), with: { brand: true } });
   if (!camp || camp.status !== "a-payer" || camp.paymentStatus === "paye" || !camp.plan) redirect(`/commandes/${id}`);
+  // Formule pas encore vendue (Pro GPS, boîtier) : une ancienne commande ne peut pas être payée.
+  if (!PLANS[camp.plan].available) redirect(`/commandes/${id}?paiement=indisponible`);
 
   if (STRIPE_CONFIGURED) {
     const session = await createCampaignCheckout({

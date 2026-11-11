@@ -39,6 +39,20 @@ export const LEAD_STATUS = {
 export type LeadStatus = keyof typeof LEAD_STATUS;
 export const LEAD_STATUSES = Object.keys(LEAD_STATUS) as LeadStatus[];
 
+/** Statuts encore à suivre : un candidat dans l'un d'eux, dont la date de prochain contact est atteinte, est « à recontacter ». */
+export const LEAD_FOLLOW_UP_STATUSES: LeadStatus[] = ["nouveau", "contacte", "compte-cree"];
+
+/** Même règle partout (accueil admin et page Candidats). `today` au format AAAA-MM-JJ (Bruxelles). */
+export const isLeadDue = (l: { status: string; nextContactOn: string | null }, today: string) =>
+  Boolean(l.nextContactOn && l.nextContactOn <= today && (LEAD_FOLLOW_UP_STATUSES as string[]).includes(l.status));
+
+/** Date AAAA-MM-JJ réelle (refuse 2026-13-45 ou 2026-02-30). */
+export function isRealDate(v: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
 export const MAX_LEAD_VEHICLES = 200;
 
 type Id<T extends readonly { id: string }[]> = T[number]["id"];

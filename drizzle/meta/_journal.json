@@ -57,6 +57,13 @@
       "when": 1794423508647,
       "tag": "0007_suivi_trajets",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794424131851,
+      "tag": "0008_journal_candidats",
+      "breakpoints": true
     }
   ]
 }

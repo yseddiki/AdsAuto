@@ -3,6 +3,7 @@ import Link from "next/link";
 import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { getDb, schema as s } from "@/lib/db";
 import { vatTerms } from "@/lib/config";
+import { LEAD_FOLLOW_UP_STATUSES } from "@/lib/owner-leads";
 import { frDay, todayBrussels } from "@/lib/format";
 import { PROSPECT_STATUS, PROSPECT_STATUSES, effectiveStatus } from "@/lib/sales";
 import { computePayouts, previousMonth } from "@/lib/payouts";
@@ -38,7 +39,8 @@ export default async function AdminHome() {
     db
       .select({
         fresh: sql<number>`count(*) filter (where ${s.ownerLeads.status} = 'nouveau')::int`,
-        due: sql<number>`count(*) filter (where ${s.ownerLeads.nextContactOn} <= ${today} and ${s.ownerLeads.status} in ('contacte', 'compte-cree'))::int`,
+        // Même règle que /admin/candidats (isLeadDue) : statuts LEAD_FOLLOW_UP_STATUSES, date de prochain contact atteinte.
+        due: sql<number>`count(*) filter (where ${s.ownerLeads.nextContactOn} <= ${today} and ${inArray(s.ownerLeads.status, LEAD_FOLLOW_UP_STATUSES)})::int`,
       })
       .from(s.ownerLeads),
   ]);

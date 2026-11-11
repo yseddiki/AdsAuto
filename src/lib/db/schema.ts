@@ -480,6 +480,8 @@ export const providerDocuments = pgTable(
  * La provenance (utm_*, ref) dit quelle vague d'e-mails a converti. Relié au prestataire
  * quand la personne crée ensuite son compte avec la même adresse e-mail.
  */
+export type OwnerLeadEvent = { at: string; text: string };
+
 export const ownerLeads = pgTable(
   "owner_leads",
   {
@@ -501,7 +503,13 @@ export const ownerLeads = pgTable(
     utmContent: text("utm_content"),
     ref: text("ref"),
     consentAt: timestamp("consent_at", { withTimezone: true }).notNull(),
+    /** Note de suivi de l'admin : seul l'admin l'écrit, jamais le formulaire public. */
     note: text("note"),
+    /**
+     * Journal automatique, séparé de la note : renvois du formulaire public, compte créé avec une adresse non vérifiée.
+     * Limité aux derniers événements (OWNER_LEAD_MAX_EVENTS).
+     */
+    events: jsonb("events").$type<OwnerLeadEvent[]>().notNull().default([]),
     nextContactOn: date("next_contact_on"),
     providerId: uuid("provider_id").references(() => providers.id, { onDelete: "set null" }),
     createdAt: createdAt(),

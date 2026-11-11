@@ -11,6 +11,9 @@ import { createProviderContract, markCampaignPaid, signSimple } from "@/lib/cont
 import { computePayouts, generatePayouts, markPayoutPaid, previousMonth } from "@/lib/payouts";
 import { ingestPositions } from "@/lib/gps";
 import { addDays, todayBrussels } from "@/lib/format";
+import { OWNER_LEAD_MAX_EVENTS, linkOwnerLeadToProvider, saveOwnerLead } from "@/lib/owner-leads-db";
+import { parseOwnerLead, type OwnerLeadInput } from "@/lib/owner-leads";
+import { csvCell } from "@/lib/csv";
 
 async function main() {
   process.env.PGLITE_DIR = "memory";
@@ -23,7 +26,7 @@ const ok = (name: string, cond: unknown, extra = "") => {
 const db = await getDb();
 const brandUser = await db.query.users.findFirst({ where: eq(s.users.authSub, "demo|marque") });
 const brand = await db.query.brands.findFirst({ where: eq(s.brands.ownerUserId, brandUser!.id) });
-const user = { id: brandUser!.id, email: brandUser!.email, name: "Test", role: "marque" as const, brandId: brand!.id, providerId: null, isDemo: true };
+const user = { id: brandUser!.id, email: brandUser!.email, name: "Test", role: "marque" as const, brandId: brand!.id, providerId: null, isDemo: true, emailVerified: true };
 
 // 1. Proposition → acceptation
 const [prop] = await db.insert(s.proposals).values({
@@ -95,6 +98,38 @@ const ing = await ingestPositions(v!.id, pts);
 const prog = await db.query.objectiveProgress.findFirst({ where: and(eq(s.objectiveProgress.objectiveId, obj!.id), eq(s.objectiveProgress.periodStart, todayBrussels())) });
 ok("passages détectés par GPS", prog?.done === 2, `done=${prog?.done}`);
 ok("objectif atteint signalé", ing.reached.includes("2 passages devant le magasin"), JSON.stringify(ing.reached));
+
+// 7. Candidats propriétaires : note admin protégée des renvois (B2), liaison au compte seulement si l'e-mail est vérifié (B1)
+const leadOf = (body: Record<string, unknown>) => {
+  const r = parseOwnerLead(body);
+  if (!r.ok) throw new Error(`pré-inscription invalide : ${JSON.stringify(r.errors)}`);
+  return r.data as OwnerLeadInput;
+};
+const lead = await saveOwnerLead(
+  leadOf({ fullName: "Zoé Candidate", phone: "+32 470 12 34 56", email: "Zoe.Candidate@example.be", locality: "Anderlecht", vehicleType: "camionnette", vehicleCount: 1, kmPerDay: "50-100", sector: "livraison", consent: true, utmSource: "email", utmCampaign: "vague1" }),
+);
+ok("candidat créé", lead.isNew);
+await db.update(s.ownerLeads).set({ note: "NOTE ADMIN : rappeler après 17 h", status: "contacte" }).where(eq(s.ownerLeads.id, lead.id));
+const longResend = leadOf({
+  fullName: "X".repeat(120), phone: "+32 470 99 99 99", email: "zoe.candidate@example.be", locality: "L".repeat(80), vehicleType: "camion", vehicleCount: 200,
+  kmPerDay: "plus-200", sector: "autre", consent: true, utmSource: "s".repeat(100), utmCampaign: "c".repeat(100), utmContent: "u".repeat(100), ref: "r".repeat(100),
+});
+for (let i = 0; i < 15; i++) await saveOwnerLead(longResend);
+const afterResend = await db.query.ownerLeads.findFirst({ where: eq(s.ownerLeads.id, lead.id) });
+ok("renvois : note admin intacte", afterResend?.note === "NOTE ADMIN : rappeler après 17 h", afterResend?.note ?? "");
+ok("renvois : journal séparé et plafonné", afterResend?.events.length === OWNER_LEAD_MAX_EVENTS, `${afterResend?.events.length} événements`);
+const sameEmail = await db.select().from(s.ownerLeads).where(eq(s.ownerLeads.email, "zoe.candidate@example.be"));
+ok("renvois : pas de doublon, statut gardé", sameEmail.length === 1 && afterResend?.status === "contacte");
+const [otherProv] = await db.insert(s.providers).values({ firstName: "Tiers", lastName: "Inconnu", email: "zoe.candidate@example.be" }).returning();
+const linkedUnverified = await linkOwnerLeadToProvider({ email: "ZOE.candidate@example.be", providerId: otherProv!.id, emailVerified: false });
+const afterUnverified = await db.query.ownerLeads.findFirst({ where: eq(s.ownerLeads.id, lead.id) });
+ok("e-mail non vérifié : candidat non relié", linkedUnverified === 0 && afterUnverified?.status === "contacte" && afterUnverified.providerId === null);
+ok("e-mail non vérifié : noté au journal, pas dans la note", (afterUnverified?.events.at(-1)?.text.includes("non vérifiée") ?? false) && afterUnverified?.note === "NOTE ADMIN : rappeler après 17 h");
+const linkedVerified = await linkOwnerLeadToProvider({ email: "zoe.candidate@example.be", providerId: otherProv!.id, emailVerified: true });
+const afterVerified = await db.query.ownerLeads.findFirst({ where: eq(s.ownerLeads.id, lead.id) });
+ok("e-mail vérifié : compte créé et relié", linkedVerified === 1 && afterVerified?.status === "compte-cree" && afterVerified.providerId === otherProv!.id);
+ok("CSV : téléphone +32 sans apostrophe", csvCell("+32 470 12 34 56") === '"+32 470 12 34 56"', csvCell("+32 470 12 34 56"));
+ok("CSV : formules neutralisées", ["=1+2", "+cmd|' /C calc'!A0", "@SUM(A1)", "-2+3", "+1+1", '=HYPERLINK("x")'].every((f) => csvCell(f).startsWith(`"'`)));
 
 console.log(fails ? `\n${fails} échec(s)` : "\nTout est vert.");
 process.exit(fails ? 1 : 0);

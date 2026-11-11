@@ -84,8 +84,9 @@ export async function completeSignup(_prev: SignupState, formData: FormData): Pr
       return prov!.id;
     });
     if (created) {
-      // Pré-inscrit avec la même adresse (/proprietaires#inscription) : la fiche candidat passe à « compte créé ».
-      await linkOwnerLeadToProvider(user.email, created);
+      // Pré-inscrit avec la même adresse (/proprietaires#inscription) : la fiche candidat passe à « compte créé »,
+      // seulement si l'adresse est vérifiée par Auth0 (sinon l'événement est seulement noté au journal du candidat).
+      await linkOwnerLeadToProvider({ email: user.email, providerId: created, emailVerified: user.emailVerified });
       await sendQuietly("bienvenue propriétaire", () => ownerWelcomeEmail({ to: user.email, firstName }));
     }
     redirect("/prestataire#ajouter");

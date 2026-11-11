@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { LEAD_KM_RANGES, LEAD_SECTORS, LEAD_VEHICLE_TYPES, labelOf, parseOwnerLead, sourceLabel } from "@/lib/owner-leads";
 import { saveOwnerLead } from "@/lib/owner-leads-db";
+import { isOptedOut } from "@/lib/optouts";
 import { FORM_LIMIT, FORM_SUBMIT_LIMIT, clientIp, rateLimit } from "@/lib/rate-limit";
 import { ownerLeadConfirmationEmail, ownerLeadInternalEmail, sendQuietly } from "@/lib/email/lifecycle-templates";
 
@@ -53,7 +54,8 @@ export async function POST(req: Request) {
   await Promise.all([
     sendQuietly("candidat propriétaire (équipe)", () => ownerLeadInternalEmail({ ...mail, to: ops, isNew: saved.isNew })),
     // Un renvoi du même formulaire ne redéclenche pas la confirmation (évite d'inonder une adresse saisie par un tiers).
-    saved.isNew ? sendQuietly("candidat propriétaire (confirmation)", () => ownerLeadConfirmationEmail(mail)) : Promise.resolve(),
+    // Liste d'opposition : une adresse désinscrite ne reçoit pas la confirmation (elle contient un argumentaire).
+    saved.isNew && !(await isOptedOut(l.email)) ? sendQuietly("candidat propriétaire (confirmation)", () => ownerLeadConfirmationEmail(mail)) : Promise.resolve(),
   ]);
   return NextResponse.json({ ok: true });
 }

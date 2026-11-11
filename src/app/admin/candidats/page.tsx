@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { todayBrussels } from "@/lib/format";
-import { LEAD_KM_RANGES, LEAD_SECTORS, LEAD_STATUS, LEAD_STATUSES, LEAD_VEHICLE_TYPES, labelOf, sourceLabel } from "@/lib/owner-leads";
-import { Empty, Flash, PageHead, Pill, Section, Stat, dateFr } from "../ui";
+import { isLeadDue, LEAD_KM_RANGES, LEAD_SECTORS, LEAD_STATUS, LEAD_STATUSES, LEAD_VEHICLE_TYPES, labelOf, sourceLabel } from "@/lib/owner-leads";
+import { Empty, Flash, PageHead, Pill, Section, Stat, dateFr, dateTimeFr } from "../ui";
 import { listOptOuts } from "@/lib/optouts";
 import { updateOwnerLead } from "./actions";
 import { applyFilters, filtersQuery, loadLeads, readFilters, sourceOptions, type OwnerLead } from "./filters";
@@ -34,7 +34,7 @@ export default async function OwnerLeadsPage({ searchParams }: { searchParams: P
   const opposed = new Set(optouts.map((o) => o.email));
   const rows = applyFilters(all, f);
   const count = (st: string) => all.filter((l) => l.status === st).length;
-  const due = all.filter((l) => l.nextContactOn && l.nextContactOn <= today && ["nouveau", "contacte", "compte-cree"].includes(l.status)).length;
+  const due = all.filter((l) => isLeadDue(l, today)).length;
   const campaigns = byCampaign(all);
   const keep = filtersQuery(f).slice(1);
 
@@ -120,7 +120,7 @@ export default async function OwnerLeadsPage({ searchParams }: { searchParams: P
         ) : (
           <ul className="flex flex-col divide-y divide-line-soft" data-testid="leads-list">
             {rows.map((l) => {
-              const late = l.nextContactOn && l.nextContactOn < today && !["vehicule-valide", "ecarte"].includes(l.status);
+              const late = isLeadDue(l, today) && l.nextContactOn !== today;
               const isDue = l.nextContactOn === today;
               return (
                 <li key={l.id} id={`c-${l.id}`} className="grid scroll-mt-6 gap-4 py-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]" data-testid="lead-row">
@@ -142,6 +142,18 @@ export default async function OwnerLeadsPage({ searchParams }: { searchParams: P
                     <div className="text-muted">
                       Reçu le {dateFr(l.createdAt, { day: "numeric", month: "short", year: "numeric" })} · Source&nbsp;: <span className="font-semibold text-ink" data-testid="lead-source">{sourceLabel(l)}</span>
                     </div>
+                    {l.events.length > 0 && (
+                      <details className="text-muted" data-testid="lead-events">
+                        <summary className="cursor-pointer font-semibold">Journal automatique ({l.events.length})</summary>
+                        <ul className="mt-1 flex flex-col gap-1 border-l-2 border-line pl-3 text-xs">
+                          {[...l.events].reverse().map((e, i) => (
+                            <li key={`${e.at}-${i}`} className="break-words">
+                              {dateTimeFr(new Date(e.at))} · {e.text}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
                     {l.providerId && (
                       <Link href={`/admin/proprietaires/${l.providerId}`} className="self-start font-semibold text-brand underline">
                         Voir la fiche propriétaire
