@@ -182,6 +182,23 @@ export async function startCampaign(campaignId: string) {
   const fleet = await db.select({ st: s.campaignVehicles.wrapStatus }).from(s.campaignVehicles).where(eq(s.campaignVehicles.campaignId, campaignId));
   if (fleet.length < c.vehicleCount) return { error: `Il manque ${c.vehicleCount - fleet.length} véhicule(s) dans la campagne.` };
   if (fleet.some((f) => f.st !== "pose")) return { error: "Tous les flocages doivent être posés avant de démarrer." };
+  // Un véhicule ne roule jamais pour deux vraies campagnes actives en même temps (un seul flocage, km non partagés).
+  const [busy] = await db
+    .select({ code: s.vehicles.code, ref: s.campaigns.contractRef })
+    .from(s.campaignVehicles)
+    .innerJoin(s.campaigns, eq(s.campaigns.id, s.campaignVehicles.campaignId))
+    .innerJoin(s.vehicles, eq(s.vehicles.id, s.campaignVehicles.vehicleId))
+    .where(
+      and(
+        inArray(s.campaignVehicles.vehicleId, db.select({ v: s.campaignVehicles.vehicleId }).from(s.campaignVehicles).where(eq(s.campaignVehicles.campaignId, campaignId))),
+        ne(s.campaigns.id, campaignId),
+        eq(s.campaigns.status, "active"),
+        eq(s.campaigns.isTest, false),
+        ne(s.campaignVehicles.wrapStatus, "retire"),
+      ),
+    )
+    .limit(1);
+  if (busy) return { error: `${busy.code} roule encore pour la campagne ${busy.ref} : terminez-la (ou retirez son flocage) avant de démarrer.` };
   const start = todayBrussels();
   const end = addDays(start, c.months * 30 - 1);
   await db.update(s.campaigns).set({ status: "active", startDate: start, endDate: end }).where(eq(s.campaigns.id, campaignId));

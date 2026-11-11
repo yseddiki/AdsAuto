@@ -90,11 +90,15 @@ export async function getCampaignView(campaignId: string, day = todayBrussels())
   const vehicleIds = links.map((l) => l.vehicle.id);
   const codeById = new Map(links.map((l) => [l.vehicle.id, l.vehicle.code]));
 
-  const stats = vehicleIds.length
+  // Seuls les km roulés pendant la campagne (depuis son démarrage effectif, jusqu'à sa fin) sont montrés à la marque :
+  // pas ceux d'une campagne précédente du même véhicule plus tôt dans la semaine.
+  const from = camp.startDate > lastWeekStart ? camp.startDate : lastWeekStart;
+  const to = camp.endDate < weekEnd ? camp.endDate : weekEnd;
+  const stats = vehicleIds.length && from <= to && (camp.status === "active" || camp.status === "terminee")
     ? await db
         .select()
         .from(s.dailyStats)
-        .where(and(inArray(s.dailyStats.vehicleId, vehicleIds), gte(s.dailyStats.day, lastWeekStart), lte(s.dailyStats.day, weekEnd)))
+        .where(and(inArray(s.dailyStats.vehicleId, vehicleIds), gte(s.dailyStats.day, from), lte(s.dailyStats.day, to)))
     : [];
   const inWeek = stats.filter((r) => r.day >= weekStart && r.day <= day);
   const lastWeek = stats.filter((r) => r.day >= lastWeekStart && r.day < weekStart && r.day <= addDays(day, -7));
@@ -172,7 +176,7 @@ export async function getCampaignView(campaignId: string, day = todayBrussels())
     zones: camp.zones,
     objectives,
     isTest: camp.isTest,
-    untrackedMinutes: await untrackedMinutes(vehicleIds, brusselsMidnight(weekStart), brusselsMidnight(addDays(day, 1))),
+    untrackedMinutes: await untrackedMinutes(camp.id, brusselsMidnight(weekStart), brusselsMidnight(addDays(day, 1))),
   };
 }
 

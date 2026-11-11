@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { SITE_URL } from "@/lib/config";
 import { getDb, schema as s } from "@/lib/db";
 import { brusselsMidnight, mondayOf, todayBrussels } from "@/lib/format";
-import { closeStaleTrips, driverVehicles, recentTrips } from "@/lib/trips";
+import { closeStaleTrips, driverVehicles, ownTripsOnly, recentTrips } from "@/lib/trips";
 import { DriverApp } from "./driver-app";
 
 export const metadata: Metadata = { title: "Conduite", robots: { index: false, follow: false } };
@@ -21,7 +21,7 @@ export default async function ConduitePage() {
 
   await closeStaleTrips();
   const vehicles = await driverVehicles(user);
-  const trips = await recentTrips(vehicles.map((v) => v.id), brusselsMidnight(mondayOf(todayBrussels())));
+  const trips = await recentTrips(vehicles.map((v) => v.id), brusselsMidnight(mondayOf(todayBrussels())), ownTripsOnly(user));
   let firstName = user.name?.split(/\s+/)[0] ?? "";
   if (user.providerId) {
     const db = await getDb();

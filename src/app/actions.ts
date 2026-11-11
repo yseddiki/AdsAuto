@@ -4,7 +4,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { DEMO_COOKIE, getCurrentUser, getIdentity, homeFor, safeNext } from "@/lib/auth";
 import { DEMO_LOGIN } from "@/lib/config";
 import { getDb, schema as s } from "@/lib/db";
@@ -215,6 +215,25 @@ export async function adminProposeVehicle(formData: FormData) {
     db.query.vehicles.findFirst({ where: eq(s.vehicles.code, code) }),
   ]);
   if (!c || !v || !v.providerId) redirect(`/admin/campagnes/${campaignId}?err=${encodeURIComponent(`Véhicule ${code || "?"} introuvable ou sans prestataire inscrit.`)}`);
+  if (c.isTest || v.isTest) redirect(`/admin/campagnes/${campaignId}?err=${encodeURIComponent("Campagnes et véhicules de test ne se mélangent pas aux vraies campagnes.")}`);
+  // Un seul flocage à la fois : pas de vraie campagne en cours (préparation ou active) qui chevauche celle-ci.
+  const [busy] = await db
+    .select({ ref: s.campaigns.contractRef, start: s.campaigns.startDate, end: s.campaigns.endDate })
+    .from(s.campaignVehicles)
+    .innerJoin(s.campaigns, eq(s.campaigns.id, s.campaignVehicles.campaignId))
+    .where(
+      and(
+        eq(s.campaignVehicles.vehicleId, v.id),
+        ne(s.campaigns.id, c.id),
+        eq(s.campaigns.isTest, false),
+        inArray(s.campaigns.status, ["active", "en-preparation"]),
+        ne(s.campaignVehicles.wrapStatus, "retire"),
+        lte(s.campaigns.startDate, c.endDate),
+        gte(s.campaigns.endDate, c.startDate),
+      ),
+    )
+    .limit(1);
+  if (busy) redirect(`/admin/campagnes/${campaignId}?err=${encodeURIComponent(`${code} roule déjà pour la campagne ${busy.ref} sur cette période.`)}`);
   const [offer] = await db
     .insert(s.offers)
     .values({

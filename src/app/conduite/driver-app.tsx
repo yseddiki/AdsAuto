@@ -12,6 +12,7 @@ import {
   MAX_ACCURACY_M,
   SEND_MIN_STEP_KM,
   countedStepKm,
+  formatChrono,
   formatClock,
   formatDuration,
   haversineKm,
@@ -467,7 +468,7 @@ export function DriverApp({ vehicles, trips, firstName, role, siteUrl }: { vehic
           <h1 className="font-display text-3xl font-extrabold">Pas encore de véhicule à suivre</h1>
           <p className="text-muted">
             {role === "admin"
-              ? "Créez une campagne de test dans le back-office (Campagnes ou fiche d'un véhicule) : le véhicule apparaîtra ici."
+              ? "Back-office → Campagnes → « Créer mon véhicule de test », puis sa campagne de test : votre véhicule apparaîtra ici."
               : "Ajoutez votre véhicule dans votre espace. Le suivi s'active dès que votre véhicule roule pour une marque."}
           </p>
           <Link href={role === "admin" ? "/admin/campagnes#test" : "/prestataire#ajouter"} className="btn btn-lg btn-primary font-bold">
@@ -560,7 +561,7 @@ export function DriverApp({ vehicles, trips, firstName, role, siteUrl }: { vehic
       {!recap && (
         <dl className="grid grid-cols-3 gap-2" aria-label="Chiffres du trajet">
           <Figure label={inTrip ? "Km du trajet" : "Km aujourd'hui"} value={kmFmt(inTrip ? tripKm : totals?.kmToday ?? 0)} testId="fig-km" />
-          <Figure label="Conduite" value={inTrip ? formatClock(drivingS) : formatDuration(todayDriving)} testId="fig-drive" />
+          <Figure label="Conduite" value={inTrip ? formatChrono(drivingS) : formatDuration(todayDriving)} testId="fig-drive" />
           <Figure
             label="Objectif du jour"
             value={obj ? (obj.done >= obj.target ? "Atteint" : `${obj.done}/${obj.target}${obj.unit === "km" ? " km" : ""}`) : "—"}
@@ -668,9 +669,10 @@ function Frame({ firstName, children }: { firstName: string; children: React.Rea
 
 function Figure({ label, value, tone, testId }: { label: string; value: string; tone?: "ok"; testId?: string }) {
   return (
-    <div className={`flex flex-col gap-1 rounded-lg border p-3 ${tone === "ok" ? "border-ok bg-ok-soft" : "border-line bg-paper"}`}>
-      <dt className="text-[13px] font-semibold text-muted">{label}</dt>
-      <dd className={`font-display text-[30px] leading-none font-extrabold tabular-nums ${tone === "ok" ? "text-ok" : "text-ink"}`} data-testid={testId}>{value}</dd>
+    <div className={`flex min-w-0 flex-col gap-1 rounded-lg border px-2 py-3 ${tone === "ok" ? "border-ok bg-ok-soft" : "border-line bg-paper"}`}>
+      <dt className="text-[13px] leading-tight font-semibold text-muted">{label}</dt>
+      {/* Taille qui suit la largeur (375 px : ~22 px) : « 10:05:09 » ou « 1 234,5 » tiennent sur une ligne dans la colonne. */}
+      <dd className={`font-display text-[clamp(20px,6vw,30px)] leading-none font-extrabold whitespace-nowrap tabular-nums ${tone === "ok" ? "text-ok" : "text-ink"}`} data-testid={testId}>{value}</dd>
     </div>
   );
 }

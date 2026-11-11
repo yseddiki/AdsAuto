@@ -2,7 +2,7 @@
 mission: lancement · tâche #13 suivi-gps-web
 agent: dev
 date: 2026-11-11
-statut: à relire
+statut: à relire (corrections qa faites)
 pour: qa, puis orchestrateur (fusion), social / ads (section marketing)
 ---
 
@@ -63,15 +63,73 @@ Branche `suivi-gps-web` (worktree `C:\youssef\AdsAuto-suivi`). Rien n'est pouss�
 
 ## À vérifier en priorité par qa
 1. **Route `/api/conduite`**
-   - Rôle : prestataire (ses véhicules) ou admin (seulement les véhicules d'une campagne de test **active**).
+   - Rôle : prestataire (ses véhicules réels) ou admin (seulement les véhicules `is_test` et ses propres trajets).
    - Contrôles : `tripForUser` répond 404 identique pour un trajet inexistant ou appartenant à un autre compte, contrôle d'origine, JSON obligatoire, 200 ko et 500 points maximum.
    - Limite de débit **en mémoire** (90 requêtes/min par compte, une seule instance App Platform).
-   - Horodatages acceptés jusqu'à 2 h en arrière pour Démarrer, et bornés pour Arrêt et Terminer.
-2. **IDOR** : `driverVehicles` / `tripForUser` / `startTrip`. Un admin ne peut pas injecter de positions dans la campagne réelle d'un propriétaire.
-3. **Données de test exclues des finances** : `admin/page.tsx` (revenu, marge), `payouts.ts`, page campagne. La galerie publique exclut les `vehicles.is_test`. `deleteTestCampaign` efface les trajets, positions et stats du jour liés au test seulement si le véhicule n'est dans aucune vraie campagne.
+   - Horodatages acceptés jusqu'à 5 min en arrière pour Démarrer (2 h avant la relecture qa), et bornés pour Arrêt et Terminer.
+2. **IDOR** : `driverVehicles` / `tripForUser` / `startTrip`. Un admin ne peut ni conduire un véhicule réel ni toucher au trajet d'un autre compte.
+3. **Données de test exclues des finances** : `admin/page.tsx` (revenu, marge), `payouts.ts`, page campagne. La galerie publique exclut les `vehicles.is_test`. `deleteTestCampaign` n'efface que des données de véhicules `is_test` (refus explicite sinon).
 4. Concordance des km : `ingestPositions` (refactor + `segmentStart`) ne doit pas changer le comportement pour Traccar et les boîtiers (aucun `segmentStart` envoyé par ces routes).
 5. `Permissions-Policy` passée à `geolocation=(self)`.
 6. Ce qui reste en dev seulement : origines `*.trycloudflare.com` (`isDev` dans `next.config.ts`).
+
+## Corrections qa (relecture `2026-11-11-suivi-gps-web-qa.md`, verdict « À corriger »)
+Aucune modification de schéma : la migration reste `0005_suivi_trajets` (inchangée).
+
+- **B1 — l'admin ne touche jamais un véhicule réel.**
+  - `driverVehicles` : un admin ne voit que les véhicules `is_test`, un prestataire jamais un véhicule `is_test`.
+  - Un véhicule réel ne roule que pour ses vraies campagnes, un véhicule de test que pour ses campagnes de test. `v.campaigns[0]` est donc toujours la bonne campagne.
+  - `tripForUser` : l'admin n'accède qu'à **ses propres trajets** (`trip.userId`). `GET /api/conduite` et l'historique de l'admin aussi.
+  - Nouvelle action admin **« Créer mon véhicule de test »** (`createMyTestVehicle`, véhicule `is_test` nommé « Véhicule test — <nom> », e-mail de l'admin en propriétaire affiché).
+  - `createTestCampaign` refuse côté serveur tout véhicule non `is_test`, ou ayant eu une vraie campagne ou une offre.
+  - Le formulaire « Campagne de test » de la fiche véhicule n'apparaît que pour un véhicule de test. `adminProposeVehicle` refuse de mélanger test et vrai.
+- **B2 — suppression limitée aux données de test.**
+  - `deleteTestCampaign` refuse explicitement toute suppression si un véhicule lié n'est pas `is_test`.
+  - Pour le véhicule de test, elle n'efface que les trajets de **cette** campagne, ainsi que les positions et km depuis sa création jusqu'à la campagne de test suivante du même véhicule.
+  - Le véhicule de test est gardé, avec une action séparée « Supprimer ce véhicule de test » (refusée si campagne active ou vraie campagne).
+- **M1 — un objectif ne compte que les km de sa campagne.**
+  - `ingestPositions` n'enregistre plus de positions pendant `en-preparation`, seulement en campagne **active** : rien avant le démarrage effectif, le jour même compris.
+  - `updateKmObjectives` compte depuis `max(début de période, campaign.startDate)`. `startDate` est le jour du passage en `active`, posé par `startCampaign`.
+  - Le tableau de bord et le rapport marque (`getCampaignView`) ne prennent que les jours de la campagne. Le suivi interrompu y est compté par campagne (`trips.campaignId`), plus par véhicule.
+  - **Une seule vraie campagne active par véhicule** : refus à la proposition (`adminProposeVehicle`, périodes qui se chevauchent) et au démarrage (`startCampaign`, véhicule encore actif ailleurs). Ce n'était imposé nulle part.
+- **M2 — chrono lisible à 375 px.** Valeurs en `text-[clamp(20px,6vw,30px)]`, chiffres tabulaires, sans retour à la ligne, colonnes `min-w-0`. Le chrono s'affiche « 4:05 » sous une heure et « 1 h 05 » au-delà (`formatChrono`).
+- **m1.** Démarrer antidaté de **5 min** au plus (contre 2 h avant), points d'avant le début du trajet refusés. Une vitesse implicite de plus de 200 km/h entre deux points fait rejeter le point.
+- **m2.** Horloge du téléphone en avance :
+  - écran chauffeur : tout le lot est recalé sur l'heure du serveur, écarts conservés ;
+  - toutes sources : `ingestPositions` ramène un point futur à « maintenant ».
+  Un point futur ne bloque plus les suivants (écran et Traccar).
+- **m3.** Positions Traccar d'avant Démarrer ignorées : gardé et documenté (code et limites connues).
+- **m4.** **Un seul trajet ouvert par compte** : verrou `pg_advisory_xact_lock` par compte dans la transaction de Démarrer (Postgres et PGlite), en plus de l'index unique par véhicule.
+- **m5.**
+  - Un seul rappel d'inactivité par véhicule (dédoublonné, réservation sur tous ses liens).
+  - Plus de minutes de test dans le rapport d'une vraie campagne.
+  - Plus de campagne de test sur un véhicule réel, donc plus de positions Traccar gardées « pour le test ».
+  - Service worker servi par `src/app/sw.js/route.ts`, nom de cache `adsauto-coquille-<build>` (`ADSAUTO_BUILD_ID` dans `next.config.ts`). `public/sw.js` est supprimé.
+
+**Vérifications après correction** (`next dev -p 3300`, PGlite neuve, sans `SENDGRID_API_KEY`) :
+- `npm run typecheck` OK · `npm run build` OK (`/sw.js` généré au build) · `npm run test:flow` tout vert.
+- `npm run simulate:trip` : **49/49 OK** (~14 min en temps réel).
+  - Scénario fondateur : « Créer mon véhicule de test », refus sur V001, un seul trajet pour deux Démarrer simultanés, 2 arrêts, coupure de 10 min (600 s, 5,12 km estimés à part), rechargement.
+  - Trajet : 5,03 km mesurés = calcul du navigateur, conduite 466 s exacte, objectif test atteint, vue marque avec le tracé.
+  - Scénario Karim : sécurité, IDOR admin/prestataire, antidatage borné, point à 2 h refusé, vitesse impossible rejetée, point futur recalé puis point suivant accepté, Traccar ignoré, km du jour 172,0 → 174,3.
+  - Nettoyage : km de test effacés, km de Karim intacts, véhicules de test supprimés.
+- **Scripts d'attaque qa rejoués** :
+  - `attack.mjs admin-real` : « V001 absent pour admin ».
+  - `admin-end-karim` : points et fin du trajet de Karim par l'admin → **404 / 404**.
+  - `race` : 1 trajet pour 6 Démarrer.
+  - `time` :
+    - Démarrer en 2000 → ramené à 5 min (ou après la dernière position du véhicule) ;
+    - point à +4,5 min → stocké à « maintenant » (`lastPointAt` plus jamais dans le futur) ;
+    - le point suivant du script est refusé **pour vitesse impossible** (1,1 km en moins d'une seconde), pas pour blocage. La simulation vérifie le cas réaliste : point futur puis point suivant au même endroit, les deux sont stockés.
+  - `backdate` (Karim) : **0 km** (contre 247 km avant).
+  - `backdate2.mjs` ne peut plus s'exécuter (« nouveau véhicule » n'existe plus dans le formulaire). Variante `backdate3.mjs` sur « Créer mon véhicule de test » : début retenu à maintenant − 5 min, **1,0 km** au lieu de 247.
+  - `delete.mjs` : aucune campagne de test ne peut exister sur V001, le script s'arrête. Les km de V001 restent intacts (174,3 / 420,3). *Attention : ce script termine d'abord la vraie campagne Brasserie Nova (action admin autorisée).*
+  - `ux375.mjs` (lancé via `ux375b.mjs`, qui ouvre un onglet neuf : sous Windows, Chrome restait sur `about:blank`) :
+    - à 375 px, « 10:05:09 », « 1 234,5 » et « Atteint » tiennent dans leur colonne (`scrollWidth = clientWidth = 91`) ;
+    - aucun défilement horizontal, boutons ≥ 48 px ;
+    - captures dans `…\scratchpad\ux-fix\`.
+- E-mails en dry-run seulement : `[Test] Objectif atteint : Rouler 5 km → demo-admin@…`.
+- Serveur 3300 et Chrome 9333 arrêtés.
 
 ## Limites connues
 - Une page web n'a **pas de GPS écran verrouillé ou en arrière-plan** (iOS). L'écran est gardé allumé (Wake Lock, iOS 16.4+, repli silencieux) et chaque coupure est signalée et estimée à part. Option : Traccar Client en arrière-plan.
@@ -79,7 +137,8 @@ Branche `suivi-gps-web` (worktree `C:\youssef\AdsAuto-suivi`). Rien n'est pouss�
 - Les km estimés sont un vol d'oiseau × 1,3, sans routage, donc plutôt prudents.
 - Comme avec Traccar, un téléphone peut envoyer de fausses positions : le contrôle anti-fraude n'est pas traité.
 - Rare : des points Traccar reçus pendant un « Arrêt » comptent dans le km du jour mais pas dans le trajet.
-- Un véhicule réel avec une campagne de test : l'e-mail du matin du propriétaire montre la vraie campagne. L'objectif test s'affiche dans l'écran de conduite.
+- Positions Traccar mémorisées hors réseau **avant** Démarrer puis envoyées pendant le trajet : ignorées (le trajet ne compte que ce qui suit son début). Documenté dans `ingestDevicePositions`.
+- Jour où une vraie campagne se termine et une autre démarre sur le même véhicule : les km de ce jour-là comptent pour les deux (cas rare, la garde « une seule vraie campagne active » l'empêche le reste du temps).
 - Le seuil « véhicule silencieux » (2 jours ouvrés) ne tient pas compte des jours fériés.
 
 ## En attente de validation humaine
@@ -92,25 +151,28 @@ Branche `suivi-gps-web` (worktree `C:\youssef\AdsAuto-suivi`). Rien n'est pouss�
 
 ## Mode d'emploi pour le fondateur
 
-### A. En local, sur votre iPhone (mode démo)
+### A. En local, sur votre iPhone (mode démo) — mis à jour après la relecture qa
 1. Dans `C:\youssef\AdsAuto-suivi` : `npm install` (déjà fait), puis **terminal 1** : `npm run dev -- -p 3300`.
 2. Une seule fois, installez le tunnel : `winget install --id Cloudflare.cloudflared`, puis rouvrez le terminal.
 3. **Terminal 2** : `npm run tunnel`. Notez l'adresse `https://….trycloudflare.com` affichée. Elle change à chaque lancement.
-4. Sur l'ordinateur, ouvrez `http://localhost:3300/connexion` → « Entrer comme Ads Auto (admin, démo) » → **Campagnes** → section « Campagne de test » → véhicule **V001 · Karim** (ou « Nouveau véhicule de test, à mon nom ») → objectif 5 km → **Créer la campagne de test**.
-5. Sur l'iPhone, dans **Safari** : `https://….trycloudflare.com/connexion` → « Entrer comme prestataire (démo) » (ou admin si vous avez choisi le véhicule à votre nom) → `/conduite`.
+4. Sur l'iPhone, dans **Safari** : `https://….trycloudflare.com/connexion` → « Entrer comme Ads Auto (admin, démo) » → **Campagnes** → section « Campagne de test » :
+   1. **Créer mon véhicule de test** (un véhicule à votre nom, invisible du public) ;
+   2. choisissez-le, objectif 5 km → **Créer la campagne de test**.
+   Une campagne de test ne se crée **jamais** sur le véhicule d'un propriétaire (V001 de Karim, par exemple) : le serveur refuse.
+5. Toujours sur l'iPhone, avec ce compte admin : ouvrez `/conduite`. (Pour voir l'écran d'un propriétaire, « Entrer comme prestataire (démo) » : Karim roule pour sa vraie campagne Brasserie Nova.)
 6. Le guide s'ouvre (3 écrans) : **Autoriser** la localisation, puis Partager → **Sur l'écran d'accueil**, puis téléphone sur support.
 7. Ouvrez Ads Auto depuis l'écran d'accueil, puis appuyez sur **Démarrer** et roulez. Utilisez **Arrêt** pour une pause, puis **Reprendre**. À la fin, **Terminer** puis « Oui, terminer » : le récapitulatif affiche les km, la conduite, les arrêts et le tracé.
 8. Après 5 km, « Objectif du jour » passe à **Atteint**. Dans le terminal 1 : `[email:dry-run] [Test] Objectif atteint : Rouler 5 km`.
 9. Retour au back-office : Campagnes → la campagne de test → **Voir comme la marque** pour voir la carte avec le tracé, les km et les objectifs. « Voir le dernier rapport » montre le rapport de la semaine en cours.
-10. À la fin, sur la page de la campagne, utilisez **Terminer la campagne** puis **Supprimer la campagne de test**.
+10. À la fin, sur la page de la campagne : **Supprimer la campagne de test** (trajets, positions et km de test effacés). Votre véhicule de test reste disponible pour un prochain essai ; « Supprimer ce véhicule de test » dans Campagnes s'il ne sert plus.
 
-Sans téléphone : `npm run simulate:trip` (serveur lancé sur 3300, sans clé SendGrid).
+Sans téléphone : `npm run simulate:trip` (serveur lancé sur 3300, sans clé SendGrid ; ~14 min en temps réel, `SIM_GAP_MIN=4` pour raccourcir).
 
 ### B. En production (après fusion et migration validées)
-1. Connectez-vous avec votre compte (admin) → Campagnes → « Campagne de test » → **Nouveau véhicule de test, à mon nom** → Créer.
+1. Connectez-vous avec votre compte (admin) → Campagnes → « Campagne de test » → **Créer mon véhicule de test**, puis **Créer la campagne de test** sur ce véhicule.
 2. Sur l'iPhone, ouvrez `https://adsauto.be/conduite` avec le même compte, puis ajoutez l'app à l'écran d'accueil (aide : `/conduite/installer`).
-3. Roulez comme en A.7. Les e-mails « [Test] … » arrivent à votre adresse admin.
-4. Ouvrez **Voir comme la marque** depuis la campagne, puis supprimez-la après le test (elle efface aussi le véhicule de test, ses trajets et ses positions).
+3. Roulez avec votre voiture comme en A.7. Les e-mails « [Test] … » arrivent à votre adresse admin.
+4. Ouvrez **Voir comme la marque** depuis la campagne, puis **Supprimer la campagne de test** après l'essai (seules les données de votre véhicule de test sont effacées).
 
 ## Pour le marketing
 **Prestataires** : « Votre téléphone suffit. Ouvrez Ads Auto, appuyez sur Démarrer, roulez. » Pas d'app à télécharger depuis un store, pas de boîtier à installer. Le GPS ne tourne que pendant les trajets que vous démarrez, jamais le reste du temps (argument vie privée). Vos km et votre objectif du jour sont visibles en direct, avec l'historique de la semaine. Un bouton **Arrêt** sert pour les livraisons et les pauses.

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { MAX_FUTURE_S } from "@/lib/trip-math";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth";
 import {
   addTripPoints,
@@ -6,6 +7,7 @@ import {
   driverTotals,
   driverVehicles,
   openTripFor,
+  ownTripsOnly,
   startTrip,
   tripAction,
   tripForUser,
@@ -76,7 +78,7 @@ export async function GET(req: Request) {
   if (user instanceof Response) return user;
   await closeStaleTrips();
   const vehicles = await driverVehicles(user);
-  const open = await openTripFor(vehicles.map((v) => v.id));
+  const open = await openTripFor(vehicles.map((v) => v.id), ownTripsOnly(user));
   const url = new URL(req.url);
   const vehicleParam = url.searchParams.get("vehicle");
   const vid = open?.vehicleId ?? vehicles.find((v) => v.id === vehicleParam)?.id ?? vehicles[0]?.id ?? null;
@@ -102,6 +104,11 @@ function parsePoints(raw: unknown): TripPoint[] | null {
     const speed = num(p?.speed);
     out.push({ lat, lng, recordedAt: t, speedKmh: Number.isFinite(speed) && speed >= 0 && speed < 300 ? speed : null, gap: p?.gap === true });
   }
+  // Horloge du téléphone en avance (moins de 5 min) : tout le lot est recalé sur l'heure du serveur, écarts conservés.
+  // Au-delà de 5 min, validPoint écarte les points concernés. Un point futur ne bloque donc jamais les suivants.
+  const now = Date.now();
+  const ahead = Math.max(0, ...out.map((p) => p.recordedAt.getTime() - now).filter((d) => d <= 5 * 60_000));
+  if (ahead > MAX_FUTURE_S * 1000) for (const p of out) p.recordedAt = new Date(p.recordedAt.getTime() - ahead);
   return out;
 }
 

@@ -1,8 +1,11 @@
 import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV !== "production";
+/** Identifiant du build (commit si fourni par la plateforme), repris dans le nom du cache du service worker. */
+const BUILD_ID = process.env.ADSAUTO_BUILD_ID ?? process.env.COMMIT_SHA ?? process.env.SOURCE_VERSION ?? Date.now().toString(36);
 
 const nextConfig: NextConfig = {
+  env: { ADSAUTO_BUILD_ID: BUILD_ID },
   poweredByHeader: false,
   // Postgres embarqué (dev) et client Postgres : chargés tels quels côté serveur.
   serverExternalPackages: ["@electric-sql/pglite", "postgres"],

@@ -140,8 +140,9 @@ export default async function AdminVehicle({ params, searchParams }: { params: P
         </Section>
       </div>
 
-      {v.status !== "refuse" && !current.some(({ c }) => c.isTest && c.status === "active") && (
-        <Section title="Campagne de test" description="« Déjà floqué » sans vraie marque : le propriétaire (ou vous, pour un véhicule de test) roule depuis /conduite, les km valident l'objectif, les e-mails partent avec « [Test] » dans l'objet. Exclue des revenus et des versements.">
+      {/* Campagne de test : seulement sur un véhicule de test, jamais sur le véhicule d'un propriétaire. */}
+      {v.isTest && !current.some(({ c }) => c.status === "active") && (
+        <Section title="Campagne de test" description="Vous roulez avec ce véhicule de test depuis /conduite : les km valident l'objectif, les e-mails partent avec « [Test] » dans l'objet. Exclue des revenus et des versements.">
           <form action={createTestCampaignAction} className="flex flex-wrap items-end gap-3" data-testid="vehicle-test-campaign-form">
             <input type="hidden" name="vehicleId" value={v.id} />
             <input type="hidden" name="back" value={back} />
