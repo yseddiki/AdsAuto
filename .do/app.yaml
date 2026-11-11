@@ -18,14 +18,16 @@ region: lon
 
 databases:
   # Cluster « Managed PostgreSQL » (sauvegardes quotidiennes), même région que l'app (LON1).
-  # cluster_name = nom EXACT du cluster (page Databases). Ne pas ajouter db_name / db_user :
-  # App Platform connecte alors l'app avec l'utilisateur admin du cluster (droits de créer les tables).
+  # cluster_name = nom EXACT du cluster (page Databases). Utilisateur doadmin : droits de créer les tables.
   # La petite base « dev » d'App Platform (production: false) ne convient pas : son utilisateur n'a pas le droit
   # de créer de schéma (erreur « permission denied for database db » au démarrage).
-  - name: db
+  - name: adsauto-db
     engine: PG
+    version: "16"
     production: true
     cluster_name: adsauto-db
+    db_name: defaultdb
+    db_user: doadmin
 
 ingress:
   rules:
@@ -73,7 +75,7 @@ services:
       # --- Base -----------------------------------------------------------------
       - key: DATABASE_URL
         scope: RUN_TIME
-        value: ${db.DATABASE_URL}
+        value: ${adsauto-db.DATABASE_URL}
       - key: DATABASE_POOL_SIZE
         scope: RUN_TIME
         value: "5"
