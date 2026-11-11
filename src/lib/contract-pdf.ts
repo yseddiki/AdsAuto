@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { COMPANY } from "./config";
+import { COMPANY, contractParty, vatTerms } from "./config";
 
 /**
  * Génération des contrats PDF (pdf-lib, polices standard).
@@ -144,7 +144,7 @@ export async function brandContractPdf(d: BrandContractData) {
   header(w, "Contrat de campagne publicitaire sur véhicules", d.reference, d.date);
 
   w.heading("Entre les soussignés");
-  w.text(`${COMPANY.name}, ${COMPANY.legalForm}, dont le siège est situé ${COMPANY.address}, numéro d'entreprise ${COMPANY.vat}, représentée par ${COMPANY.signatory}, ci-après « Ads Auto » ;`);
+  w.text(`${contractParty()}, ci-après « Ads Auto » ;`);
   w.text(`et ${d.brand.name}${d.brand.vatNumber ? `, numéro d'entreprise / TVA ${d.brand.vatNumber}` : ""}${d.brand.address ? `, dont le siège est situé ${d.brand.address}` : ""}, représentée par ${d.signer.name} (${d.signer.email}), ci-après « le Client ».`);
 
   w.heading("Article 1 - Objet");
@@ -161,7 +161,12 @@ export async function brandContractPdf(d: BrandContractData) {
   w.text(`Le contrat est conclu pour une durée de ${d.months} mois à compter de la date de pose du flocage, communiquée au Client. Ads Auto s'engage à faire poser le flocage dans un délai de ${d.wrapDelayDays} jours suivant le premier paiement, sous réserve de la réception des visuels du Client. À défaut, le Client peut résilier le contrat sans frais et est remboursé des sommes versées pour la période non exécutée.`);
 
   w.heading("Article 4 - Prix et paiement");
-  w.text(`Prix : ${d.unitPrice} HTVA par véhicule et par mois, soit ${d.monthlyHt} HTVA par mois, TVA (21 %) ${d.monthlyVat}, total ${d.monthlyTtc} TVAC par mois.`);
+  const vat = vatTerms();
+  w.text(
+    vat.franchise
+      ? `Prix : ${d.unitPrice} par véhicule et par mois, soit ${d.monthlyHt} par mois. ${vat.notice}.`
+      : `Prix : ${d.unitPrice} HTVA par véhicule et par mois, soit ${d.monthlyHt} HTVA par mois, TVA (${Math.round(vat.rate * 100)} %) ${d.monthlyVat}, total ${d.monthlyTtc} TVAC par mois.`,
+  );
   w.text("Le paiement est mensuel, par carte, Bancontact ou domiciliation SEPA, via la plateforme de paiement Stripe. La conception, l'impression, la pose et le retrait du flocage sont inclus.");
 
   w.heading("Article 5 - Suivi et rapports");
@@ -201,7 +206,7 @@ export async function providerContractPdf(d: ProviderContractData) {
   header(w, "Convention de mise à disposition d'espace publicitaire sur véhicule", d.reference, d.date);
 
   w.heading("Entre les soussignés");
-  w.text(`${COMPANY.name}, ${COMPANY.legalForm}, dont le siège est situé ${COMPANY.address}, numéro d'entreprise ${COMPANY.vat}, représentée par ${COMPANY.signatory}, ci-après « Ads Auto » ;`);
+  w.text(`${contractParty()}, ci-après « Ads Auto » ;`);
   w.text(`et ${d.provider.name}${d.provider.company ? ` (${d.provider.company})` : ""}, ${d.provider.email}, ci-après « le Prestataire ».`);
 
   w.heading("Article 1 - Objet");

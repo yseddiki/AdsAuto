@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { COMPANY, HOSTING_LOCATION, SITE_URL } from "@/lib/config";
+import { COMPANY, HOSTING_LOCATION, SITE_URL, legalIdentity, vatTerms } from "@/lib/config";
 import { LegalPage, type LegalSection } from "./legal-layout";
 
 // COMPANY_* et HOSTING_LOCATION sont lus à l'exécution (RUN_TIME sur DigitalOcean) : page rendue à chaque visite, jamais figée au build.
@@ -23,19 +23,47 @@ const sections: LegalSection[] = [
         <p>
           Le site <strong>{host}</strong> est édité par&nbsp;:
         </p>
+        <p>{legalIdentity()}.</p>
         <dl>
-          <dt>Dénomination</dt>
-          <dd>{COMPANY.name}</dd>
-          <dt>Forme juridique</dt>
-          <dd>{COMPANY.legalForm}</dd>
-          <dt>Siège social</dt>
-          <dd>{COMPANY.address}</dd>
-          <dt>Numéro d&apos;entreprise (BCE) / TVA</dt>
+          {COMPANY.kind === "personne-physique" ? (
+            <>
+              <dt>Dénomination commerciale</dt>
+              <dd>{COMPANY.name}</dd>
+              <dt>Exploitant</dt>
+              <dd>{COMPANY.signatory}, entreprise personne physique</dd>
+              <dt>Siège</dt>
+              <dd>{COMPANY.address}</dd>
+            </>
+          ) : (
+            <>
+              <dt>Dénomination</dt>
+              <dd>{COMPANY.name}</dd>
+              <dt>Forme juridique</dt>
+              <dd>{COMPANY.legalForm}</dd>
+              <dt>Siège social</dt>
+              <dd>{COMPANY.address}</dd>
+            </>
+          )}
+          <dt>Numéro d&apos;entreprise (BCE){vatTerms().franchise ? "" : " / TVA"}</dt>
           <dd>{COMPANY.vat}</dd>
+          {vatTerms().notice && (
+            <>
+              <dt>TVA</dt>
+              <dd>{vatTerms().notice}</dd>
+            </>
+          )}
           <dt>E-mail</dt>
           <dd>
             <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
           </dd>
+          {COMPANY.phone && (
+            <>
+              <dt>Téléphone</dt>
+              <dd>
+                <a href={`tel:${COMPANY.phone.replace(/[^+\d]/g, "")}`}>{COMPANY.phone}</a>
+              </dd>
+            </>
+          )}
           <dt>Responsable de la publication</dt>
           <dd>{COMPANY.signatory}</dd>
         </dl>

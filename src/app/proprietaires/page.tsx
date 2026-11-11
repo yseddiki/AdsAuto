@@ -4,7 +4,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { Plate } from "@/components/plate";
 import { CheckIcon } from "@/components/icons";
 import { CITIES, COMPANY } from "@/lib/config";
-import { MONTH_OPTIONS, PLANS } from "@/lib/plans";
+import { MONTH_OPTIONS, PLANS, PLAN_IN_DEVELOPMENT } from "@/lib/plans";
 import { EarningsSimulator } from "./earnings-simulator";
 import { OwnerLeadForm } from "./owner-lead-form";
 
@@ -56,7 +56,7 @@ const STEPS = [
   },
   {
     title: "Roulez, soyez payé",
-    text: "Vous roulez normalement. Le suivi GPS se fait via l'application Traccar Client ou un boîtier, et votre rémunération est versée chaque mois.",
+    text: "Vous roulez normalement. Le suivi GPS se fait par l'application gratuite Traccar Client sur votre téléphone, et votre rémunération est versée chaque mois.",
     detail: "Virement mensuel",
   },
 ];
@@ -291,11 +291,12 @@ export default function ProprietairesPage() {
                   L&apos;application gratuite Traccar Client envoie la position pendant vos trajets. Nous vous aidons à la configurer en quelques minutes.
                 </p>
               </div>
-              <div className="flex flex-col gap-3 rounded-lg bg-ink-2 p-7">
-                <span className="eyebrow text-muted-dark">Formule {PLANS.pro.name}</span>
-                <h3 className="font-display text-2xl font-extrabold">Avec un boîtier</h3>
-                <p className="text-line">
-                  Un petit boîtier GPS est installé par le floqueur et retiré en fin de campagne. Rien à penser, rien à recharger.
+              <div className="flex flex-col gap-3 rounded-lg border border-dashed border-ink-line p-7">
+                <span className="eyebrow text-muted-dark">Formule {PLANS.pro.name} · {PLAN_IN_DEVELOPMENT.toLowerCase()}</span>
+                <h3 className="font-display text-2xl font-extrabold text-line">Avec un boîtier</h3>
+                <p className="text-muted-dark">
+                  Un boîtier GPS posé dans le véhicule, rien à penser. Pas encore disponible&nbsp;: aujourd&apos;hui, toutes les campagnes se suivent par
+                  l&apos;application.
                 </p>
               </div>
             </div>

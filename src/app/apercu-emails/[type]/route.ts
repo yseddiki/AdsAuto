@@ -25,17 +25,17 @@ export const dynamic = "force-dynamic";
 /* E-mails du parcours, sur des données d'exemple fictives (aucune donnée de la base). */
 const ZERO_ID = "00000000-0000-0000-0000-000000000000";
 const sampleOrder = (): OrderSummary => {
-  const t = orderTotals(PLANS.pro, 4, 3);
+  const t = orderTotals(PLANS.essentiel, 4, 3);
   return {
     to: "exemple@marque.be",
     company: "Brasserie Exemple",
     signerName: "Claire Exemple",
     contractRef: "AM-2026-042",
-    planName: PLANS.pro.name,
+    planName: PLANS.essentiel.name,
     vehicleCount: 4,
     months: 3,
     cities: ["Bruxelles", "Louvain"],
-    unitPriceCents: PLANS.pro.monthlyPriceCents,
+    unitPriceCents: PLANS.essentiel.monthlyPriceCents,
     monthlyHtCents: t.monthlyHt,
     monthlyTtcCents: t.monthlyTtc,
     totalHtCents: t.totalHt,

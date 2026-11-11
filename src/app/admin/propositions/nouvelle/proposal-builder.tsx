@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import { vatTerms, type VatRegime } from "@/lib/config";
 import { saveProposal, type ProposalFormState } from "../../actions";
 
 type PlanOpt = { id: "essentiel" | "pro"; name: string; tagline: string; priceCents: number };
@@ -20,15 +21,16 @@ export function ProposalBuilder(props: {
   mixes: readonly string[];
   wraps: readonly string[];
   contactsPerKm: number;
-  vatRate: number;
+  vatRegime: VatRegime;
 }) {
+  const vat = vatTerms(props.vatRegime);
   const [state, action, pending] = useActionState<ProposalFormState, FormData>(saveProposal, undefined);
   const initial = props.prospects.find((p) => p.id === props.initialProspectId);
   const [prospectId, setProspectId] = useState(initial?.id ?? "");
   const [company, setCompany] = useState(initial?.company ?? "");
   const [contactName, setContactName] = useState(initial?.contactName ?? "");
   const [email, setEmail] = useState(initial?.email ?? "");
-  const [plan, setPlan] = useState<"essentiel" | "pro">("pro");
+  const [plan, setPlan] = useState<"essentiel" | "pro">(props.plans[0]?.id ?? "essentiel");
   const [count, setCount] = useState(3);
   const [months, setMonths] = useState(3);
   const listPrice = props.plans.find((p) => p.id === plan)!.priceCents;
@@ -117,7 +119,7 @@ export function ProposalBuilder(props: {
               </select>
             </label>
             <label className="label">
-              Prix / véhicule / mois (€ HTVA)
+              Prix / véhicule / mois (€{vat.excl ? ` ${vat.excl}` : ""})
               <input
                 name="price"
                 inputMode="decimal"
@@ -208,9 +210,13 @@ export function ProposalBuilder(props: {
           <span className="eyebrow text-paper">Récapitulatif</span>
           <div className="flex items-baseline gap-2">
             <span className="font-display text-[44px] leading-none font-extrabold tracking-[-0.03em]" data-testid="builder-monthly">{eur(monthlyHt)}</span>
-            <span className="text-line">HTVA / mois</span>
+            <span className="text-line">{vat.excl ? `${vat.excl} / mois` : "/ mois"}</span>
           </div>
-          <span className="text-sm text-line">{eur(Math.round(monthlyHt * (1 + props.vatRate)))} TVAC · {eur(monthlyHt * months)} HTVA sur {months} mois</span>
+          <span className="text-sm text-line">
+            {vat.franchise
+              ? `${eur(monthlyHt * months)} sur ${months} mois · ${vat.notice}`
+              : `${eur(Math.round(monthlyHt * (1 + vat.rate)))} ${vat.incl} · ${eur(monthlyHt * months)} ${vat.excl} sur ${months} mois`}
+          </span>
           <dl className="mt-2 grid grid-cols-2 gap-3 border-t border-ink-2 pt-4 text-sm">
             <div><dt className="text-muted-dark">Km / mois</dt><dd className="font-display text-xl font-extrabold">~{nf.format(kmMonth)}</dd></div>
             <div><dt className="text-muted-dark">Contacts / mois</dt><dd className="font-display text-xl font-extrabold">~{nf.format(kmMonth * props.contactsPerKm)}</dd></div>

@@ -6,7 +6,7 @@ import { Plate } from "@/components/plate";
 import { PlateTag } from "@/components/vehicle-card";
 import { CheckIcon, PinIcon } from "@/components/icons";
 import { getCurrentUser } from "@/lib/auth";
-import { COMPANY } from "@/lib/config";
+import { COMPANY, vatTerms, withExcl } from "@/lib/config";
 import { frDay, nf, todayBrussels } from "@/lib/format";
 import { PLANS, WRAP_DELAY_DAYS, euro } from "@/lib/plans";
 import { CONTACTS_PER_KM, effectiveStatus, estimateReach, getProposalByToken, proposalTotals, proposalVehicles, recordProposalView } from "@/lib/sales";
@@ -201,13 +201,13 @@ export default async function ProposalPage({ params, searchParams }: { params: P
               <span className="eyebrow text-muted">Votre investissement</span>
               <div className="flex flex-col">
                 <span className="font-display text-[46px] leading-none font-extrabold tracking-[-0.03em]" data-testid="proposal-monthly">{euro(t.monthlyHt)}</span>
-                <span className="text-sm text-muted">HTVA par mois · {euro(t.monthlyTtc)} TVAC</span>
+                <span className="text-sm text-muted">{vatTerms().franchise ? `par mois · ${vatTerms().notice}` : `${vatTerms().excl} par mois · ${euro(t.monthlyTtc)} ${vatTerms().incl}`}</span>
               </div>
               <dl className="flex flex-col gap-2 border-y border-line-soft py-4 text-sm">
                 <div className="flex justify-between gap-3"><dt className="text-muted">Par véhicule / mois</dt><dd className="font-semibold">{t.discountPct > 0 && <s className="mr-1.5 font-normal text-muted">{euro(plan.monthlyPriceCents)}</s>}{euro(p.monthlyPriceCents)}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-muted">Véhicules</dt><dd className="font-semibold">{p.vehicleCount}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-muted">Durée</dt><dd className="font-semibold">{p.months} mois</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-muted">Total sur la durée</dt><dd className="font-semibold">{euro(t.totalHt)} HTVA</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Total sur la durée</dt><dd className="font-semibold">{withExcl(euro(t.totalHt))}</dd></div>
               </dl>
               {t.discountPct > 0 && <p className="rounded-lg bg-brand-soft px-3 py-2 text-sm font-semibold text-brand">Remise de {t.discountPct} % incluse</p>}
               {open ? (

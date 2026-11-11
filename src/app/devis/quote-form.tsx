@@ -34,7 +34,7 @@ function Step({ n, title, children, error }: { n: number; title: string; childre
   );
 }
 
-const INCLUDED = ["Suivi GPS de chaque véhicule (app du chauffeur ou boîtier, selon la formule)", "Tableau de bord en temps réel", "Rapport par e-mail chaque lundi", "Pose, photos de contrôle et retrait"];
+const INCLUDED = ["Suivi GPS de chaque véhicule par l'application du chauffeur", "Tableau de bord en temps réel", "Rapport par e-mail chaque lundi", "Pose, photos de contrôle et retrait"];
 
 export function QuoteForm({ cities, vehicleId }: { cities: readonly string[]; vehicleId?: string }) {
   const [goal, setGoal] = useState<QuoteRequest["goal"]>("local");

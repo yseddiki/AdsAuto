@@ -1,5 +1,6 @@
 import "server-only";
 import Stripe from "stripe";
+import { vatTerms } from "./config";
 
 /**
  * Stripe : abonnement mensuel par campagne (carte, Bancontact → domiciliation SEPA, SEPA).
@@ -25,7 +26,9 @@ export async function createCampaignCheckout(o: {
   successUrl: string;
   cancelUrl: string;
 }) {
-  const taxRate = process.env.STRIPE_TAX_RATE_ID;
+  // Franchise de TVA (COMPANY_VAT_REGIME=franchise) : aucune taxe ajoutée par Stripe, même si un taux est configuré.
+  const franchise = vatTerms().franchise;
+  const taxRate = franchise ? undefined : process.env.STRIPE_TAX_RATE_ID;
   const session = await stripe().checkout.sessions.create({
     mode: "subscription",
     ...(o.customerId ? { customer: o.customerId } : { customer_email: o.customerEmail }),
@@ -43,7 +46,7 @@ export async function createCampaignCheckout(o: {
         ...(taxRate ? { tax_rates: [taxRate] } : {}),
       },
     ],
-    ...(process.env.STRIPE_AUTOMATIC_TAX === "true" ? { automatic_tax: { enabled: true } } : {}),
+    ...(!franchise && process.env.STRIPE_AUTOMATIC_TAX === "true" ? { automatic_tax: { enabled: true } } : {}),
     tax_id_collection: { enabled: true },
     billing_address_collection: "required",
     metadata: { campaign_id: o.campaignId, contract_ref: o.contractRef, months: String(o.months) },

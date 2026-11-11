@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { CheckIcon } from "@/components/icons";
 import { getCurrentUser } from "@/lib/auth";
-import { COMPANY, DEMO_MODE, STRIPE_CONFIGURED } from "@/lib/config";
+import { COMPANY, DEMO_MODE, STRIPE_CONFIGURED, exclAndIncl, vatTerms } from "@/lib/config";
 import { markCampaignPaid } from "@/lib/contracts";
 import { getDb, schema as s } from "@/lib/db";
 import { frDay } from "@/lib/format";
@@ -54,7 +54,7 @@ export default async function CommandePage({ params, searchParams }: { params: P
   }
 
   const contract = await db.query.contracts.findFirst({ where: and(eq(s.contracts.campaignId, camp.id), eq(s.contracts.kind, "marque")) });
-  const plan = PLANS[camp.plan ?? "pro"];
+  const plan = PLANS[camp.plan ?? "essentiel"];
   const t = orderTotals({ ...plan, monthlyPriceCents: camp.monthlyPriceCents ?? plan.monthlyPriceCents }, camp.vehicleCount, camp.months);
   const signed = contract?.status === "signe";
   const paid = camp.paymentStatus === "paye";
@@ -165,7 +165,8 @@ export default async function CommandePage({ params, searchParams }: { params: P
             ["Véhicules", `${camp.vehicleCount} · ${(camp.vehicleMix ?? "").toLowerCase()}`],
             ["Zones", camp.cities.join(", ")],
             ["Durée", `${camp.months} mois`],
-            ["Par mois", `${euro(t.monthlyHt)} HTVA · ${euro(t.monthlyTtc)} TVAC`],
+            ["Par mois", exclAndIncl(euro(t.monthlyHt), euro(t.monthlyTtc))],
+            ...(vatTerms().notice ? [["TVA", vatTerms().notice!]] : []),
           ].map(([k, v]) => (
             <div key={k} className="flex justify-between gap-3 border-b border-[#2F333B] pb-2.5 text-sm">
               <span className="text-line">{k}</span>

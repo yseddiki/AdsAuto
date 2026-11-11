@@ -6,6 +6,7 @@ import { formatObjectiveValue, frDay, isReached, nf, objectiveProgress } from ".
 import { GOALS, type QuoteRequest } from "../quote";
 import type { OutgoingEmail } from "./send";
 import { sourceLabel } from "../utm";
+import { legalIdentity } from "../config";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
@@ -43,7 +44,7 @@ export function layout({ preheader, heroHtml, bodyHtml, footer }: { preheader: s
 ${heroHtml}
 </td></tr>
 <tr><td style="padding:28px 32px;font-size:15px;line-height:22px;">${bodyHtml}</td></tr>
-<tr><td style="padding:20px 32px;border-top:1px solid ${C.line};font-size:12px;line-height:18px;color:${C.muted};">${footer}</td></tr>
+<tr><td style="padding:20px 32px;border-top:1px solid ${C.line};font-size:12px;line-height:18px;color:${C.muted};">${footer}<br>${esc(legalIdentity())}.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -156,7 +157,7 @@ ${
   offline.length
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:20px;background:${C.concrete};border-radius:4px;"><tr><td style="padding:16px;font-size:14px;"><strong>Ce que nous faisons cette semaine</strong><br><span style="color:${C.muted};">${offline
         .map((f) => esc(f.label))
-        .join(", ")} ${offline.length > 1 ? "ont été" : "a été"} hors ligne. Nous vérifions le boîtier GPS et prévoyons un véhicule de remplacement pour rattraper les objectifs manqués.</span></td></tr></table>`
+        .join(", ")} ${offline.length > 1 ? "ont été" : "a été"} hors ligne. Nous vérifions le suivi GPS avec le chauffeur et prévoyons un véhicule de remplacement pour rattraper les objectifs manqués.</span></td></tr></table>`
     : ""
 }
 <p style="margin:24px 0 0;">${button(`${SITE}/marque`, "Ouvrir le tableau de bord")}</p>`,

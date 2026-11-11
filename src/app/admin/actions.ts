@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { CITIES } from "@/lib/config";
 import { getDb, schema as s } from "@/lib/db";
 import { addDays, todayBrussels } from "@/lib/format";
-import { MONTH_OPTIONS, PLANS, type PlanId } from "@/lib/plans";
+import { AVAILABLE_PLANS, MONTH_OPTIONS, PLANS, isPlanAvailable, type PlanId } from "@/lib/plans";
 import { MIXES, WRAPS } from "@/lib/quote";
 import { sendEmail } from "@/lib/email/send";
 import { proposalEmail } from "@/lib/email/sales-templates";
@@ -186,7 +186,8 @@ export async function saveProposal(_prev: ProposalFormState, fd: FormData): Prom
   if (!company) errors.company = "Indiquez l'entreprise.";
   if (email && !EMAIL_RE.test(email)) errors.email = "Adresse e-mail invalide.";
   if (!title) errors.title = "Donnez un titre à la proposition.";
-  if (!(plan in PLANS)) errors.plan = "Choisissez une formule.";
+  // Pro GPS (boîtier) est en développement : on ne propose que les formules vendues aujourd'hui.
+  if (!isPlanAvailable(plan)) errors.plan = "Choisissez une formule disponible.";
   if (!Number.isInteger(vehicleCount) || vehicleCount < 1 || vehicleCount > 200) errors.vehicleCount = "Entre 1 et 200 véhicules.";
   if (!(MONTH_OPTIONS as readonly number[]).includes(months)) errors.months = "Choisissez une durée.";
   if (!priceCents || priceCents < 1000) errors.price = "Prix par véhicule et par mois (au moins 10 €).";
@@ -237,6 +238,7 @@ export async function sendProposal(fd: FormData) {
   const p = await db.query.proposals.findFirst({ where: eq(s.proposals.id, id) });
   if (!p) back("/admin/propositions", { err: "Proposition introuvable." });
   if (p.status === "acceptee" || p.status === "refusee") back(path, { err: "La proposition a déjà reçu une réponse." });
+  if (!PLANS[p.plan].available) back(path, { err: `La formule ${PLANS[p.plan].name} n'est pas encore disponible : refaites la proposition en ${PLANS.essentiel.name}.` });
   if (!p.email) back(path, { err: "Ajoutez l'e-mail du contact pour l'envoyer (ou copiez le lien)." });
   // Liste d'opposition (art. XII.13 CDE) : jamais d'e-mail commercial à une adresse désinscrite.
   if (await isOptedOut(p.email)) back(path, { err: `${p.email} est sur la liste d'opposition (désinscrit) : pas d'envoi par e-mail. Partagez le lien seulement si le contact vous le demande.` });
@@ -264,9 +266,11 @@ export async function markProposalShared(fd: FormData) {
   const [p] = await db
     .update(s.proposals)
     .set({ status: "envoyee", sentAt: new Date() })
-    .where(and(eq(s.proposals.id, id), eq(s.proposals.status, "brouillon")))
+    // Formules vendues aujourd'hui seulement (pas de Pro GPS / boîtier).
+    .where(and(eq(s.proposals.id, id), eq(s.proposals.status, "brouillon"), inArray(s.proposals.plan, AVAILABLE_PLANS.map((x) => x.id))))
     .returning();
-  if (p?.prospectId) {
+  if (!p) back(`/admin/propositions/${id}`, { err: "Proposition déjà envoyée, ou formule pas encore disponible (Pro GPS)." });
+  if (p.prospectId) {
     await db.update(s.prospects).set({ status: "proposition", nextAction: "Relancer la proposition", nextActionOn: addDays(todayBrussels(), 3) }).where(eq(s.prospects.id, p.prospectId));
     await logActivity(p.prospectId, "proposition", `${p.reference} partagée par lien.`);
   }

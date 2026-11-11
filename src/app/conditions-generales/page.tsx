@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { COMPANY } from "@/lib/config";
-import { MONTH_OPTIONS, PLAN_LIST, VAT_RATE, WRAP_DELAY_DAYS, euro } from "@/lib/plans";
+import { COMPANY, legalIdentity, vatTerms } from "@/lib/config";
+import { MONTH_OPTIONS, PLAN_IN_DEVELOPMENT, PLAN_LIST, WRAP_DELAY_DAYS, euro } from "@/lib/plans";
 import { LegalPage, type LegalSection } from "../mentions-legales/legal-layout";
 
 // COMPANY_* et HOSTING_LOCATION sont lus à l'exécution (RUN_TIME sur DigitalOcean) : page rendue à chaque visite, jamais figée au build.
@@ -14,7 +14,8 @@ export const metadata: Metadata = {
 };
 
 const durations = new Intl.ListFormat("fr-BE", { type: "disjunction" }).format(MONTH_OPTIONS.map(String));
-const vatPct = `${Math.round(VAT_RATE * 100)} %`;
+const vat = vatTerms();
+const vatPct = `${Math.round(vat.rate * 100)} %`;
 const C = COMPANY.name;
 
 const sections: LegalSection[] = [
@@ -24,8 +25,7 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          Les présentes conditions générales régissent l&apos;utilisation du site et des services de {C} ({COMPANY.legalForm}, {COMPANY.vat}, dont le siège
-          est situé {COMPANY.address}). {C} met en relation&nbsp;:
+          Les présentes conditions générales régissent l&apos;utilisation du site et des services de {C} ({legalIdentity()}). {C} met en relation&nbsp;:
         </p>
         <ul>
           <li>
@@ -73,15 +73,23 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          Les prix sont exprimés <strong>hors TVA, par véhicule et par mois</strong>. La TVA belge ({vatPct}) est ajoutée le cas échéant. Tarifs publics en
-          vigueur&nbsp;:
+          {vat.franchise ? (
+            <>
+              Les prix sont exprimés <strong>par véhicule et par mois</strong>. {vat.notice}. Tarifs publics en vigueur&nbsp;:
+            </>
+          ) : (
+            <>
+              Les prix sont exprimés <strong>hors TVA, par véhicule et par mois</strong>. La TVA belge ({vatPct}) est ajoutée le cas échéant. Tarifs publics en
+              vigueur&nbsp;:
+            </>
+          )}
         </p>
         <table>
           <thead>
             <tr>
               <th scope="col">Formule</th>
               <th scope="col">Suivi</th>
-              <th scope="col">Prix HTVA / véhicule / mois</th>
+              <th scope="col">Prix{vat.excl ? ` ${vat.excl}` : ""} / véhicule / mois</th>
             </tr>
           </thead>
           <tbody>
@@ -89,7 +97,7 @@ const sections: LegalSection[] = [
               <tr key={p.id}>
                 <th scope="row">{p.name}</th>
                 <td>{p.trackingLabel}</td>
-                <td>{euro(p.monthlyPriceCents)}</td>
+                <td>{p.available ? euro(p.monthlyPriceCents) : `${PLAN_IN_DEVELOPMENT} : pas encore commandable`}</td>
               </tr>
             ))}
           </tbody>
@@ -123,7 +131,7 @@ const sections: LegalSection[] = [
         </p>
         <p>
           Pendant la campagne, la marque accède à un tableau de bord (kilomètres, communes traversées, objectifs) et reçoit un rapport par e-mail chaque lundi.
-          Les données de suivi sont fournies sur la base des positions transmises par l&apos;application ou le boîtier GPS&nbsp;; une interruption ponctuelle
+          Les données de suivi sont fournies sur la base des positions transmises par l&apos;application de suivi du conducteur&nbsp;; une interruption ponctuelle
           du signal ne constitue pas un manquement.
         </p>
         <p>
@@ -176,7 +184,7 @@ const sections: LegalSection[] = [
         <ul>
           <li>utiliser le véhicule de façon régulière, conformément à l&apos;usage déclaré lors de l&apos;inscription&nbsp;;</li>
           <li>maintenir le véhicule assuré (responsabilité civile auto), en ordre de contrôle technique et en bon état de marche&nbsp;;</li>
-          <li>laisser actif le suivi GPS (application Traccar Client ou boîtier) lors de ses déplacements&nbsp;;</li>
+          <li>laisser actif le suivi GPS (application Traccar Client) lors de ses déplacements&nbsp;;</li>
           <li>ne pas modifier, masquer ni retirer le flocage, et ne pas y apposer d&apos;autres publicités&nbsp;;</li>
           <li>adopter une conduite respectueuse du code de la route, le véhicule portant l&apos;image d&apos;une marque&nbsp;;</li>
           <li>signaler sans délai à {C} tout dommage au flocage, accident, vente ou immobilisation prolongée du véhicule.</li>

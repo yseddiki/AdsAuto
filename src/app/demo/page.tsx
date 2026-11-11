@@ -9,14 +9,15 @@ import { PlateTag } from "@/components/vehicle-card";
 import { weeklyReportEmail } from "@/lib/email/templates";
 import { demoCampaign, demoKmWeek, demoVehicle, formatDuration } from "@/lib/demo-data";
 import { addDays, formatObjectiveValue, frDay, isReached, nf, objectiveProgress } from "@/lib/format";
-import { PLANS } from "@/lib/plans";
+import { PLANS, PLAN_IN_DEVELOPMENT } from "@/lib/plans";
 
 /**
  * Démo publique : tableau de bord marque, rapport du lundi et activité d'un véhicule,
  * sur la campagne fictive « Brasserie Nova » (src/lib/demo-data.ts). Aucune requête en base, aucune connexion.
- * Page statique, régénérée une fois par jour pour que les dates d'exemple suivent le calendrier.
+ * Rendue à chaque visite : les dates d'exemple suivent le calendrier, et le pied de l'e-mail du lundi reprend
+ * l'identité légale (COMPANY_*, lue à l'exécution sur DigitalOcean) au lieu de valeurs figées au build.
  */
-export const revalidate = 86400;
+export const dynamic = "force-dynamic";
 
 const TITLE = "Démo : tableau de bord, rapport du lundi et suivi GPS";
 const DESCRIPTION =
@@ -478,7 +479,7 @@ export default function DemoPage() {
             <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-5">
               {[
                 { title: `Formule ${PLANS.essentiel.name}`, text: "Le chauffeur active l'application Traccar Client sur son téléphone pendant son service. Chaque position est enregistrée avec l'heure et la vitesse." },
-                { title: `Formule ${PLANS.pro.name}`, text: "Un boîtier GPS est posé dans le véhicule pour la durée de la campagne, puis retiré. Impossible à oublier." },
+                { title: `Formule ${PLANS.pro.name} · ${PLAN_IN_DEVELOPMENT.toLowerCase()}`, text: "Un boîtier GPS posé dans le véhicule, sans téléphone. Pas encore disponible : aujourd'hui, le suivi se fait par l'application du chauffeur." },
                 { title: "Objectifs validés tout seuls", text: "Kilomètres, passages dans une zone, minutes de stationnement, trajet A → B : chaque position reçue met à jour l'avancement." },
                 { title: "Positions protégées", text: "Collectées seulement pour les véhicules en campagne, pendant la campagne, et gardées 13 mois maximum. La marque ne voit pas où un véhicule hors ligne stationne." },
               ].map((b) => (

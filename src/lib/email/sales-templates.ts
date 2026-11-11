@@ -3,7 +3,7 @@
  */
 import { C, DISPLAY, button, esc, layout } from "./templates";
 import type { OutgoingEmail } from "./send";
-import { COMPANY, SITE_URL } from "../config";
+import { COMPANY, SITE_URL, vatTerms, withExcl } from "../config";
 import { frDay } from "../format";
 import { PLANS, euro } from "../plans";
 
@@ -40,7 +40,8 @@ const summary = (p: ProposalLike): [string, string][] => [
   ["Véhicules", String(p.vehicleCount)],
   ["Zones", p.cities.join(", ") || "à définir"],
   ["Durée", `${p.months} mois`],
-  ["Prix", `${euro(p.monthlyPriceCents)} HTVA / véhicule / mois`],
+  ["Prix", `${withExcl(euro(p.monthlyPriceCents))} / véhicule / mois`],
+  ...(vatTerms().notice ? ([["TVA", vatTerms().notice!]] as [string, string][]) : []),
 ];
 
 /* ---------- Propositions ---------- */

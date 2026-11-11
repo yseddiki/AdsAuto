@@ -2,7 +2,8 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { CheckIcon } from "@/components/icons";
-import { MONTH_OPTIONS, euro, orderTotals, type Plan, type PlanId } from "@/lib/plans";
+import { vatTerms, type VatRegime } from "@/lib/config";
+import { DEFAULT_PLAN, MONTH_OPTIONS, PLAN_IN_DEVELOPMENT, euro, orderTotals, type Plan, type PlanId } from "@/lib/plans";
 import { MIXES, WRAPS } from "@/lib/quote";
 import { createOrder, type OrderState } from "./actions";
 
@@ -35,6 +36,7 @@ export function OrderForm({
   vehicles,
   initialVehicle,
   initialPlan,
+  vatRegime,
   brand,
 }: {
   plans: Plan[];
@@ -42,10 +44,12 @@ export function OrderForm({
   vehicles: V[];
   initialVehicle?: string;
   initialPlan?: PlanId;
+  /** Régime TVA (COMPANY_VAT_REGIME), lu par la page serveur : le navigateur n'y a pas accès. */
+  vatRegime: VatRegime;
   brand: { name: string; vatNumber: string; address: string; signer: string };
 }) {
   const initialCity = vehicles.find((v) => v.code === initialVehicle)?.city ?? "Bruxelles";
-  const [planId, setPlanId] = useState<PlanId>(initialPlan ?? "pro");
+  const [planId, setPlanId] = useState<PlanId>(initialPlan ?? DEFAULT_PLAN);
   const [count, setCount] = useState(initialVehicle ? 1 : 5);
   const [months, setMonths] = useState<number>(3);
   const [selCities, setSelCities] = useState<string[]>([initialCity]);
@@ -55,13 +59,14 @@ export function OrderForm({
   const [state, action, pending] = useActionState<OrderState, FormData>(createOrder, undefined);
   // Champs contrôlés : React vide les formulaires après chaque envoi, même en cas d'erreur.
   const [company, setCompany] = useState(brand.name);
-  const [vat, setVat] = useState(brand.vatNumber);
+  const [vatNumber, setVatNumber] = useState(brand.vatNumber);
   const [address, setAddress] = useState(brand.address);
   const [signer, setSigner] = useState(brand.signer);
   const err = state?.errors ?? {};
 
   const plan = plans.find((p) => p.id === planId)!;
-  const t = orderTotals(plan, count, months);
+  const vat = vatTerms(vatRegime);
+  const t = orderTotals(plan, count, months, vat.rate);
   const candidates = useMemo(
     () => vehicles.filter((v) => selCities.includes(v.city) && (mix === "Mixte" || (mix === "Camionnettes" ? v.kind === "van" : v.kind === "truck"))),
     [vehicles, selCities, mix],
@@ -81,11 +86,12 @@ export function OrderForm({
       <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
         <Step n={1} title="Votre formule" error={err.plan}>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
-            {plans.map((p) => (
+            {plans.map((p) =>
+              p.available ? (
               <button key={p.id} type="button" aria-pressed={planId === p.id} onClick={() => setPlanId(p.id)} className={`flex flex-col gap-2 rounded-lg border-2 p-5 text-left ${planId === p.id ? "border-brand bg-brand-soft" : "border-line bg-paper hover:border-ink"}`}>
                 <span className="flex items-baseline justify-between gap-2">
                   <strong className="font-display text-xl">{p.name}</strong>
-                  <span className="font-bold">{euro(p.monthlyPriceCents)}<span className="text-sm font-normal text-muted"> /véh./mois HTVA</span></span>
+                  <span className="font-bold">{euro(p.monthlyPriceCents)}<span className="text-sm font-normal text-muted"> /véh./mois{vat.excl ? ` ${vat.excl}` : ""}</span></span>
                 </span>
                 <span className="text-sm text-muted">{p.tagline}</span>
                 <ul className="mt-1 flex flex-col gap-1.5 text-sm">
@@ -94,7 +100,17 @@ export function OrderForm({
                   ))}
                 </ul>
               </button>
-            ))}
+              ) : (
+                <div key={p.id} className="flex flex-col gap-2 rounded-lg border-2 border-dashed border-line bg-concrete p-5 text-left" aria-disabled="true" data-testid={`plan-${p.id}-dev`}>
+                  <span className="flex flex-wrap items-baseline justify-between gap-2">
+                    <strong className="font-display text-xl text-muted">{p.name}</strong>
+                    <span className="tag bg-band-soft text-band">{PLAN_IN_DEVELOPMENT}</span>
+                  </span>
+                  <span className="text-sm text-muted">{p.tagline}. Pas encore disponible à la commande.</span>
+                  <a href="/devis" className="link self-start text-sm">Être prévenu</a>
+                </div>
+              ),
+            )}
           </div>
         </Step>
 
@@ -144,7 +160,7 @@ export function OrderForm({
         <Step n={4} title="Votre société (pour le contrat)">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3.5">
             <label className="label">Raison sociale<input name="company" value={company} onChange={(e) => setCompany(e.target.value)} className="field" autoComplete="organization" />{err.company && <span className="text-danger">{err.company}</span>}</label>
-            <label className="label">N° d&apos;entreprise / TVA<input name="vatNumber" value={vat} onChange={(e) => setVat(e.target.value)} placeholder="BE0123.456.789" className="field" /></label>
+            <label className="label">N° d&apos;entreprise / TVA<input name="vatNumber" value={vatNumber} onChange={(e) => setVatNumber(e.target.value)} placeholder="BE0123.456.789" className="field" /></label>
             <label className="label sm:col-span-2">Adresse du siège<input name="address" value={address} onChange={(e) => setAddress(e.target.value)} className="field" autoComplete="street-address" />{err.address && <span className="text-danger">{err.address}</span>}</label>
             <label className="label sm:col-span-2">Nom du signataire<input name="signerName" value={signer} onChange={(e) => setSigner(e.target.value)} className="field" autoComplete="name" />{err.signerName && <span className="text-danger">{err.signerName}</span>}</label>
           </div>
@@ -168,9 +184,18 @@ export function OrderForm({
           ))}
         </dl>
         <div className="flex flex-col gap-1 rounded-lg bg-ink-2 p-4 text-sm">
-          <div className="flex justify-between"><span className="text-line">Par mois HTVA</span><span>{euro(t.monthlyHt)}</span></div>
-          <div className="flex justify-between"><span className="text-line">TVA 21 %</span><span>{euro(t.monthlyVat)}</span></div>
-          <div className="mt-1 flex items-baseline justify-between"><span className="font-bold">Par mois TVAC</span><span className="font-display text-[28px] font-extrabold text-paper">{euro(t.monthlyTtc)}</span></div>
+          {vat.franchise ? (
+            <>
+              <div className="mt-1 flex items-baseline justify-between"><span className="font-bold">Par mois</span><span className="font-display text-[28px] font-extrabold text-paper">{euro(t.monthlyTtc)}</span></div>
+              <span className="text-xs text-line">{vat.notice}</span>
+            </>
+          ) : (
+            <>
+              <div className="flex justify-between"><span className="text-line">Par mois {vat.excl}</span><span>{euro(t.monthlyHt)}</span></div>
+              <div className="flex justify-between"><span className="text-line">TVA {Math.round(vat.rate * 100)} %</span><span>{euro(t.monthlyVat)}</span></div>
+              <div className="mt-1 flex items-baseline justify-between"><span className="font-bold">Par mois {vat.incl}</span><span className="font-display text-[28px] font-extrabold text-paper">{euro(t.monthlyTtc)}</span></div>
+            </>
+          )}
           <span className="text-xs text-line">Flocage, pose, retrait et suivi inclus · {months} mois minimum</span>
         </div>
         {err.form && <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-danger" role="alert">{err.form}</p>}

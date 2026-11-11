@@ -108,6 +108,9 @@ export function SiteFooter() {
             <div className="flex flex-col gap-1">
               <strong className="mb-1 text-paper">Contact</strong>
               <a href={`mailto:${COMPANY.email}`} className="py-1 text-line hover:text-paper hover:underline">{COMPANY.email}</a>
+              {COMPANY.phone && (
+                <a href={`tel:${COMPANY.phone.replace(/[^+\d]/g, "")}`} className="py-1 text-line hover:text-paper hover:underline">{COMPANY.phone}</a>
+              )}
             </div>
           </nav>
         </div>

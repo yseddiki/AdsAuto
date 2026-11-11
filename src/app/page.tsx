@@ -7,13 +7,13 @@ import { Odometer } from "@/components/odometer";
 import { formatObjectiveValue, isReached, nf, objectiveProgress } from "@/lib/format";
 import { showcase } from "@/lib/showcase";
 import { listPublicVehicles } from "@/lib/data";
-import { PLAN_LIST, euro } from "@/lib/plans";
-import { COMPANY, SITE_URL } from "@/lib/config";
+import { PLAN_IN_DEVELOPMENT, PLAN_LIST, euro } from "@/lib/plans";
+import { COMPANY, SITE_URL, vatTerms } from "@/lib/config";
 
 const STEPS = [
   { n: "01", title: "Devis en 2 minutes", text: "Vous choisissez vos communes, le nombre de véhicules et la durée. Réponse sous 24 h." },
   { n: "02", title: "Contrat signé en ligne", text: "Les objectifs sont écrits noir sur blanc : zones, trajets, kilomètres. Signature électronique, sans papier." },
-  { n: "03", title: "Flocage et GPS posés", text: "Nous floquons votre visuel et activons le suivi GPS : application du chauffeur ou boîtier, selon la formule. Photo de contrôle à l'appui." },
+  { n: "03", title: "Flocage et GPS posés", text: "Nous floquons votre visuel et activons le suivi GPS par l'application du chauffeur. Photo de contrôle à l'appui." },
   { n: "04", title: "Objectifs suivis en direct", text: "Tableau de bord en temps réel et rapport automatique dans votre boîte mail chaque lundi matin." },
 ];
 
@@ -59,6 +59,7 @@ export default async function Home() {
   const vehicles = await listPublicVehicles();
   const preview = vehicles.filter((v) => v.status === "disponible").slice(0, 3);
   const available = vehicles.length;
+  const vat = vatTerms();
   const campaign = showcase;
   const reached = campaign.objectives.filter(isReached).length;
 
@@ -186,32 +187,44 @@ export default async function Home() {
               <p className="text-lg text-muted">Conception, impression, pose et retrait du flocage, suivi GPS et rapports. Contrat signé en ligne, paiement mensuel.</p>
             </div>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-5">
-              {PLAN_LIST.map((p, i) => {
-                const pro = i === 1;
+              {PLAN_LIST.map((p) => {
+                // Formule vendue : carte encre, mise en avant. Formule pas encore vendue (Pro GPS, boîtier) : visible, « En développement », sans prix ni commande.
+                const live = p.available;
                 return (
-                  <div key={p.id} className={`flex flex-col gap-5 rounded-lg p-7 ${pro ? "bg-ink text-paper" : "border border-line bg-paper"}`}>
+                  <div key={p.id} className={`flex flex-col gap-5 rounded-lg p-7 ${live ? "bg-ink text-paper" : "border-2 border-dashed border-line bg-concrete"}`} data-testid={`plan-card-${p.id}`}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex flex-col gap-1">
-                        <h3 className="font-display text-3xl font-extrabold">{p.name}</h3>
-                        <span className={pro ? "text-line" : "text-muted"}>{p.tagline}</span>
+                        <h3 className={`font-display text-3xl font-extrabold ${live ? "" : "text-muted"}`}>{p.name}</h3>
+                        <span className={live ? "text-line" : "text-muted"}>{p.tagline}</span>
                       </div>
-                      {pro && <span className="tag bg-paper text-brand">Le plus complet</span>}
+                      {!live && <span className="tag bg-band-soft text-band">{PLAN_IN_DEVELOPMENT}</span>}
                     </div>
-                    <div className={`flex items-baseline gap-2 border-t pt-4 ${pro ? "border-ink-line" : "border-line"}`}>
-                      <span className="font-display text-5xl font-extrabold tabular-nums">{euro(p.monthlyPriceCents)}</span>
-                      <span className={pro ? "text-line" : "text-muted"}>HTVA / véhicule / mois</span>
-                    </div>
-                    <ul className="flex flex-col gap-2.5">
+                    {live ? (
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-ink-line pt-4">
+                        <span className="font-display text-5xl font-extrabold tabular-nums">{euro(p.monthlyPriceCents)}</span>
+                        <span className="text-line">{vat.excl ? `${vat.excl} / ` : ""}véhicule / mois</span>
+                        {vat.notice && <span className="w-full text-xs text-line">{vat.notice}</span>}
+                      </div>
+                    ) : (
+                      <p className="border-t border-line pt-4 text-muted">Pas encore disponible. Aujourd&apos;hui, le suivi se fait par l&apos;application du chauffeur.</p>
+                    )}
+                    <ul className={`flex flex-col gap-2.5 ${live ? "" : "text-muted"}`}>
                       {p.features.map((f) => (
                         <li key={f} className="flex gap-2.5">
-                          <CheckIcon className={`mt-0.5 shrink-0 ${pro ? "text-paper" : "text-brand"}`} />
+                          <CheckIcon className={`mt-0.5 shrink-0 ${live ? "text-paper" : "text-muted"}`} />
                           {f}
                         </li>
                       ))}
                     </ul>
-                    <Link href={`/commander?formule=${p.id}`} prefetch={false} className={`btn btn-lg mt-auto ${pro ? "btn-primary" : "btn-dark"}`}>
-                      Commander {p.name}
-                    </Link>
+                    {live ? (
+                      <Link href={`/commander?formule=${p.id}`} prefetch={false} className="btn btn-lg btn-primary mt-auto">
+                        Commander {p.name}
+                      </Link>
+                    ) : (
+                      <Link href="/devis" prefetch={false} className="btn btn-lg btn-outline-dark mt-auto">
+                        Être prévenu
+                      </Link>
+                    )}
                   </div>
                 );
               })}

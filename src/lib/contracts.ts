@@ -89,7 +89,7 @@ export async function createProviderContract(offerId: string) {
   if (!p) throw new Error("Prestataire introuvable");
   const reference = `PR-${todayBrussels().slice(0, 4)}-${randomBytes(3).toString("hex").toUpperCase()}`;
   const name = `${p.firstName} ${p.lastName}`;
-  const plan = o.campaign.plan ? PLANS[o.campaign.plan] : PLANS.pro;
+  const plan = o.campaign.plan ? PLANS[o.campaign.plan] : PLANS.essentiel;
   const pdf = await providerContractPdf({
     reference,
     date: today(),

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { desc, eq, inArray } from "drizzle-orm";
-import { CITIES } from "@/lib/config";
+import { CITIES, VAT_REGIME } from "@/lib/config";
 import { getDb, schema as s } from "@/lib/db";
-import { MONTH_OPTIONS, PLAN_LIST, VAT_RATE } from "@/lib/plans";
+import { AVAILABLE_PLANS, MONTH_OPTIONS } from "@/lib/plans";
 import { MIXES, WRAPS } from "@/lib/quote";
 import { CONTACTS_PER_KM } from "@/lib/sales";
 import { PageHead } from "../../ui";
@@ -37,7 +37,8 @@ export default async function NewProposalPage({ searchParams }: { searchParams: 
       <ProposalBuilder
         prospects={prospects.map((p) => ({ id: p.id, company: p.company, contactName: p.contactName, email: p.email, city: p.city }))}
         initialProspectId={prospect}
-        plans={PLAN_LIST.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline, priceCents: p.monthlyPriceCents }))}
+        // Formules vendues aujourd'hui seulement (Pro GPS / boîtier : en développement).
+        plans={AVAILABLE_PLANS.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline, priceCents: p.monthlyPriceCents }))}
         cities={CITIES}
         vehicles={vehicles.map(({ v, p }) => ({
           code: v.code,
@@ -52,7 +53,7 @@ export default async function NewProposalPage({ searchParams }: { searchParams: 
         mixes={MIXES}
         wraps={WRAPS}
         contactsPerKm={CONTACTS_PER_KM}
-        vatRate={VAT_RATE}
+        vatRegime={VAT_REGIME}
       />
     </>
   );

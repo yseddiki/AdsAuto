@@ -3,10 +3,10 @@ import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { getCurrentUser } from "@/lib/auth";
-import { CITIES } from "@/lib/config";
+import { CITIES, VAT_REGIME } from "@/lib/config";
 import { listPublicVehicles } from "@/lib/data";
 import { getDb, schema as s } from "@/lib/db";
-import { PLAN_LIST } from "@/lib/plans";
+import { DEFAULT_PLAN, PLAN_LIST, isPlanAvailable } from "@/lib/plans";
 import { OrderForm } from "./order-form";
 
 export const metadata: Metadata = { title: "Commander une campagne" };
@@ -40,7 +40,8 @@ export default async function CommanderPage({ searchParams }: { searchParams: Pr
           cities={CITIES}
           vehicles={vehicles.map((v) => ({ code: v.code, label: `${v.model} · ${v.city}`, city: v.city, kind: v.kind }))}
           initialVehicle={vehicles.some((v) => v.code === vehicule) ? vehicule : undefined}
-          initialPlan={formule === "essentiel" || formule === "pro" ? formule : undefined}
+          initialPlan={isPlanAvailable(formule) ? formule : DEFAULT_PLAN}
+          vatRegime={VAT_REGIME}
           brand={{ name: brand?.name ?? "", vatNumber: brand?.vatNumber ?? "", address: brand?.address ?? "", signer: user.name ?? "" }}
         />
       </main>

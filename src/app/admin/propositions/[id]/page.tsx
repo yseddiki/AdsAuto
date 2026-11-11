@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { CopyButton } from "@/components/copy-button";
-import { SITE_URL } from "@/lib/config";
+import { SITE_URL, exclAndIncl, withExcl } from "@/lib/config";
 import { getDb, schema as s } from "@/lib/db";
 import { emailEnabled } from "@/lib/email/send";
 import { todayBrussels } from "@/lib/format";
@@ -95,9 +95,9 @@ export default async function ProposalAdminPage({ params, searchParams }: { para
             <dt className="text-muted">Zones</dt><dd className="font-semibold">{p.cities.join(", ")}</dd>
             <dt className="text-muted">Durée</dt><dd className="font-semibold">{p.months} mois</dd>
             <dt className="text-muted">Flocage</dt><dd className="font-semibold">{p.wrap}</dd>
-            <dt className="text-muted">Prix / véhicule</dt><dd className="font-semibold">{money(p.monthlyPriceCents)} HTVA{t.discountPct > 0 ? ` (−${t.discountPct} %)` : ""}</dd>
-            <dt className="text-muted">Par mois</dt><dd className="font-semibold">{money(t.monthlyHt)} HTVA · {money(t.monthlyTtc)} TVAC</dd>
-            <dt className="text-muted">Total contrat</dt><dd className="font-semibold">{money(t.totalHt)} HTVA</dd>
+            <dt className="text-muted">Prix / véhicule</dt><dd className="font-semibold">{withExcl(money(p.monthlyPriceCents))}{t.discountPct > 0 ? ` (−${t.discountPct} %)` : ""}</dd>
+            <dt className="text-muted">Par mois</dt><dd className="font-semibold">{exclAndIncl(money(t.monthlyHt), money(t.monthlyTtc))}</dd>
+            <dt className="text-muted">Total contrat</dt><dd className="font-semibold">{withExcl(money(t.totalHt))}</dd>
           </dl>
         </Section>
         <Section title="Visibilité estimée">

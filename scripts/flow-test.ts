@@ -27,7 +27,7 @@ const user = { id: brandUser!.id, email: brandUser!.email, name: "Test", role: "
 
 // 1. Proposition → acceptation
 const [prop] = await db.insert(s.proposals).values({
-  token: newToken(), reference: await nextProposalRef(), company: "Test SA", title: "Test", plan: "pro", vehicleCount: 1, months: 3,
+  token: newToken(), reference: await nextProposalRef(), company: "Test SA", title: "Test", plan: "essentiel", vehicleCount: 1, months: 3,
   monthlyPriceCents: 30000, cities: ["Bruxelles"], validUntil: addDays(todayBrussels(), 10), status: "envoyee",
 }).returning();
 const res = await acceptProposal(prop!, user, { company: "Test SA", vatNumber: "", address: "Rue Test 1, 1000 Bruxelles", signerName: "Jean Test" });

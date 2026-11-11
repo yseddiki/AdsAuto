@@ -6,6 +6,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb, schema as s } from "@/lib/db";
 import { PLANS, euro } from "@/lib/plans";
+import { withExcl } from "@/lib/config";
 import { effectiveStatus, getProposalByToken, proposalTotals } from "@/lib/sales";
 import { AcceptForm } from "./accept-form";
 
@@ -55,7 +56,7 @@ export default async function AcceptPage({ params }: { params: Promise<{ token: 
             ["Véhicules", String(p.vehicleCount)],
             ["Zones", p.cities.join(", ")],
             ["Durée", `${p.months} mois`],
-            ["Par mois", `${euro(t.monthlyHt)} HTVA`],
+            ["Par mois", withExcl(euro(t.monthlyHt))],
           ].map(([k, v]) => (
             <div key={k} className="flex justify-between gap-3 border-b border-ink-2 pb-2.5 text-sm">
               <span className="text-line">{k}</span>

@@ -30,10 +30,21 @@ const sections: LegalSection[] = [
       <>
         <p>Le responsable du traitement de vos données personnelles est&nbsp;:</p>
         <dl>
-          <dt>Société</dt>
-          <dd>
-            {C}, {COMPANY.legalForm}
-          </dd>
+          {COMPANY.kind === "personne-physique" ? (
+            <>
+              <dt>Responsable</dt>
+              <dd>
+                {COMPANY.signatory}, entreprise personne physique, qui exerce sous la dénomination commerciale {C}
+              </dd>
+            </>
+          ) : (
+            <>
+              <dt>Société</dt>
+              <dd>
+                {C}, {COMPANY.legalForm}
+              </dd>
+            </>
+          )}
           <dt>Siège</dt>
           <dd>{COMPANY.address}</dd>
           <dt>Numéro d&apos;entreprise</dt>
@@ -92,8 +103,7 @@ const sections: LegalSection[] = [
       <>
         <p>
           Les positions ne sont collectées <strong>que pour les véhicules engagés dans une campagne, et pendant la durée de celle-ci</strong>. Elles
-          proviennent de l&apos;application Traccar Client installée sur le téléphone du conducteur ou d&apos;un boîtier GPS posé dans le véhicule, retiré en
-          fin de campagne.
+          proviennent de l&apos;application Traccar Client installée sur le téléphone du conducteur.
         </p>
         <ul>
           <li>Elles servent à prouver les kilomètres parcourus, à valider les objectifs de la campagne et à calculer les bonus.</li>

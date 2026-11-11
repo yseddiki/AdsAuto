@@ -110,20 +110,28 @@ services:
         scope: RUN_TIME
         value: "21"
 
-      # --- Société (contrats, mentions légales) -----------------------------------
+      # --- Exploitant (contrats, mentions légales, CGV, confidentialité, e-mails) --------
+      # RUN_AND_BUILD_TIME : certaines pages (pied de page) sont générées au build.
+      # personne-physique : Ads Auto = dénomination commerciale de COMPANY_SIGNATORY (indépendant).
+      # societe : COMPANY_LEGAL_FORM (ex. SRL) devient obligatoire.
+      - key: COMPANY_KIND
+        scope: RUN_AND_BUILD_TIME
+        value: personne-physique
       - key: COMPANY_NAME
-        scope: RUN_TIME
+        scope: RUN_AND_BUILD_TIME
         value: Ads Auto
-      - key: COMPANY_LEGAL_FORM
-        scope: RUN_TIME
-        value: SRL
       - key: COMPANY_SIGNATORY
-        scope: RUN_TIME
+        scope: RUN_AND_BUILD_TIME
         value: Youssef Seddiki
       - key: COMPANY_EMAIL
-        scope: RUN_TIME
+        scope: RUN_AND_BUILD_TIME
         value: contact@adsauto.be
-      # COMPANY_ADDRESS et COMPANY_VAT : à ajouter dans le panneau (n° BCE / TVA réels).
+      # assujetti (TVA 21 % ajoutée) ou franchise (aucune TVA, mention légale) : à confirmer par l'agent finance.
+      - key: COMPANY_VAT_REGIME
+        scope: RUN_AND_BUILD_TIME
+        value: assujetti
+      # COMPANY_ADDRESS, COMPANY_VAT et COMPANY_PHONE (téléphone professionnel, art. III.74 CDE) : à ajouter dans le
+      # panneau (siège, n° BCE, numéro réels), portée « Run and build time ».
       # Lieu d'hébergement affiché dans les mentions légales et la politique de confidentialité :
       # à changer si l'app et la base passent dans une autre région (recommandé : ams, Amsterdam, UE).
       - key: HOSTING_LOCATION

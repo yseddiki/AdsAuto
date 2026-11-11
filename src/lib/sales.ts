@@ -146,6 +146,8 @@ export async function acceptProposal(p: Proposal, user: CurrentUser, input: Acce
   const status = effectiveStatus(p);
   if (status === "acceptee" && p.campaignId) return { campaignId: p.campaignId };
   if (status !== "envoyee" && status !== "vue") return { error: status === "expiree" ? "Cette proposition a expiré : demandez-nous une mise à jour." : "Cette proposition n'est plus disponible." };
+  // Formule pas encore vendue (Pro GPS, boîtier) : aucune commande possible, même sur une ancienne proposition.
+  if (!PLANS[p.plan].available) return { error: `La formule ${PLANS[p.plan].name} n'est pas encore disponible. Contactez-nous : nous vous envoyons une proposition à jour.` };
 
   const db = await getDb();
   // Verrou : une seule acceptation, même en cas de double clic.

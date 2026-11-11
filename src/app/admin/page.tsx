@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { getDb, schema as s } from "@/lib/db";
+import { vatTerms } from "@/lib/config";
 import { frDay, todayBrussels } from "@/lib/format";
 import { PROSPECT_STATUS, PROSPECT_STATUSES, effectiveStatus } from "@/lib/sales";
 import { computePayouts, previousMonth } from "@/lib/payouts";
@@ -100,7 +101,7 @@ export default async function AdminHome() {
       </PageHead>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat tone="dark" label="Revenu mensuel (campagnes actives)" value={money(mrr)} hint={`${active.length} campagne(s) · HTVA`} href="/admin/campagnes" />
+        <Stat tone="dark" label="Revenu mensuel (campagnes actives)" value={money(mrr)} hint={`${active.length} campagne(s)${vatTerms().excl ? ` · ${vatTerms().excl}` : ""}`} href="/admin/campagnes" />
         <Stat label="Marge mensuelle estimée" value={money(mrr - ownerCost)} hint={mrr ? `${Math.round(((mrr - ownerCost) / mrr) * 100)} % après rémunération des propriétaires` : "Hors coûts de flocage"} />
         <Stat tone="signal" label="Propositions en cours" value={money(pipeline)} hint={`${openProposals.length} ouverte(s) · par mois${winRate !== null ? ` · ${winRate} % signées` : ""}`} href="/admin/propositions" />
         <Stat label="Véhicules disponibles" value={available[0]?.n ?? 0} hint="Prêts à être proposés" href="/admin/vehicules" />

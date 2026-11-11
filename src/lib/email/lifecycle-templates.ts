@@ -5,7 +5,7 @@
  */
 import { C, DISPLAY, button, esc, layout } from "./templates";
 import { sendEmail, type OutgoingEmail } from "./send";
-import { COMPANY, SITE_URL } from "../config";
+import { COMPANY, SITE_URL, exclAndIncl, vatTerms, withExcl } from "../config";
 import { frDay } from "../format";
 import { WRAP_DELAY_DAYS, euro } from "../plans";
 
@@ -154,9 +154,10 @@ const orderRows = (o: OrderSummary): [string, string][] => [
   ["Véhicules", String(o.vehicleCount)],
   ["Zones", o.cities.join(", ") || "à définir"],
   ["Durée", `${o.months} mois`],
-  ["Prix", `${euro(o.unitPriceCents)} HTVA / véhicule / mois`],
-  ["Par mois", `${euro(o.monthlyHtCents)} HTVA · ${euro(o.monthlyTtcCents)} TVAC`],
-  ["Total", `${euro(o.totalHtCents)} HTVA sur ${o.months} mois`],
+  ["Prix", `${withExcl(euro(o.unitPriceCents))} / véhicule / mois`],
+  ["Par mois", exclAndIncl(euro(o.monthlyHtCents), euro(o.monthlyTtcCents))],
+  ["Total", `${withExcl(euro(o.totalHtCents))} sur ${o.months} mois`],
+  ...(vatTerms().notice ? ([["TVA", vatTerms().notice!]] as [string, string][]) : []),
 ];
 
 const nextOrderSteps = () =>

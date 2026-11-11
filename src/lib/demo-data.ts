@@ -95,7 +95,7 @@ export const demoVehicle = {
   model: "Renault Master L2H2",
   trade: "Plomberie",
   driver: "Karim B.",
-  planId: "pro" as const,
+  planId: "essentiel" as const,
   days: [
     { label: "Lun", km: 142, driveMin: 275, communes: ["Anderlecht", "Bruxelles", "Saint-Josse-ten-Noode", "Schaerbeek"], trajetAt: "10 h 42" },
     { label: "Mar", km: 156, driveMin: 305, communes: ["Anderlecht", "Bruxelles", "Schaerbeek", "Evere", "Saint-Gilles"], trajetAt: "9 h 58" },

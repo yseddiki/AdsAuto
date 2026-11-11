@@ -7,7 +7,7 @@ import { CITIES } from "@/lib/config";
 import { createBrandContract, insertCampaignWithRef } from "@/lib/contracts";
 import { getDb, schema as s } from "@/lib/db";
 import { addDays, todayBrussels } from "@/lib/format";
-import { MONTH_OPTIONS, PLANS, WRAP_DELAY_DAYS, orderTotals, type PlanId } from "@/lib/plans";
+import { MONTH_OPTIONS, PLANS, WRAP_DELAY_DAYS, isPlanAvailable, orderTotals, type PlanId } from "@/lib/plans";
 import { orderReceivedEmail, sendQuietly } from "@/lib/email/lifecycle-templates";
 import { MIXES, WRAPS } from "@/lib/quote";
 
@@ -23,7 +23,8 @@ export async function createOrder(_prev: OrderState, fd: FormData): Promise<Orde
 
   const errors: Record<string, string> = {};
   const plan = fd.get("plan") as PlanId;
-  if (!(plan in PLANS)) errors.plan = "Choisissez une formule.";
+  // Seules les formules vendues aujourd'hui (Pro GPS / boîtier : en développement) sont acceptées.
+  if (!isPlanAvailable(plan)) errors.plan = "Choisissez une formule disponible.";
   const vehicleCount = Number(fd.get("vehicleCount"));
   if (!Number.isInteger(vehicleCount) || vehicleCount < 1 || vehicleCount > 200) errors.vehicleCount = "Entre 1 et 200 véhicules.";
   const months = Number(fd.get("months"));
