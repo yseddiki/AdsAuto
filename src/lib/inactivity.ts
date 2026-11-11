@@ -75,7 +75,15 @@ export async function listSilentVehicles(today = todayBrussels(), threshold = SI
       lastSeenAt: r.v.lastSeenAt,
     });
   }
-  return out.sort((a, b) => b.workingDays - a.workingDays);
+  // Une seule ligne (et un seul rappel) par véhicule, même s'il est lié à plusieurs campagnes : la vraie d'abord.
+  // Le rappel déjà envoyé pour l'un des liens vaut pour le véhicule.
+  const byVehicle = new Map<string, SilentVehicle>();
+  for (const v of out.sort((a, b) => Number(a.isTest) - Number(b.isTest))) {
+    const seen = byVehicle.get(v.vehicleId);
+    if (!seen) byVehicle.set(v.vehicleId, { ...v });
+    else if (v.reminderAt && (!seen.reminderAt || v.reminderAt > seen.reminderAt)) seen.reminderAt = v.reminderAt;
+  }
+  return [...byVehicle.values()].sort((a, b) => b.workingDays - a.workingDays);
 }
 
 function inactivityEmail(v: SilentVehicle): OutgoingEmail {
@@ -113,7 +121,7 @@ export async function sendInactivityReminders(today = todayBrussels()) {
       .set({ inactivityReminderAt: new Date() })
       .where(
         and(
-          eq(s.campaignVehicles.campaignId, v.campaignId),
+          // Réservation sur tous les liens du véhicule : un seul rappel par véhicule et par période de silence.
           eq(s.campaignVehicles.vehicleId, v.vehicleId),
           v.reminderAt ? or(isNull(s.campaignVehicles.inactivityReminderAt), lt(s.campaignVehicles.inactivityReminderAt, v.lastSeenAt ?? new Date(0))) : isNull(s.campaignVehicles.inactivityReminderAt),
         ),

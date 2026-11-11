@@ -1,10 +1,10 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { CurrentUser } from "./auth";
 import { getDb, schema as s } from "./db";
 import { brusselsMidnight, mondayOf, todayBrussels } from "./format";
 import { ingestPositions, validPoint, type GpsPoint } from "./gps";
-import { GAP_FLAG_MIN_S, GAP_S, STALE_TRIP_H, estimatedGapKm } from "./trip-math";
+import { GAP_FLAG_MIN_S, GAP_S, MAX_PLAUSIBLE_KMH, START_BACKDATE_MIN, STALE_TRIP_H, estimatedGapKm, haversineKm } from "./trip-math";
 
 /**
  * Trajets de l'écran chauffeur (/conduite).
@@ -44,25 +44,22 @@ export interface DriverVehicle {
 
 /**
  * Véhicules que ce compte peut suivre depuis l'écran chauffeur :
- * - prestataire : ses propres véhicules ;
- * - admin : uniquement les véhicules d'une campagne de test active (il ne peut pas injecter de positions
- *   dans la campagne réelle d'un propriétaire).
+ * - prestataire : ses propres véhicules, jamais un véhicule de test ;
+ * - admin : uniquement des véhicules de test (vehicles.is_test), jamais le véhicule d'un propriétaire :
+ *   il ne peut ni injecter de km dans une vraie campagne ni toucher au trajet d'un propriétaire.
+ * Campagnes listées : un véhicule réel ne roule que pour ses vraies campagnes, un véhicule de test pour ses campagnes de test.
  */
 export async function driverVehicles(user: CurrentUser): Promise<DriverVehicle[]> {
   const db = await getDb();
   let rows: (typeof s.vehicles.$inferSelect)[] = [];
   if (user.role === "prestataire" && user.providerId) {
-    rows = await db.select().from(s.vehicles).where(and(eq(s.vehicles.providerId, user.providerId), ne(s.vehicles.status, "refuse"))).orderBy(asc(s.vehicles.createdAt));
+    rows = await db
+      .select()
+      .from(s.vehicles)
+      .where(and(eq(s.vehicles.providerId, user.providerId), ne(s.vehicles.status, "refuse"), eq(s.vehicles.isTest, false)))
+      .orderBy(asc(s.vehicles.createdAt));
   } else if (user.role === "admin") {
-    rows = (
-      await db
-        .selectDistinct({ v: s.vehicles })
-        .from(s.vehicles)
-        .innerJoin(s.campaignVehicles, eq(s.campaignVehicles.vehicleId, s.vehicles.id))
-        .innerJoin(s.campaigns, eq(s.campaigns.id, s.campaignVehicles.campaignId))
-        .where(and(eq(s.campaigns.isTest, true), eq(s.campaigns.status, "active"), ne(s.campaignVehicles.wrapStatus, "retire")))
-    ).map((r) => r.v);
-    rows.sort((a, b) => a.code.localeCompare(b.code));
+    rows = await db.select().from(s.vehicles).where(eq(s.vehicles.isTest, true)).orderBy(asc(s.vehicles.code));
   }
   if (!rows.length) return [];
   const links = await db
@@ -81,7 +78,7 @@ export async function driverVehicles(user: CurrentUser): Promise<DriverVehicle[]
     trackingDeviceId: v.trackingDeviceId,
     trackingMode: v.trackingMode,
     campaigns: links
-      .filter((l) => l.vehicleId === v.id && (user.role !== "admin" || l.c.isTest))
+      .filter((l) => l.vehicleId === v.id && l.c.isTest === v.isTest)
       .map((l) => ({ id: l.c.id, name: l.c.name, brand: l.brand, isTest: l.c.isTest })),
   }));
 }
@@ -184,12 +181,20 @@ export async function tripRoute(tripId: string, max = 800): Promise<[number, num
   return pts.filter((_, i) => i % step === 0 || i === pts.length - 1).map((p) => [p.lat, p.lng]);
 }
 
-/** Trajet ouvert (en cours ou en arrêt) parmi ces véhicules. */
-export async function openTripFor(vehicleIds: string[]) {
+/** Trajet ouvert (en cours ou en arrêt) parmi ces véhicules ; userId : seulement les trajets de ce compte (admin). */
+export async function openTripFor(vehicleIds: string[], userId?: string) {
   if (!vehicleIds.length) return null;
   const db = await getDb();
-  return (await db.query.trips.findFirst({ where: and(inArray(s.trips.vehicleId, vehicleIds), ne(s.trips.status, "termine")), orderBy: desc(s.trips.startedAt) })) ?? null;
+  return (
+    (await db.query.trips.findFirst({
+      where: and(inArray(s.trips.vehicleId, vehicleIds), ne(s.trips.status, "termine"), userId ? eq(s.trips.userId, userId) : undefined),
+      orderBy: desc(s.trips.startedAt),
+    })) ?? null
+  );
 }
+
+/** L'admin ne voit et ne pilote que ses propres trajets (véhicules de test) ; un prestataire, ceux de ses véhicules. */
+export const ownTripsOnly = (user: CurrentUser) => (user.role === "admin" ? user.id : undefined);
 
 /* ---------------- Trajets oubliés ---------------- */
 
@@ -231,27 +236,47 @@ export async function startTrip(user: CurrentUser, vehicleId: string, at?: unkno
   const vehicles = await driverVehicles(user);
   const v = vehicles.find((x) => x.id === vehicleId);
   if (!v) return { error: "Véhicule introuvable.", status: 404 };
-  if (!v.campaigns.length) return { error: "Ce véhicule n'est dans aucune campagne active : rien à suivre pour l'instant.", status: 409 };
-  const other = await openTripFor(vehicles.map((x) => x.id));
-  if (other) {
-    if (other.vehicleId === vehicleId) return (await tripState(other.id))!;
-    return { error: `Un trajet est déjà en cours avec ${vehicles.find((x) => x.id === other.vehicleId)?.code ?? "un autre véhicule"}. Terminez-le d'abord.`, status: 409 };
-  }
+  // driverVehicles ne liste que les campagnes du bon type : vraies pour un véhicule réel, de test pour un véhicule de test.
+  const campaign = v.campaigns[0];
+  if (!campaign) return { error: "Ce véhicule n'est dans aucune campagne active : rien à suivre pour l'instant.", status: 409 };
   const db = await getDb();
   const now = new Date();
-  // Heure du téléphone acceptée jusqu'à 2 h en arrière (démarrage rejoué après une coupure réseau).
-  const startedAt = clampAt(at, new Date(now.getTime() - 2 * 3_600_000), now);
+  // Heure du téléphone acceptée jusqu'à 5 min en arrière seulement : les km d'un trajet restent bornés par le temps réel.
+  // Jamais avant la dernière position déjà reçue pour ce véhicule (un trajet ne chevauche pas le précédent).
+  const [lastPos] = await db
+    .select({ at: s.gpsPositions.recordedAt })
+    .from(s.gpsPositions)
+    .where(eq(s.gpsPositions.vehicleId, vehicleId))
+    .orderBy(desc(s.gpsPositions.recordedAt))
+    .limit(1);
+  const floorMs = Math.max(now.getTime() - START_BACKDATE_MIN * 60_000, lastPos ? lastPos.at.getTime() + 1 : 0);
+  const startedAt = clampAt(at, new Date(Math.min(floorMs, now.getTime())), now);
+  const mine = ownTripsOnly(user);
+  const busy = (open: Trip): TripState | Fail | null =>
+    open.vehicleId === vehicleId && (!mine || open.userId === mine)
+      ? null
+      : { error: `Un trajet est déjà en cours${open.vehicleId !== vehicleId ? ` avec ${vehicles.find((x) => x.id === open.vehicleId)?.code ?? "un autre véhicule"}` : ""}. Terminez-le d'abord.`, status: 409 };
   try {
-    const id = await db.transaction(async (tx) => {
-      const [t] = await tx.insert(s.trips).values({ vehicleId, campaignId: v.campaigns[0]!.id, userId: user.id, status: "en-cours", startedAt }).returning({ id: s.trips.id });
+    const res = await db.transaction(async (tx) => {
+      // Un seul trajet ouvert par compte : verrou par compte (atomique sous Postgres comme sous PGlite), puis vérification.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${user.id}))`);
+      const [open] = await tx
+        .select()
+        .from(s.trips)
+        .where(and(ne(s.trips.status, "termine"), or(eq(s.trips.userId, user.id), mine ? undefined : inArray(s.trips.vehicleId, vehicles.map((x) => x.id)), eq(s.trips.vehicleId, vehicleId))))
+        .orderBy(desc(s.trips.startedAt))
+        .limit(1);
+      if (open) return { open };
+      const [t] = await tx.insert(s.trips).values({ vehicleId, campaignId: campaign.id, userId: user.id, status: "en-cours", startedAt }).returning({ id: s.trips.id });
       await tx.insert(s.tripSegments).values({ tripId: t!.id, kind: "conduite", startedAt });
-      return t!.id;
+      return { id: t!.id };
     });
-    return (await tripState(id))!;
+    if ("open" in res && res.open) return busy(res.open) ?? (await tripState(res.open.id))!;
+    return (await tripState((res as { id: string }).id))!;
   } catch {
-    // Double appui : l'index unique garde un seul trajet ouvert par véhicule.
+    // Course entre deux appuis : l'index unique garde un seul trajet ouvert par véhicule.
     const open = await openTripFor([vehicleId]);
-    return open ? (await tripState(open.id))! : { error: "Réessayez dans un instant.", status: 409 };
+    return open ? busy(open) ?? (await tripState(open.id))! : { error: "Réessayez dans un instant.", status: 409 };
   }
 }
 
@@ -261,6 +286,8 @@ export async function tripForUser(user: CurrentUser, tripId: string) {
   const db = await getDb();
   const t = await db.query.trips.findFirst({ where: eq(s.trips.id, tripId) });
   if (!t) return null;
+  // Admin : seulement ses propres trajets, sur un véhicule de test.
+  if (user.role === "admin" && t.userId !== user.id) return null;
   const allowed = await driverVehicles(user);
   return allowed.some((v) => v.id === t.vehicleId) ? t : null;
 }
@@ -332,11 +359,15 @@ export async function addTripPoints(trip: Trip, input: TripPoint[], source: "web
   if (!points.length) return { stored: 0 };
 
   // Coupures : début de segment (reprise) ou plus de 3 min sans point, ou retour de l'arrière-plan signalé par l'écran.
+  // Vitesse implicite de plus de 200 km/h depuis le point précédent : point rejeté (saut GPS ou envoi fabriqué).
   let chain: { lat: number; lng: number; recordedAt: Date } | null = prev && prev.recordedAt >= trip.startedAt ? prev : null;
   const gaps: { startedAt: Date; endedAt: Date; km: number }[] = [];
+  const accepted: TripPoint[] = [];
   for (const p of points) {
     const since = chain ? (p.recordedAt.getTime() - chain.recordedAt.getTime()) / 1000 : Infinity;
     const isBreak = !chain || chain.recordedAt < seg.startedAt || since > GAP_S || (p.gap === true && since > GAP_FLAG_MIN_S);
+    if (!isBreak && chain && haversineKm(chain, p) / (since / 3600) > MAX_PLAUSIBLE_KMH) continue;
+    accepted.push(p);
     if (isBreak && chain) {
       const from = chain.recordedAt > seg.startedAt ? chain.recordedAt : seg.startedAt;
       const km = estimatedGapKm(chain, p);
@@ -345,8 +376,9 @@ export async function addTripPoints(trip: Trip, input: TripPoint[], source: "web
     p.segmentStart = isBreak;
     chain = p;
   }
+  if (!accepted.length) return { stored: 0 };
 
-  const res = await ingestPositions(trip.vehicleId, points);
+  const res = await ingestPositions(trip.vehicleId, accepted);
   if ("ignored" in res && res.ignored) return { stored: 0, error: "hors-campagne" };
   const measured = res.steps.reduce((a, x) => a + x.km, 0);
   const last = res.steps.at(-1)?.at ?? null;
@@ -367,6 +399,8 @@ export async function addTripPoints(trip: Trip, input: TripPoint[], source: "web
 /**
  * Positions d'un appareil (Traccar Client) : si un trajet est en cours dans l'écran chauffeur pour ce véhicule,
  * elles comptent pour ce trajet ; sinon, traitement habituel.
+ * Limite connue : pendant un trajet, les positions Traccar datées d'avant Démarrer (mémorisées hors réseau
+ * puis envoyées après) sont ignorées : le trajet ne compte que ce qui suit son début.
  */
 export async function ingestDevicePositions(vehicleId: string, points: GpsPoint[]) {
   const db = await getDb();
@@ -393,14 +427,14 @@ export interface TripSummary {
   autoClosed: boolean;
 }
 
-export async function recentTrips(vehicleIds: string[], since: Date, limit = 40): Promise<TripSummary[]> {
+export async function recentTrips(vehicleIds: string[], since: Date, userId?: string, limit = 40): Promise<TripSummary[]> {
   if (!vehicleIds.length) return [];
   const db = await getDb();
   const rows = await db
     .select({ t: s.trips, code: s.vehicles.code })
     .from(s.trips)
     .innerJoin(s.vehicles, eq(s.vehicles.id, s.trips.vehicleId))
-    .where(and(inArray(s.trips.vehicleId, vehicleIds), gte(s.trips.startedAt, since)))
+    .where(and(inArray(s.trips.vehicleId, vehicleIds), gte(s.trips.startedAt, since), userId ? eq(s.trips.userId, userId) : undefined))
     .orderBy(desc(s.trips.startedAt))
     .limit(limit);
   return rows.map(({ t, code }) => ({
@@ -469,13 +503,12 @@ export async function driverTotals(vehicleId: string) {
   };
 }
 
-/** Minutes de suivi interrompu sur une période (rapport et tableau de bord de la marque : mention seulement). */
-export async function untrackedMinutes(vehicleIds: string[], from: Date, to: Date) {
-  if (!vehicleIds.length) return 0;
+/** Minutes de suivi interrompu des trajets d'une campagne sur une période (marque : mention seulement). */
+export async function untrackedMinutes(campaignId: string, from: Date, to: Date) {
   const db = await getDb();
   const [r] = await db
     .select({ s: sql<number>`coalesce(sum(${s.trips.untrackedSeconds}),0)` })
     .from(s.trips)
-    .where(and(inArray(s.trips.vehicleId, vehicleIds), gte(s.trips.startedAt, from), lt(s.trips.startedAt, to)));
+    .where(and(eq(s.trips.campaignId, campaignId), gte(s.trips.startedAt, from), lt(s.trips.startedAt, to)));
   return Math.round(Number(r?.s ?? 0) / 60);
 }

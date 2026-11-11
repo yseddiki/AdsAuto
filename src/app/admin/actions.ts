@@ -15,7 +15,7 @@ import { ACTIVITY_KINDS, PROSPECT_STATUSES, SECTORS, SOURCES, logActivity, newTo
 import { completeWrap, markWrapRemoved, scheduleWrap, startCampaign } from "@/lib/wrapping";
 import { generatePayouts, markPayoutPaid } from "@/lib/payouts";
 import { isOptedOut } from "@/lib/optouts";
-import { createTestCampaign, deleteTestCampaign } from "@/lib/test-campaign";
+import { createMyTestVehicle, createTestCampaign, deleteTestCampaign, deleteTestVehicle } from "@/lib/test-campaign";
 
 const str = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const uuid = (v: FormDataEntryValue | null) => {
@@ -401,13 +401,25 @@ export async function markPayoutPaidAction(fd: FormData) {
 
 /* =================== Campagne de test =================== */
 
-/** Crée une campagne de test pour un véhicule existant, ou pour un nouveau véhicule de test (vehicleId = « nouveau »). */
+/** « Créer mon véhicule de test » : véhicule is_test au nom de l'admin, seul support possible d'une campagne de test. */
+export async function createMyTestVehicleAction() {
+  const admin = await requireAdmin();
+  const v = await createMyTestVehicle({ email: admin.email, name: admin.name });
+  redirect(`/admin/campagnes?ok=${encodeURIComponent(`Véhicule de test ${v.code} créé. Créez maintenant sa campagne de test.`)}#test`);
+}
+
+export async function deleteTestVehicleAction(fd: FormData) {
+  await requireAdmin();
+  const res = await deleteTestVehicle(uuid(fd.get("vehicleId")));
+  back("/admin/campagnes", "error" in res ? { err: res.error! } : { ok: `Véhicule de test ${res.code} supprimé.` });
+}
+
+/** Crée une campagne de test, uniquement sur un véhicule de test (refus serveur sinon, cf. createTestCampaign). */
 export async function createTestCampaignAction(fd: FormData) {
   const admin = await requireAdmin();
-  const raw = str(fd.get("vehicleId"), 40);
-  const vehicleId = raw === "nouveau" ? null : uuid(fd.get("vehicleId"));
+  const vehicleId = uuid(fd.get("vehicleId"));
   const backTo = str(fd.get("back"), 120).startsWith("/admin") ? str(fd.get("back"), 120) : "/admin/campagnes";
-  if (raw !== "nouveau" && !vehicleId) back(backTo, { err: "Choisissez un véhicule." });
+  if (!vehicleId) back(backTo, { err: "Choisissez votre véhicule de test." });
   const km = Number(str(fd.get("kmTarget"), 6).replace(",", "."));
   if (!Number.isFinite(km) || km < 1 || km > 500) back(backTo, { err: "Objectif : entre 1 et 500 km par jour." });
   const res = await createTestCampaign({ adminEmail: admin.email, vehicleId, kmTarget: km });

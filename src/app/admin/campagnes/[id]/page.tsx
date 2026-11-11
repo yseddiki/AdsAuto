@@ -97,7 +97,7 @@ export default async function CampaignAdminPage({ params, searchParams }: { para
             <strong>Campagne de test.</strong> Vrais trajets GPS, objectifs et e-mails (objet « [Test] », envoyés à {c.reportRecipients.join(", ") || "personne"}). Non facturée, exclue des revenus, marges et versements.
             {" "}Le chauffeur l&apos;utilise depuis <Link href="/conduite" className="link">/conduite</Link>.
           </p>
-          <form action={deleteTestCampaignAction}>
+          <form action={deleteTestCampaignAction} data-testid="test-campaign-delete-form">
             <input type="hidden" name="campaignId" value={c.id} />
             <button className="btn btn-outline-dark min-h-10 px-4 text-sm" data-testid="test-campaign-delete">Supprimer la campagne de test</button>
           </form>

@@ -68,13 +68,15 @@ Configuration Auth0 : créer une application **Regular Web Application**, puis
 Le chauffeur suit ses trajets avec l'**application Ads Auto**, une web app gratuite (pas d'App Store) installable sur l'écran d'accueil :
 
 - **Démarrer → Arrêt → Reprendre → … → Terminer**. Le GPS du téléphone (API Geolocation, haute précision) ne tourne que pendant la conduite ; pendant un arrêt il est coupé et l'écran peut s'éteindre.
-- Positions filtrées (précision > 50 m, sauts aberrants), envoyées par lots toutes les ~20 s à `/api/conduite` (session Auth0 ou démo, le chauffeur doit posséder le véhicule ; un admin ne peut conduire que des véhicules de **campagne de test**). Même traitement que Traccar : `ingestPositions` (km du jour, objectifs, « objectif atteint »).
+- Positions filtrées (précision > 50 m, sauts aberrants), envoyées par lots toutes les ~20 s à `/api/conduite` (session Auth0 ou démo ; un prestataire conduit ses véhicules, un admin **uniquement ses véhicules de test** et ses propres trajets). Même traitement que Traccar : `ingestPositions` (km du jour, objectifs, « objectif atteint »).
+- Garde-fous serveur : Démarrer antidaté de 5 min au plus, points d'avant le début du trajet ignorés (y compris des positions Traccar mémorisées avant Démarrer), vitesse implicite > 200 km/h rejetée, horloge du téléphone en avance recalée (jamais bloquante), un seul trajet ouvert par compte et par véhicule.
+- Km comptés pour une campagne : seulement quand elle est **active** (rien n'est enregistré pendant la préparation) et depuis son démarrage ; un véhicule ne roule jamais pour deux vraies campagnes actives à la fois (refus à la proposition et au démarrage).
 - Tout est **enregistré au fil de l'eau** (tables `trips`, `trip_segments`) : si iOS ferme la page, l'écran retrouve le trajet, ses km et son chrono. File locale (localStorage) renvoyée au retour du réseau. Trajet oublié ouvert : clôturé après 12 h sans position, fin au dernier point.
 - **Suivi interrompu** (app en arrière-plan, écran verrouillé, plus de 3 min sans point) : la distance est **estimée** (vol d'oiseau × 1,3) et gardée à part. Les km estimés ne valident aucun objectif et n'apparaissent pas chez la marque (seulement « suivi interrompu X min »).
 - Limites d'une page web sur iPhone : pas de GPS écran verrouillé. L'écran reste allumé (Screen Wake Lock) pendant la conduite ; au retour, l'app indique « le suivi était en pause de 10 h 02 à 10 h 15 ». Option gratuite : **Traccar Client** en arrière-plan (adresse et identifiant à copier depuis l'écran) ; ses positions comptent pour le trajet en cours, une seule source à la fois (pas de double comptage).
 - Règles de km partagées navigateur / serveur : `src/lib/trip-math.ts`. Logique des trajets : `src/lib/trips.ts`.
 
-**Campagne de test** (back-office → Campagnes, ou fiche véhicule) : « Marque test », campagne active dès aujourd'hui, objectif km bas (5 km/jour par défaut), soit sur le véhicule d'un propriétaire, soit sur un **nouveau véhicule de test à votre nom** (vous conduisez avec votre compte admin). Marquée test partout, exclue des revenus, marges et versements ; e-mails avec « [Test] » dans l'objet. « Voir comme la marque » sur la page de la campagne. « Supprimer la campagne de test » efface aussi ses trajets et positions de test.
+**Campagne de test** (back-office → Campagnes → « Campagne de test ») : **« Créer mon véhicule de test »** (véhicule `is_test` à votre nom, invisible du public), puis sa campagne de test : « Marque test », active dès aujourd'hui, objectif km bas (5 km/jour par défaut). Vous conduisez avec votre compte admin. **Jamais sur le véhicule d'un propriétaire** (refus serveur). Marquée test partout, exclue des revenus, marges et versements ; e-mails avec « [Test] » dans l'objet. « Voir comme la marque » sur la page de la campagne. « Supprimer la campagne de test » efface ses trajets, positions et km (véhicule de test uniquement) ; le véhicule de test se supprime ensuite depuis Campagnes.
 
 **Véhicule silencieux** : un véhicule en campagne sans position depuis 2 jours ouvrés apparaît dans « Aujourd'hui » (back-office) ; son propriétaire reçoit un rappel par e-mail, une fois (cron du matin).
 
@@ -116,7 +118,7 @@ Le GPS d'un iPhone n'est disponible qu'en HTTPS. En local, un **tunnel Cloudflar
 3. Terminal 2 : `npm run tunnel` (port 3300 par défaut, `TUNNEL_PORT` pour un autre) → une adresse `https://….trycloudflare.com` s'affiche.
 4. Sur le téléphone : ouvrir `https://….trycloudflare.com/connexion`, « Entrer comme prestataire (démo) », puis `/conduite`. L'adresse change à chaque lancement du tunnel.
 
-Simulation sans téléphone (trajets dans Bruxelles avec arrêts, coupure, rechargement, sécurité de la route) : serveur lancé sans `SENDGRID_API_KEY`, puis `npm run simulate:trip`.
+Simulation sans téléphone (trajets dans Bruxelles avec arrêts, coupure, rechargement, sécurité de la route) : serveur lancé sans `SENDGRID_API_KEY`, puis `npm run simulate:trip`. Elle se déroule en temps réel (~14 min, dont la coupure de 10 min ; `SIM_GAP_MIN=4` pour un essai plus court) : le serveur refuse les trajets antidatés.
 
 ## Développement
 

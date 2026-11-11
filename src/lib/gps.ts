@@ -42,16 +42,23 @@ export function validPoint(p: { lat: number; lng: number; recordedAt: Date }) {
 
 export async function ingestPositions(vehicleId: string, input: GpsPoint[]) {
   const db = await getDb();
-  const points = input.filter(validPoint).sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime());
+  // Horloge d'appareil en avance (jusqu'à 5 min, cf. validPoint) : le point est ramené à maintenant, sinon il
+  // deviendrait la « dernière position » et bloquerait les points suivants du véhicule.
+  const nowMs = Date.now();
+  const points = input
+    .filter(validPoint)
+    .map((p) => (p.recordedAt.getTime() > nowMs ? { ...p, recordedAt: new Date(nowMs) } : p))
+    .sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime());
 
   // RGPD (minimisation, cf. /confidentialite) : des positions ne sont gardées que pour un véhicule engagé
-  // dans une campagne en préparation ou active, et pas encore défloqué. Sinon, on note seulement que
+  // dans une campagne active, et pas encore défloqué. Sinon, on note seulement que
   // l'appareil répond (utile pour vérifier l'installation), sans enregistrer où il se trouve.
   const [engaged] = await db
     .select({ id: s.campaignVehicles.vehicleId })
     .from(s.campaignVehicles)
     .innerJoin(s.campaigns, eq(s.campaigns.id, s.campaignVehicles.campaignId))
-    .where(and(eq(s.campaignVehicles.vehicleId, vehicleId), inArray(s.campaigns.status, ["active", "en-preparation"]), ne(s.campaignVehicles.wrapStatus, "retire")))
+    // Campagne active seulement : pendant la préparation (flocage pas encore posé), aucun km n'est enregistré.
+    .where(and(eq(s.campaignVehicles.vehicleId, vehicleId), eq(s.campaigns.status, "active"), ne(s.campaignVehicles.wrapStatus, "retire")))
     .limit(1);
   if (!engaged) {
     const latest = points.at(-1);
@@ -109,18 +116,21 @@ async function updateKmObjectives(vehicleId: string) {
   const today = todayBrussels();
   const monday = mondayOf(today);
   const objs = await db
-    .select({ o: s.objectives })
+    .select({ o: s.objectives, startDate: s.campaigns.startDate })
     .from(s.objectives)
     .innerJoin(s.campaigns, and(eq(s.campaigns.id, s.objectives.campaignId), eq(s.campaigns.status, "active")))
     .where(and(eq(s.objectives.vehicleId, vehicleId), eq(s.objectives.type, "km")));
   const reachedLabels: string[] = [];
 
-  for (const { o } of objs) {
+  for (const { o, startDate } of objs) {
     const from = o.period === "jour" ? today : monday;
+    // Seuls les km de la campagne comptent : depuis son démarrage (startDate = jour du passage en « active » ;
+    // ce jour-là, seules les positions reçues après le démarrage existent, car rien n'est gardé en préparation).
+    const countFrom = startDate > from ? startDate : from;
     const [{ km }] = await db
       .select({ km: sql<number>`coalesce(sum(${s.dailyStats.km}), 0)` })
       .from(s.dailyStats)
-      .where(and(eq(s.dailyStats.vehicleId, vehicleId), gte(s.dailyStats.day, from), lte(s.dailyStats.day, today)));
+      .where(and(eq(s.dailyStats.vehicleId, vehicleId), gte(s.dailyStats.day, countFrom), lte(s.dailyStats.day, today)));
     const done = Math.floor(Number(km));
     const isReached = done >= o.target;
     await db
@@ -172,6 +182,7 @@ async function updateZoneObjectives(vehicleId: string, prev: { lat: number; lng:
     .from(s.objectives)
     .innerJoin(s.campaigns, and(eq(s.campaigns.id, s.objectives.campaignId), eq(s.campaigns.status, "active")))
     .where(and(eq(s.objectives.vehicleId, vehicleId), inArray(s.objectives.type, ["passages", "stationnement", "trajet"]), isNotNull(s.objectives.zone)));
+  // (Objectifs de zone : seuls les événements des nouvelles positions comptent, déjà postérieurs au démarrage.)
   if (!objs.length || !fresh.length) return [];
 
   const countFrom = fresh[0]!.recordedAt;

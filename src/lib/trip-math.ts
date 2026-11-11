@@ -73,3 +73,19 @@ export function formatClock(seconds: number) {
 }
 
 export const kmFmt = (km: number) => (Math.round(km * 10) / 10).toLocaleString("fr-BE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/* Garde-fous serveur */
+
+/** Démarrer accepte l'heure du téléphone jusqu'à 5 min en arrière, pas plus (km bornés par le temps réel). */
+export const START_BACKDATE_MIN = 5;
+/** Au-delà de 200 km/h implicites entre deux points consécutifs, le point est rejeté. */
+export const MAX_PLAUSIBLE_KMH = 200;
+/** Horloge du téléphone en avance : au-delà de 30 s, les points sont recalés sur l'heure du serveur. */
+export const MAX_FUTURE_S = 30;
+
+/** Chrono compact pour l'écran : « 4:05 » (minutes:secondes) sous une heure, « 1 h 05 » au-delà. */
+export function formatChrono(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds));
+  if (s < 3600) return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
+}
