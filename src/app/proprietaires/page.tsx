@@ -6,14 +6,17 @@ import { CheckIcon } from "@/components/icons";
 import { CITIES, COMPANY } from "@/lib/config";
 import { MONTH_OPTIONS, PLANS } from "@/lib/plans";
 import { EarningsSimulator } from "./earnings-simulator";
+import { OwnerLeadForm } from "./owner-lead-form";
 
 /**
- * Destination de l'appel à l'action. Elle fonctionne dans tous les cas, ce qui garde la page statique :
+ * Création directe de l'espace (lien secondaire). Elle fonctionne dans tous les cas, ce qui garde la page statique :
  * - non connecté → connexion, puis /inscription?role=prestataire ;
  * - connecté sans rôle → /connexion redirige vers `next` ;
  * - déjà prestataire → /inscription redirige vers son espace.
  */
 const SIGNUP_HREF = "/connexion?next=%2Finscription%3Frole%3Dprestataire";
+/** Appel à l'action principal : la pré-inscription sans compte, plus bas sur la page (lien des e-mails de prospection). */
+const LEAD_HREF = "#inscription";
 const CTA_LABEL = "Inscrire mon véhicule";
 
 const TITLE = "Gagnez de l'argent avec votre camionnette";
@@ -38,8 +41,8 @@ const FACTS = [
 const STEPS = [
   {
     title: "Inscrivez votre véhicule",
-    text: "Créez votre espace, ajoutez votre véhicule et quelques photos de la carrosserie. Notre équipe vérifie son état et le valide.",
-    detail: "5 minutes en ligne",
+    text: "Laissez vos coordonnées, nous vous contactons. Puis créez votre espace, ajoutez votre véhicule et quelques photos : notre équipe vérifie son état et le valide.",
+    detail: "1 minute pour commencer",
   },
   {
     title: "Acceptez une campagne",
@@ -157,7 +160,7 @@ export default function ProprietairesPage() {
                 chaque mois. Sans changer vos trajets.
               </p>
               <div className="flex flex-wrap gap-3.5">
-                <a href={SIGNUP_HREF} className="btn btn-lg btn-primary font-bold" data-testid="owners-hero-cta">{CTA_LABEL}</a>
+                <a href={LEAD_HREF} className="btn btn-lg btn-primary font-bold" data-testid="owners-hero-cta">{CTA_LABEL}</a>
                 <a href="#simulateur" className="btn btn-lg btn-outline-light" data-testid="owners-hero-simulator">Estimer mes gains</a>
               </div>
               <ul className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-line">
@@ -211,6 +214,23 @@ export default function ProprietairesPage() {
           </div>
         </section>
 
+        {/* PRÉ-INSCRIPTION (sans compte) : destination des e-mails de prospection */}
+        <section id="inscription" className="scroll-mt-6 pb-28" aria-labelledby="inscription-title">
+          <div className="container-page grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+            <div className="flex flex-col gap-4 lg:sticky lg:top-8 lg:self-start">
+              <span className="eyebrow text-brand">Pré-inscription</span>
+              <h2 id="inscription-title" className="h-display text-[clamp(32px,4vw,52px)] leading-[1.02]">Inscrivez votre véhicule en 1&nbsp;minute.</h2>
+              <p className="text-lg text-muted">Pas de compte à créer maintenant. Laissez vos coordonnées, nous vous contactons.</p>
+              <ul className="flex flex-col gap-2.5 text-[15px]">
+                {["Gratuit et sans engagement", "Vous acceptez ou refusez chaque campagne", "Flocage posé et retiré à nos frais"].map((t) => (
+                  <li key={t} className="flex items-start gap-2"><CheckIcon className="mt-1 shrink-0 text-ok" />{t}</li>
+                ))}
+              </ul>
+            </div>
+            <OwnerLeadForm signupHref={SIGNUP_HREF} />
+          </div>
+        </section>
+
         {/* SIMULATOR */}
         <section id="simulateur" className="scroll-mt-6 pb-28" aria-labelledby="simulateur-title">
           <div className="container-page flex flex-col gap-10">
@@ -221,7 +241,7 @@ export default function ProprietairesPage() {
                 Une base selon la surface publicitaire, un bonus selon les kilomètres, ajusté à la demande des marques dans votre ville. Rien de caché.
               </p>
             </div>
-            <EarningsSimulator cities={[...CITIES]} ctaHref={SIGNUP_HREF} ctaLabel={CTA_LABEL} />
+            <EarningsSimulator cities={[...CITIES]} ctaHref={LEAD_HREF} ctaLabel={CTA_LABEL} />
           </div>
         </section>
 
@@ -339,9 +359,9 @@ export default function ProprietairesPage() {
           <div className="container-page">
             <div className="flex flex-col items-start gap-6 rounded-lg bg-ink p-[clamp(28px,5vw,64px)] text-paper sm:items-center sm:text-center">
               <h2 id="cta-title" className="h-display max-w-[820px] text-[clamp(32px,4.6vw,60px)] leading-none">Votre camionnette roule déjà. Faites-la payer.</h2>
-              <p className="max-w-[560px] text-lg">Inscription gratuite en 5 minutes. Nous vous contactons dès qu&apos;une campagne correspond à votre véhicule.</p>
+              <p className="max-w-[560px] text-lg">Pré-inscription gratuite en 1 minute. Nous vous contactons dès qu&apos;une campagne correspond à votre véhicule.</p>
               <div className="flex flex-wrap gap-3.5 sm:justify-center">
-                <a href={SIGNUP_HREF} className="btn btn-lg btn-primary" data-testid="owners-bottom-cta">{CTA_LABEL}</a>
+                <a href={LEAD_HREF} className="btn btn-lg btn-primary" data-testid="owners-bottom-cta">{CTA_LABEL}</a>
                 <a href="#simulateur" className="btn btn-lg btn-outline-light">Refaire une estimation</a>
               </div>
             </div>

@@ -11,6 +11,7 @@ import { getDb, schema as s } from "@/lib/db";
 import { createProviderContract, markCampaignPaid } from "@/lib/contracts";
 import { brandWelcomeEmail, campaignOfferEmail, ownerWelcomeEmail, sendQuietly, vehicleApprovedEmail, vehicleRejectedEmail } from "@/lib/email/lifecycle-templates";
 import { isValidZone, type Zone } from "@/lib/zones";
+import { linkOwnerLeadToProvider, markOwnerLeadVehicleValidated } from "@/lib/owner-leads-db";
 
 const str = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -75,11 +76,18 @@ export async function completeSignup(_prev: SignupState, formData: FormData): Pr
         .set({ role: "prestataire", name: `${firstName} ${lastName}` })
         .where(and(eq(s.users.id, user.id), isNull(s.users.role)))
         .returning({ id: s.users.id });
-      if (!u) return false;
-      await tx.insert(s.providers).values({ userId: user.id, firstName, lastName, email: user.email, phone: phone || null, company: company || null });
-      return true;
+      if (!u) return null;
+      const [prov] = await tx
+        .insert(s.providers)
+        .values({ userId: user.id, firstName, lastName, email: user.email, phone: phone || null, company: company || null })
+        .returning({ id: s.providers.id });
+      return prov!.id;
     });
-    if (created) await sendQuietly("bienvenue propriétaire", () => ownerWelcomeEmail({ to: user.email, firstName }));
+    if (created) {
+      // Pré-inscrit avec la même adresse (/proprietaires#inscription) : la fiche candidat passe à « compte créé ».
+      await linkOwnerLeadToProvider(user.email, created);
+      await sendQuietly("bienvenue propriétaire", () => ownerWelcomeEmail({ to: user.email, firstName }));
+    }
     redirect("/prestataire#ajouter");
   }
 
@@ -155,6 +163,7 @@ export async function setVehicleStatus(formData: FormData) {
   const rejected = status === "refuse" && (before.status === "en-verification" || before.status === "disponible");
   if (changed && before.status !== status && (approved || rejected) && before.providerId) {
     const providerId = before.providerId;
+    if (approved) await markOwnerLeadVehicleValidated(providerId);
     await sendQuietly(approved ? "véhicule validé" : "véhicule refusé", async () => {
       const p = await db.query.providers.findFirst({ where: eq(s.providers.id, providerId) });
       if (!p) return null;

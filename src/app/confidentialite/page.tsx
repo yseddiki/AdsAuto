@@ -54,7 +54,11 @@ const sections: LegalSection[] = [
         <ul>
           <li>identité et contact&nbsp;: nom, adresse e-mail, téléphone le cas échéant&nbsp;;</li>
           <li>données de connexion&nbsp;: identifiant de compte, date de dernière connexion, adresse IP et journaux techniques&nbsp;;</li>
-          <li>demandes de devis et échanges avec notre équipe.</li>
+          <li>demandes de devis et échanges avec notre équipe&nbsp;;</li>
+          <li>
+            pré-inscription d&apos;un propriétaire (sans compte)&nbsp;: nom, société, téléphone, e-mail, commune, type et nombre de véhicules,
+            kilomètres par jour, secteur, et le lien ou l&apos;e-mail par lequel vous êtes arrivé sur le site.
+          </li>
         </ul>
         <h3>Marques</h3>
         <ul>
@@ -166,6 +170,10 @@ const sections: LegalSection[] = [
             <td>Mesures précontractuelles</td>
           </tr>
           <tr>
+            <th scope="row">Recontacter un propriétaire pré-inscrit au sujet de son véhicule</th>
+            <td>Consentement (case cochée dans le formulaire, retirable à tout moment)&nbsp;; mesures précontractuelles</td>
+          </tr>
+          <tr>
             <th scope="row">Sécurité du site, prévention de la fraude, preuve des signatures</th>
             <td>Intérêt légitime</td>
           </tr>
@@ -220,6 +228,10 @@ const sections: LegalSection[] = [
           <tr>
             <th scope="row">Demandes de devis sans suite</th>
             <td>3 ans</td>
+          </tr>
+          <tr>
+            <th scope="row">Pré-inscriptions de propriétaires sans suite</th>
+            <td>3 ans après le dernier contact, ou dès que vous le demandez</td>
           </tr>
         </tbody>
       </table>

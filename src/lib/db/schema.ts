@@ -38,6 +38,7 @@ export const wrapStatusEnum = pgEnum("wrap_status", ["a-planifier", "planifie", 
 export const payoutStatusEnum = pgEnum("payout_status", ["a-payer", "paye"]);
 export const documentKindEnum = pgEnum("document_kind", ["piece-identite", "certificat-immatriculation", "assurance"]);
 export const documentStatusEnum = pgEnum("document_status", ["a-verifier", "verifie", "refuse"]);
+export const ownerLeadStatusEnum = pgEnum("owner_lead_status", ["nouveau", "contacte", "compte-cree", "vehicule-valide", "ecarte"]);
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -459,6 +460,41 @@ export const providerDocuments = pgTable(
     fileDeletedAt: timestamp("file_deleted_at", { withTimezone: true }),
   },
   (t) => [index("provider_documents_provider_idx").on(t.providerId)],
+);
+
+/**
+ * Pré-inscription d'un propriétaire sans compte (formulaire de /proprietaires#inscription).
+ * La provenance (utm_*, ref) dit quelle vague d'e-mails a converti. Relié au prestataire
+ * quand la personne crée ensuite son compte avec la même adresse e-mail.
+ */
+export const ownerLeads = pgTable(
+  "owner_leads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    status: ownerLeadStatusEnum("status").notNull().default("nouveau"),
+    fullName: text("full_name").notNull(),
+    company: text("company"),
+    phone: text("phone").notNull(),
+    /** En minuscules (comparaison avec l'e-mail du compte créé ensuite). */
+    email: text("email").notNull(),
+    /** Commune ou code postal, tel que saisi. */
+    locality: text("locality").notNull(),
+    vehicleType: text("vehicle_type").notNull(),
+    vehicleCount: integer("vehicle_count").notNull(),
+    kmPerDay: text("km_per_day").notNull(),
+    sector: text("sector").notNull(),
+    utmSource: text("utm_source"),
+    utmCampaign: text("utm_campaign"),
+    utmContent: text("utm_content"),
+    ref: text("ref"),
+    consentAt: timestamp("consent_at", { withTimezone: true }).notNull(),
+    note: text("note"),
+    nextContactOn: date("next_contact_on"),
+    providerId: uuid("provider_id").references(() => providers.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("owner_leads_status_idx").on(t.status), index("owner_leads_email_idx").on(t.email), index("owner_leads_created_idx").on(t.createdAt)],
 );
 
 /* Relations (pour db.query.*) */

@@ -16,7 +16,7 @@ export default async function AdminHome() {
   const db = await getDb();
   const today = todayBrussels();
 
-  const [active, prospects, proposals, prepCampaigns, unpaid, pendingVehicles, newQuotes, toPay, available, activity] = await Promise.all([
+  const [active, prospects, proposals, prepCampaigns, unpaid, pendingVehicles, newQuotes, toPay, available, activity, leads] = await Promise.all([
     db.select().from(s.campaigns).where(eq(s.campaigns.status, "active")),
     db.select().from(s.prospects).orderBy(s.prospects.nextActionOn),
     db.select().from(s.proposals).orderBy(desc(s.proposals.createdAt)),
@@ -32,6 +32,12 @@ export default async function AdminHome() {
       .innerJoin(s.prospects, eq(s.prospects.id, s.prospectActivities.prospectId))
       .orderBy(desc(s.prospectActivities.createdAt))
       .limit(8),
+    db
+      .select({
+        fresh: sql<number>`count(*) filter (where ${s.ownerLeads.status} = 'nouveau')::int`,
+        due: sql<number>`count(*) filter (where ${s.ownerLeads.nextContactOn} <= ${today} and ${s.ownerLeads.status} in ('contacte', 'compte-cree'))::int`,
+      })
+      .from(s.ownerLeads),
   ]);
 
   // Revenus et coûts mensuels des campagnes actives
@@ -70,6 +76,8 @@ export default async function AdminHome() {
   }
   for (const c of unpaid) todos.push({ href: `/admin/campagnes/${c.id}`, title: `${c.brand.name} : paiement en attente`, detail: `Contrat signé ${c.signedAt ? `le ${c.signedAt.toLocaleDateString("fr-BE")}` : ""} · relancer ou noter le virement`, tone: "default", testId: "todo-unpaid" });
   if (newQuotes[0]?.n) todos.push({ href: "/admin/devis", title: `${newQuotes[0].n} demande(s) de devis à traiter`, detail: "Les transformer en prospects et répondre sous 24 h", tone: "signal", testId: "todo-quotes" });
+  if (leads[0]?.fresh) todos.push({ href: "/admin/candidats?statut=nouveau", title: `${leads[0].fresh} nouveau(x) candidat(s) propriétaire(s)`, detail: "Pré-inscrits sur /proprietaires : appeler, puis noter la suite", tone: "signal", testId: "todo-leads" });
+  if (leads[0]?.due) todos.push({ href: "/admin/candidats", title: `${leads[0].due} candidat(s) propriétaire(s) à recontacter`, detail: "Date du prochain contact atteinte", tone: "default", testId: "todo-leads-due" });
   if (pendingVehicles[0]?.n) todos.push({ href: "/admin/vehicules", title: `${pendingVehicles[0].n} véhicule(s) à vérifier`, detail: "Photos, plaque, zone : valider ou refuser", tone: "default", testId: "todo-check" });
   const lastMonth = previousMonth();
   const due = await computePayouts(lastMonth);

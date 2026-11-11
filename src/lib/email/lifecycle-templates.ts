@@ -361,3 +361,103 @@ ${p("La rémunération est versée chaque mois, au prorata des jours où le véh
     category: "campaign-offer",
   };
 }
+
+/* ---------- Pré-inscription propriétaire (formulaire sans compte) ---------- */
+
+export type OwnerLeadMail = {
+  fullName: string;
+  company: string;
+  phone: string;
+  email: string;
+  locality: string;
+  vehicleType: string;
+  vehicleCount: number;
+  kmPerDay: string;
+  sector: string;
+  source: string;
+};
+
+const leadRows = (l: OwnerLeadMail): [string, string][] => [
+  ["Véhicule", `${l.vehicleCount} × ${l.vehicleType}`],
+  ["Km par jour", l.kmPerDay],
+  ["Secteur", l.sector],
+  ["Commune", l.locality],
+];
+
+/** Notification à l'équipe (ADSMOVE_OPS_EMAIL) : un nouveau candidat à appeler. */
+export function ownerLeadInternalEmail(l: OwnerLeadMail & { to: string; isNew: boolean }): OutgoingEmail {
+  const rows: [string, string][] = [
+    ["Nom", l.fullName],
+    ["Société", l.company || "—"],
+    ["Téléphone", l.phone],
+    ["E-mail", l.email],
+    ...leadRows(l),
+    ["Provenance", l.source],
+  ];
+  const title = l.isNew ? "Nouveau candidat propriétaire" : "Candidat propriétaire : formulaire renvoyé";
+  const html = layout({
+    preheader: `${l.fullName} · ${l.vehicleCount} × ${l.vehicleType} · ${l.locality}`,
+    heroHtml: hero(title, l.source),
+    bodyHtml: `${box(rowsTable(rows))}
+<p style="margin:0 0 16px;">${button(link("/admin/candidats?statut=nouveau"), "Ouvrir les candidats", true)}</p>
+${p("Répondre à cet e-mail écrit directement au candidat.", `font-size:13px;color:${C.muted};`)}`,
+    footer: FOOTER,
+  });
+  return {
+    to: l.to,
+    replyTo: l.email,
+    subject: `${l.isNew ? "Candidat" : "Candidat (renvoi)"} : ${l.fullName} · ${l.vehicleCount} × ${l.vehicleType} · ${l.locality}`,
+    html,
+    text: `${title}\n\n${textLines(rows)}\n\n${link("/admin/candidats?statut=nouveau")}`,
+    category: "owner-lead-internal",
+  };
+}
+
+/**
+ * Confirmation au propriétaire : ce qui se passe ensuite, lien pour créer son compte.
+ * Aucun montant : le simulateur est présenté comme une estimation (team/brand.md, pas de revenu garanti).
+ */
+export function ownerLeadConfirmationEmail(l: OwnerLeadMail): OutgoingEmail {
+  const signup = link("/inscription?role=prestataire");
+  const simulator = link("/proprietaires#simulateur");
+  const html = layout({
+    preheader: "Pré-inscription reçue. Voici la suite, et comment gagner du temps.",
+    heroHtml: hero("Pré-inscription reçue.", `${l.vehicleCount} × ${l.vehicleType} · ${l.locality}`),
+    bodyHtml: `${p(esc(hello(l.fullName)))}
+${p("Merci pour votre intérêt. Votre véhicule roule déjà : nous cherchons des marques qui veulent être vues là où vous passez.")}
+${steps([
+  { title: "Nous vous contactons", text: "Par téléphone ou par e-mail, pour faire connaissance et vérifier que votre véhicule correspond aux campagnes." },
+  { title: "Vous créez votre espace", text: "Ajoutez votre véhicule et 2 à 4 photos de la carrosserie. Nous le vérifions." },
+  { title: "Vous choisissez vos campagnes", text: "Quand une marque cherche des véhicules dans votre zone, nous vous la proposons. Vous acceptez ou non, sans engagement." },
+  { title: "Flocage à nos frais", text: "Pose et retrait par un floqueur professionnel. Suivi GPS uniquement pendant une campagne." },
+])}
+<p style="margin:0 0 12px;">${button(signup, "Créer mon espace maintenant")}</p>
+${p("Facultatif : vous pouvez aussi attendre notre appel. Utilisez la même adresse e-mail, nous relierons votre espace à cette pré-inscription.", `font-size:13px;color:${C.muted};`)}
+${box(`<strong>Combien peut rapporter votre véhicule ?</strong><div style="margin-top:6px;font-size:14px;">Notre <a href="${esc(simulator)}" style="color:${C.brand};font-weight:600;">simulateur</a> donne une estimation selon le type de véhicule, la ville et les kilomètres. Ce n'est pas une garantie : la rémunération dépend des campagnes et est fixée dans la convention avant que vous ne signiez.</div>`)}
+${box(`<strong>Votre demande</strong><div style="margin-top:8px;font-size:14px;">${rowsTable(leadRows(l))}</div>`)}`,
+    footer: `${FOOTER}<br>Vous recevez cet e-mail suite à votre pré-inscription sur adsauto.be. Pour faire supprimer vos données, répondez simplement à cet e-mail.`,
+  });
+  return {
+    to: l.email,
+    replyTo: COMPANY.email,
+    subject: "Pré-inscription reçue : la suite pour votre véhicule",
+    html,
+    text: [
+      hello(l.fullName),
+      "",
+      "Merci, votre pré-inscription est bien reçue. La suite :",
+      "1. Nous vous contactons par téléphone ou par e-mail",
+      "2. Vous créez votre espace et ajoutez votre véhicule avec 2 à 4 photos",
+      "3. Vous acceptez (ou non) chaque campagne proposée, sans engagement",
+      "4. Flocage posé et retiré à nos frais ; suivi GPS uniquement pendant une campagne",
+      "",
+      `Créer mon espace maintenant (même adresse e-mail) : ${signup}`,
+      "",
+      `Estimation des gains (simulateur, sans garantie : la rémunération dépend des campagnes) : ${simulator}`,
+      "",
+      "Votre demande :",
+      textLines(leadRows(l)),
+    ].join("\n"),
+    category: "owner-lead-confirmation",
+  };
+}

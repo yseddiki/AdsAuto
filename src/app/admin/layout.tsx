@@ -16,7 +16,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const user = await requireRole("admin", "/admin");
   const db = await getDb();
   const today = todayBrussels();
-  const [[followUps], [newQuotes], [toWrap], [toCheck], [toPay], docsToReview] = await Promise.all([
+  const [[followUps], [newQuotes], [toWrap], [toCheck], [toPay], docsToReview, [newLeads]] = await Promise.all([
     db
       .select({ n: sql<number>`count(*)::int` })
       .from(s.prospects)
@@ -30,6 +30,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     db.select({ n: sql<number>`count(*)::int` }).from(s.vehicles).where(eq(s.vehicles.status, "en-verification")),
     db.select({ n: sql<number>`count(*)::int` }).from(s.payouts).where(eq(s.payouts.status, "a-payer")),
     countDocumentsToReview(),
+    db.select({ n: sql<number>`count(*)::int` }).from(s.ownerLeads).where(eq(s.ownerLeads.status, "nouveau")),
   ]);
 
   const items = [
@@ -40,6 +41,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/flocage", label: "Flocage", badge: toWrap?.n },
     { href: "/admin/vehicules", label: "Véhicules", badge: toCheck?.n },
     { href: "/admin/proprietaires", label: "Propriétaires", badge: docsToReview },
+    { href: "/admin/candidats", label: "Candidats propriétaires", badge: newLeads?.n },
     { href: "/admin/versements", label: "Versements", badge: toPay?.n },
     { href: "/admin/devis", label: "Demandes de devis", badge: newQuotes?.n },
   ];
