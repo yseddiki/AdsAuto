@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { LEAD_KM_RANGES, LEAD_SECTORS, LEAD_VEHICLE_TYPES, labelOf, parseOwnerLead, sourceLabel } from "@/lib/owner-leads";
 import { saveOwnerLead } from "@/lib/owner-leads-db";
+import { FORM_LIMIT, FORM_SUBMIT_LIMIT, clientIp, rateLimit } from "@/lib/rate-limit";
 import { ownerLeadConfirmationEmail, ownerLeadInternalEmail, sendQuietly } from "@/lib/email/lifecycle-templates";
 
 /** Pré-inscription d'un propriétaire depuis /proprietaires#inscription (sans compte). */
 export async function POST(req: Request) {
+  if (!rateLimit(`preinscription:${clientIp(req.headers)}`, FORM_LIMIT.limit, FORM_LIMIT.windowMs)) {
+    return NextResponse.json({ ok: false, errors: { form: "Trop d'envois depuis votre connexion. Réessayez dans quelques minutes." } }, { status: 429 });
+  }
   let body: unknown;
   try {
     body = await req.json();
@@ -20,6 +24,9 @@ export async function POST(req: Request) {
   const parsed = parseOwnerLead(body);
   if (!parsed.ok) return NextResponse.json({ ok: false, errors: parsed.errors }, { status: 422 });
   const l = parsed.data;
+  if (!rateLimit(`preinscription-ok:${clientIp(req.headers)}`, FORM_SUBMIT_LIMIT.limit, FORM_SUBMIT_LIMIT.windowMs)) {
+    return NextResponse.json({ ok: false, errors: { form: "Trop d'envois depuis votre connexion. Réessayez dans quelques minutes." } }, { status: 429 });
+  }
 
   let saved: { id: string; isNew: boolean };
   try {

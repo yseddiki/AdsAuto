@@ -1,4 +1,5 @@
 import { CITIES } from "./config";
+import { cleanTag } from "./utm";
 
 export const GOALS = [
   { id: "local", label: "Présence locale", hint: "Être vu chaque jour dans vos communes" },
@@ -23,6 +24,10 @@ export interface QuoteRequest {
   phone: string;
   notes: string;
   vehicleId?: string;
+  /** Provenance (lien d'un e-mail de prospection), lue dans l'URL par le navigateur */
+  utmSource: string | null;
+  utmCampaign: string | null;
+  utmContent: string | null;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -62,5 +67,5 @@ export function parseQuote(body: unknown): { ok: true; data: QuoteRequest } | { 
   if (!EMAIL_RE.test(email)) errors.email = "Adresse e-mail invalide.";
 
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, data: { goal: goal!, cities, count, duration: duration!, mix: mix!, wrap: wrap!, company, name, email, phone, notes, vehicleId } };
+  return { ok: true, data: { goal: goal!, cities, count, duration: duration!, mix: mix!, wrap: wrap!, company, name, email, phone, notes, vehicleId, utmSource: cleanTag(b.utmSource), utmCampaign: cleanTag(b.utmCampaign), utmContent: cleanTag(b.utmContent) } };
 }

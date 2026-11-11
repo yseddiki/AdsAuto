@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { desc, isNotNull } from "drizzle-orm";
 import { getDb, schema as s } from "@/lib/db";
+import { sourceLabel } from "@/lib/utm";
 import { setQuoteStatus } from "../../actions";
 import { quoteToProspect } from "../actions";
 import { Empty, Flash, PageHead, Section } from "../ui";
@@ -32,7 +33,7 @@ export default async function AdminQuotes({ searchParams }: { searchParams: Prom
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-sm">
-              <thead><tr className="text-left text-muted"><th className="py-2">Reçue</th><th>Entreprise</th><th>Contact</th><th>Demande</th><th>Statut</th><th /></tr></thead>
+              <thead><tr className="text-left text-muted"><th className="py-2">Reçue</th><th>Entreprise</th><th>Contact</th><th>Demande</th><th>Provenance</th><th>Statut</th><th /></tr></thead>
               <tbody>
                 {quotes.map((q) => {
                   const pid = prospectOf.get(q.id);
@@ -42,6 +43,7 @@ export default async function AdminQuotes({ searchParams }: { searchParams: Prom
                       <td className="py-3"><strong>{q.company}</strong></td>
                       <td className="py-3">{q.contactName}<br /><a href={`mailto:${q.email}`} className="text-brand underline">{q.email}</a>{q.phone ? <><br /><a href={`tel:${q.phone}`} className="underline">{q.phone}</a></> : null}</td>
                       <td className="py-3">{q.vehicleCount} véh. · {q.mix} · {q.duration}<br /><span className="text-muted">{q.cities.join(", ")} · {q.wrap}{q.vehicleCode ? ` · ${q.vehicleCode}` : ""}</span>{q.notes ? <><br /><em className="text-muted">{q.notes}</em></> : null}</td>
+                      <td className="py-3" data-testid="quote-source">{sourceLabel(q)}</td>
                       <td className="py-3">
                         <form action={setQuoteStatus} className="flex flex-wrap gap-1">
                           <input type="hidden" name="quoteId" value={q.id} />

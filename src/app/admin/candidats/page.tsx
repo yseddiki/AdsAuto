@@ -3,6 +3,7 @@ import Link from "next/link";
 import { todayBrussels } from "@/lib/format";
 import { LEAD_KM_RANGES, LEAD_SECTORS, LEAD_STATUS, LEAD_STATUSES, LEAD_VEHICLE_TYPES, labelOf, sourceLabel } from "@/lib/owner-leads";
 import { Empty, Flash, PageHead, Pill, Section, Stat, dateFr } from "../ui";
+import { listOptOuts } from "@/lib/optouts";
 import { updateOwnerLead } from "./actions";
 import { applyFilters, filtersQuery, loadLeads, readFilters, sourceOptions, type OwnerLead } from "./filters";
 
@@ -29,7 +30,8 @@ export default async function OwnerLeadsPage({ searchParams }: { searchParams: P
   const ok = typeof sp.ok === "string" ? sp.ok.slice(0, 200) : undefined;
   const err = typeof sp.err === "string" ? sp.err.slice(0, 200) : undefined;
   const today = todayBrussels();
-  const all = await loadLeads();
+  const [all, optouts] = await Promise.all([loadLeads(), listOptOuts()]);
+  const opposed = new Set(optouts.map((o) => o.email));
   const rows = applyFilters(all, f);
   const count = (st: string) => all.filter((l) => l.status === st).length;
   const due = all.filter((l) => l.nextContactOn && l.nextContactOn <= today && ["nouveau", "contacte", "compte-cree"].includes(l.status)).length;
@@ -127,6 +129,7 @@ export default async function OwnerLeadsPage({ searchParams }: { searchParams: P
                       <strong className="text-base">{l.fullName}</strong>
                       {l.company && <span className="text-muted">· {l.company}</span>}
                       <Pill cls={LEAD_STATUS[l.status].cls} testId="lead-status">{LEAD_STATUS[l.status].label}</Pill>
+                      {opposed.has(l.email.toLowerCase()) && <Pill cls="bg-danger-soft text-danger" testId="lead-optout">Liste d&apos;opposition</Pill>}
                     </div>
                     <div className="flex flex-wrap gap-x-3">
                       <a href={`tel:${l.phone}`} className="font-semibold underline">{l.phone}</a>
@@ -199,6 +202,35 @@ export default async function OwnerLeadsPage({ searchParams }: { searchParams: P
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </Section>
+      <Section
+        title="Liste d'opposition"
+        id="opposition"
+        description="Adresses désinscrites via /desinscription : plus aucun e-mail commercial (art. XII.13 CDE). Croisez tout fichier de prospection avec cette liste avant un envoi."
+        actions={<a href="/admin/candidats/opposition" className="btn btn-outline-dark min-h-10 px-3 text-sm" data-testid="optouts-export">Exporter en CSV</a>}
+      >
+        {optouts.length === 0 ? (
+          <p className="text-sm text-muted">Aucune désinscription pour l&apos;instant.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-sm" data-testid="optouts-table">
+              <thead>
+                <tr className="text-left text-muted"><th className="py-2">E-mail</th><th>Demande</th><th>Source</th><th>Accusé de réception</th></tr>
+              </thead>
+              <tbody>
+                {optouts.slice(0, 200).map((o) => (
+                  <tr key={o.email} className="border-t border-line-soft">
+                    <td className="py-2.5 font-semibold">{o.email}</td>
+                    <td>{dateFr(o.createdAt, { day: "numeric", month: "short", year: "numeric" })}</td>
+                    <td>{o.source === "lien" ? "Lien de l'e-mail" : "Formulaire"}</td>
+                    <td>{o.ackSentAt ? dateFr(o.ackSentAt, { day: "numeric", month: "short", year: "numeric" }) : <span className="text-danger">Non envoyé</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {optouts.length > 200 && <p className="pt-2 text-sm text-muted">{optouts.length} adresses au total : l&apos;export CSV contient la liste complète.</p>}
           </div>
         )}
       </Section>

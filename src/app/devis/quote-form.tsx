@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CheckIcon } from "@/components/icons";
 import { DURATIONS, GOALS, MIXES, WRAPS, type QuoteRequest } from "@/lib/quote";
+import { readSourceTags, type SourceTags } from "@/lib/utm";
 
 type Errors = Partial<Record<keyof QuoteRequest | "form", string>>;
 
@@ -33,7 +34,7 @@ function Step({ n, title, children, error }: { n: number; title: string; childre
   );
 }
 
-const INCLUDED = ["Boîtier GPS sur chaque véhicule", "Tableau de bord en temps réel", "Rapport par e-mail chaque lundi", "Pose, photos de contrôle et retrait"];
+const INCLUDED = ["Suivi GPS de chaque véhicule (app du chauffeur ou boîtier, selon la formule)", "Tableau de bord en temps réel", "Rapport par e-mail chaque lundi", "Pose, photos de contrôle et retrait"];
 
 export function QuoteForm({ cities, vehicleId }: { cities: readonly string[]; vehicleId?: string }) {
   const [goal, setGoal] = useState<QuoteRequest["goal"]>("local");
@@ -44,6 +45,12 @@ export function QuoteForm({ cities, vehicleId }: { cities: readonly string[]; ve
   const [wrap, setWrap] = useState<QuoteRequest["wrap"]>("Flocage complet");
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
+  const tags = useRef<SourceTags>({});
+
+  // Provenance (utm_source, utm_campaign, utm_content) du lien qui a amené le visiteur.
+  useEffect(() => {
+    tags.current = readSourceTags();
+  }, []);
 
   const toggleCity = (c: string) => setSelected((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
 
@@ -64,6 +71,9 @@ export function QuoteForm({ cities, vehicleId }: { cities: readonly string[]; ve
       phone: fd.get("phone"),
       notes: fd.get("notes"),
       website: fd.get("website"),
+      utmSource: tags.current.utmSource,
+      utmCampaign: tags.current.utmCampaign,
+      utmContent: tags.current.utmContent,
     };
     setStatus("sending");
     setErrors({});

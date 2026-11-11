@@ -310,6 +310,10 @@ export const quoteRequests = pgTable("quote_requests", {
   phone: text("phone"),
   notes: text("notes"),
   vehicleCode: text("vehicle_code"),
+  /** Provenance (lien d'un e-mail de prospection) */
+  utmSource: text("utm_source"),
+  utmCampaign: text("utm_campaign"),
+  utmContent: text("utm_content"),
   createdAt: createdAt(),
 });
 
@@ -496,6 +500,18 @@ export const ownerLeads = pgTable(
   },
   (t) => [index("owner_leads_status_idx").on(t.status), index("owner_leads_email_idx").on(t.email), index("owner_leads_created_idx").on(t.createdAt)],
 );
+
+/**
+ * Liste d'opposition (art. XII.13 CDE, AR du 4 avril 2003) : adresses qui ne veulent plus recevoir
+ * de communications commerciales. Adresse en minuscules ; accusé de réception envoyé une seule fois.
+ */
+export const emailOptouts = pgTable("email_optouts", {
+  email: text("email").primaryKey(),
+  /** D'où vient la demande : « lien » (?e= d'un e-mail), « formulaire » (saisie sur la page) */
+  source: text("source").notNull(),
+  createdAt: createdAt(),
+  ackSentAt: timestamp("ack_sent_at", { withTimezone: true }),
+});
 
 /* Relations (pour db.query.*) */
 export const usersRelations = relations(users, ({ many }) => ({ brands: many(brands), providers: many(providers) }));

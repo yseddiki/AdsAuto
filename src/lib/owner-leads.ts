@@ -1,3 +1,7 @@
+import { cleanTag } from "./utm";
+
+export { sourceLabel } from "./utm";
+
 /**
  * Pré-inscription des propriétaires (formulaire sans compte de /proprietaires#inscription).
  * Options partagées par le formulaire, l'API et le back-office, et validation côté serveur.
@@ -67,12 +71,6 @@ const CONTROL_RE = /[\u0000-\u001f\u007f]/g;
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(CONTROL_RE, " ").trim().slice(0, max) : "");
 
-/** Paramètre de provenance (utm_*, ref) : texte court, nettoyé, ou null. */
-export function cleanTag(v: unknown): string | null {
-  const s = str(v, 100);
-  return s ? s : null;
-}
-
 /** Valide et nettoie une pré-inscription reçue du navigateur. */
 export function parseOwnerLead(body: unknown): { ok: true; data: OwnerLeadInput } | { ok: false; errors: Record<string, string> } {
   const b = (body ?? {}) as Record<string, unknown>;
@@ -120,10 +118,4 @@ export function parseOwnerLead(body: unknown): { ok: true; data: OwnerLeadInput 
       ref: cleanTag(b.ref),
     },
   };
-}
-
-/** Provenance lisible : « email · vague1 · bouton-haut » ou « ref : salon ». */
-export function sourceLabel(l: { utmSource: string | null; utmCampaign: string | null; utmContent: string | null; ref: string | null }) {
-  const utm = [l.utmSource, l.utmCampaign, l.utmContent].filter(Boolean).join(" · ");
-  return [utm, l.ref ? `ref : ${l.ref}` : ""].filter(Boolean).join(" · ") || "Direct";
 }

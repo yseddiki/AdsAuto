@@ -43,6 +43,13 @@
       "when": 1794420937445,
       "tag": "0005_preinscription_proprietaires",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794421783870,
+      "tag": "0006_optouts_utm_devis",
+      "breakpoints": true
     }
   ]
 }

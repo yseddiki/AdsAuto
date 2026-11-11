@@ -14,6 +14,7 @@ import { proposalEmail } from "@/lib/email/sales-templates";
 import { ACTIVITY_KINDS, PROSPECT_STATUSES, SECTORS, SOURCES, logActivity, newToken, nextProposalRef, type ProspectStatus } from "@/lib/sales";
 import { completeWrap, markWrapRemoved, scheduleWrap, startCampaign } from "@/lib/wrapping";
 import { generatePayouts, markPayoutPaid } from "@/lib/payouts";
+import { isOptedOut } from "@/lib/optouts";
 
 const str = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const uuid = (v: FormDataEntryValue | null) => {
@@ -237,6 +238,8 @@ export async function sendProposal(fd: FormData) {
   if (!p) back("/admin/propositions", { err: "Proposition introuvable." });
   if (p.status === "acceptee" || p.status === "refusee") back(path, { err: "La proposition a déjà reçu une réponse." });
   if (!p.email) back(path, { err: "Ajoutez l'e-mail du contact pour l'envoyer (ou copiez le lien)." });
+  // Liste d'opposition (art. XII.13 CDE) : jamais d'e-mail commercial à une adresse désinscrite.
+  if (await isOptedOut(p.email)) back(path, { err: `${p.email} est sur la liste d'opposition (désinscrit) : pas d'envoi par e-mail. Partagez le lien seulement si le contact vous le demande.` });
   const res = await sendEmail(proposalEmail(p, admin.name ?? "L'équipe Ads Auto"));
   if (res.error) back(path, { err: `Envoi impossible : ${res.error}` });
   await db

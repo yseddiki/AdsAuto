@@ -8,3 +8,7 @@ next-env.d.ts
 .env*.local
 .DS_Store
 .data/
+
+# Vrais fichiers de prospects (données personnelles) : jamais dans Git. Le modèle reste suivi.
+team/deals/prospects*.csv
+!team/deals/prospects-modele.csv

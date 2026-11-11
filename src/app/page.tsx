@@ -233,7 +233,7 @@ export default async function Home() {
                   traversent le pays.
                 </p>
               </div>
-              <Link href="/vehicules" className="btn btn-outline-dark">Voir les {available} véhicules</Link>
+              <Link href="/vehicules" className="btn btn-outline-dark">{available > 1 ? `Voir les ${available} véhicules` : "Voir les véhicules"}</Link>
             </div>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-5">
               {preview.map((v) => (

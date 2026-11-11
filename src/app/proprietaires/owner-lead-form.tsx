@@ -4,33 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CheckIcon } from "@/components/icons";
 import { LEAD_KM_RANGES, LEAD_SECTORS, LEAD_VEHICLE_TYPES, MAX_LEAD_VEHICLES } from "@/lib/owner-leads";
+import { readSourceTags, type SourceTags } from "@/lib/utm";
 
 type Errors = Partial<Record<"fullName" | "phone" | "email" | "locality" | "vehicleType" | "vehicleCount" | "kmPerDay" | "sector" | "consent" | "form", string>>;
-type Tags = { utmSource?: string; utmCampaign?: string; utmContent?: string; ref?: string };
-
-const TAGS_KEY = "adsauto_preinscription_source";
-
-/** Paramètres de provenance de l'URL (e-mail de prospection), gardés pour la session si le visiteur navigue. */
-function readTags(): Tags {
-  const q = new URLSearchParams(window.location.search);
-  const fromUrl: Tags = {
-    utmSource: q.get("utm_source") ?? undefined,
-    utmCampaign: q.get("utm_campaign") ?? undefined,
-    utmContent: q.get("utm_content") ?? undefined,
-    ref: q.get("ref") ?? undefined,
-  };
-  try {
-    if (Object.values(fromUrl).some(Boolean)) {
-      sessionStorage.setItem(TAGS_KEY, JSON.stringify(fromUrl));
-      return fromUrl;
-    }
-    const saved = sessionStorage.getItem(TAGS_KEY);
-    return saved ? (JSON.parse(saved) as Tags) : {};
-  } catch {
-    return fromUrl;
-  }
-}
-
 /** Groupe de choix en boutons radio natifs (gros boutons au doigt, lisibles sans JavaScript). */
 function Choices({ name, legend, options, error }: { name: string; legend: string; options: readonly { id: string; label: string }[]; error?: string }) {
   return (
@@ -56,11 +32,11 @@ export function OwnerLeadForm({ signupHref }: { signupHref: string }) {
   const [count, setCount] = useState(1);
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
-  const tags = useRef<Tags>({});
+  const tags = useRef<SourceTags>({});
   const doneRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    tags.current = readTags();
+    tags.current = readSourceTags();
   }, []);
 
   useEffect(() => {

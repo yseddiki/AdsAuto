@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { COMPANY, HOSTING_LOCATION } from "@/lib/config";
 import { LegalPage, type LegalSection } from "../mentions-legales/legal-layout";
 
+// COMPANY_* et HOSTING_LOCATION sont lus à l'exécution (RUN_TIME sur DigitalOcean) : page rendue à chaque visite, jamais figée au build.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Politique de confidentialité",
   description: `Quelles données ${COMPANY.name} collecte, dont les positions GPS des véhicules en campagne, pourquoi, combien de temps, et comment exercer vos droits.`,
@@ -232,6 +235,10 @@ const sections: LegalSection[] = [
           <tr>
             <th scope="row">Pré-inscriptions de propriétaires sans suite</th>
             <td>3 ans après le dernier contact, ou dès que vous le demandez</td>
+          </tr>
+          <tr>
+            <th scope="row">Liste d&apos;opposition (désinscription des e-mails commerciaux)</th>
+            <td>Adresse e-mail et date de la demande, gardées tant que nécessaire pour ne plus vous écrire</td>
           </tr>
         </tbody>
       </table>

@@ -4,6 +4,9 @@ import { COMPANY } from "@/lib/config";
 import { MONTH_OPTIONS, PLAN_LIST, VAT_RATE, WRAP_DELAY_DAYS, euro } from "@/lib/plans";
 import { LegalPage, type LegalSection } from "../mentions-legales/legal-layout";
 
+// COMPANY_* et HOSTING_LOCATION sont lus à l'exécution (RUN_TIME sur DigitalOcean) : page rendue à chaque visite, jamais figée au build.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Conditions générales",
   description: `Conditions générales d'utilisation et de vente de ${COMPANY.name} pour les marques et les propriétaires de véhicules.`,

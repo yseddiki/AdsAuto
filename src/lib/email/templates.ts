@@ -5,6 +5,7 @@ import type { Campaign, Objective, Provider } from "../types";
 import { formatObjectiveValue, frDay, isReached, nf, objectiveProgress } from "../format";
 import { GOALS, type QuoteRequest } from "../quote";
 import type { OutgoingEmail } from "./send";
+import { sourceLabel } from "../utm";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
@@ -195,7 +196,7 @@ function quoteSummary(q: QuoteRequest) {
 }
 
 export function quoteInternalEmail(q: QuoteRequest, to: string): OutgoingEmail {
-  const rows = [...quoteSummary(q), ["Entreprise", q.company], ["Contact", q.name], ["E-mail", q.email], ["Téléphone", q.phone || "—"], ["Notes", q.notes || "—"]];
+  const rows = [...quoteSummary(q), ["Entreprise", q.company], ["Contact", q.name], ["E-mail", q.email], ["Téléphone", q.phone || "—"], ["Notes", q.notes || "—"], ["Provenance", sourceLabel(q)]];
   const html = layout({
     preheader: `Nouvelle demande de devis : ${q.company}`,
     heroHtml: `<div style="margin-top:14px;${DISPLAY}font-size:24px;">Nouvelle demande de devis</div>`,

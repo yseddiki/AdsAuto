@@ -461,3 +461,27 @@ ${box(`<strong>Votre demande</strong><div style="margin-top:8px;font-size:14px;"
     category: "owner-lead-confirmation",
   };
 }
+
+/* ---------- Liste d'opposition (désinscription des communications commerciales) ---------- */
+
+/** Accusé de réception de la désinscription (AR du 4 avril 2003) : envoyé une seule fois par adresse. */
+export function optOutAckEmail(o: { to: string; at: Date }): OutgoingEmail {
+  const when = o.at.toLocaleString("fr-BE", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" });
+  const html = layout({
+    preheader: "Votre adresse ne recevra plus de communications commerciales d'Ads Auto.",
+    heroHtml: hero("Désinscription enregistrée."),
+    bodyHtml: `${p("Bonjour,")}
+${p(`Nous avons bien reçu votre demande du ${esc(when)}. L'adresse <strong>${esc(o.to)}</strong> est inscrite sur notre liste d'opposition : elle ne recevra plus de communications commerciales de ${esc(COMPANY.name)}.`)}
+${p("Si vous avez un compte ou une demande en cours chez nous, vous recevrez encore les e-mails nécessaires à ce service (confirmation, contrat, paiement).")}
+${p("Ce n'était pas vous, ou vous changez d'avis ? Répondez simplement à cet e-mail.", `font-size:13px;color:${C.muted};`)}`,
+    footer: FOOTER,
+  });
+  return {
+    to: o.to,
+    replyTo: COMPANY.email,
+    subject: "Désinscription enregistrée",
+    html,
+    text: `Bonjour,\n\nNous avons bien reçu votre demande du ${when}. L'adresse ${o.to} ne recevra plus de communications commerciales de ${COMPANY.name}.\n\nCe n'était pas vous ? Répondez à cet e-mail.`,
+    category: "optout-ack",
+  };
+}

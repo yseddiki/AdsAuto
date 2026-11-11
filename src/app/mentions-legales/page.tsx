@@ -3,6 +3,9 @@ import Link from "next/link";
 import { COMPANY, HOSTING_LOCATION, SITE_URL } from "@/lib/config";
 import { LegalPage, type LegalSection } from "./legal-layout";
 
+// COMPANY_* et HOSTING_LOCATION sont lus à l'exécution (RUN_TIME sur DigitalOcean) : page rendue à chaque visite, jamais figée au build.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Mentions légales",
   description: `Éditeur, hébergement et propriété intellectuelle du site ${COMPANY.name}.`,
