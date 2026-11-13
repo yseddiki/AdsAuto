@@ -205,7 +205,14 @@ export async function closeStaleTrips(now = new Date()) {
   const stale = await db
     .select()
     .from(s.trips)
-    .where(and(ne(s.trips.status, "termine"), lt(sql`coalesce(${s.trips.lastPointAt}, ${s.trips.startedAt})`, limit)));
+    // Comparaisons sur les colonnes typées (pas de sql`coalesce(...)` : drizzle ne saurait pas convertir la Date,
+    // que le pilote postgres de production refuse — PGlite, en local, l'acceptait).
+    .where(
+      and(
+        ne(s.trips.status, "termine"),
+        or(lt(s.trips.lastPointAt, limit), and(isNull(s.trips.lastPointAt), lt(s.trips.startedAt, limit))),
+      ),
+    );
   for (const t of stale) {
     const end = t.lastPointAt ?? t.startedAt;
     await db.transaction(async (tx) => {
