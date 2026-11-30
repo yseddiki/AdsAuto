@@ -1,4 +1,4 @@
-export type VehicleKind = "van" | "truck";
+export type VehicleKind = "van" | "truck" | "car";
 export type VehicleStatus = "en-verification" | "disponible" | "en-campagne" | "bientot" | "refuse";
 
 export interface Vehicle {

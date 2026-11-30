@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { todayBrussels } from "@/lib/format";
-import { isLeadDue, LEAD_KM_RANGES, LEAD_SECTORS, LEAD_STATUS, LEAD_STATUSES, LEAD_VEHICLE_TYPES, labelOf, sourceLabel } from "@/lib/owner-leads";
+import { isLeadDue, LEAD_KM_RANGES, LEAD_SECTORS, LEAD_STATUS, LEAD_STATUSES, labelOf, sourceLabel } from "@/lib/owner-leads";
+import { PLACEMENT_IDS, PLACEMENT_LABEL, VEHICLE_TYPES, colorLabel, placementLabels, vehicleTypeLabel } from "@/lib/vehicle-options";
 import { Empty, Flash, PageHead, Pill, Section, Stat, dateFr, dateTimeFr } from "../ui";
 import { listOptOuts } from "@/lib/optouts";
 import { updateOwnerLead } from "./actions";
@@ -95,6 +96,20 @@ export default async function OwnerLeadsPage({ searchParams }: { searchParams: P
             </select>
           </label>
           <label className="label text-sm">
+            Type
+            <select name="type" defaultValue={f.type} className="field min-h-10 text-sm" data-testid="leads-type">
+              <option value="">Tous</option>
+              {VEHICLE_TYPES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+            </select>
+          </label>
+          <label className="label text-sm">
+            Emplacement accepté
+            <select name="emplacement" defaultValue={f.emplacement} className="field min-h-10 text-sm" data-testid="leads-placement">
+              <option value="">Tous</option>
+              {PLACEMENT_IDS.map((id) => <option key={id} value={id}>{PLACEMENT_LABEL[id]}</option>)}
+            </select>
+          </label>
+          <label className="label text-sm">
             Commune
             <input name="commune" defaultValue={f.commune} placeholder="ex. Liège, 1070" className="field min-h-10 w-44 text-sm" />
           </label>
@@ -106,8 +121,8 @@ export default async function OwnerLeadsPage({ searchParams }: { searchParams: P
             </select>
           </label>
           <button className="btn btn-dark min-h-10 px-4 text-sm">Filtrer</button>
-          {(f.secteur || f.commune || f.source) && (
-            <Link href={`/admin/candidats${filtersQuery({ ...f, secteur: "", commune: "", source: "" })}`} className="min-h-10 px-2 text-sm font-semibold leading-10 underline">
+          {(f.secteur || f.commune || f.source || f.type || f.emplacement) && (
+            <Link href={`/admin/candidats${filtersQuery({ ...f, secteur: "", commune: "", source: "", type: "", emplacement: "" })}`} className="min-h-10 px-2 text-sm font-semibold leading-10 underline">
               Effacer
             </Link>
           )}
@@ -136,9 +151,22 @@ export default async function OwnerLeadsPage({ searchParams }: { searchParams: P
                       <a href={`mailto:${l.email}`} className="underline">{l.email}</a>
                     </div>
                     <div>
-                      {l.vehicleCount} × {labelOf(LEAD_VEHICLE_TYPES, l.vehicleType).toLowerCase()} · {labelOf(LEAD_KM_RANGES, l.kmPerDay)} par jour ·{" "}
+                      {l.vehicleCount} × {vehicleTypeLabel(l.vehicleType).toLowerCase()} · {labelOf(LEAD_KM_RANGES, l.kmPerDay)} par jour ·{" "}
                       {labelOf(LEAD_SECTORS, l.sector)} · <strong>{l.locality}</strong>
                     </div>
+                    {/* Véhicule décrit à l'inscription (absent des fiches reçues avant l'inscription par emplacements). */}
+                    {(l.vehicleMake || l.vehicleModel) && (
+                      <div data-testid="lead-vehicle">
+                        <strong>{[l.vehicleMake, l.vehicleModel].filter(Boolean).join(" ")}</strong>
+                        {l.vehicleColor ? ` · ${colorLabel(l.vehicleColor).toLowerCase()}` : ""}
+                      </div>
+                    )}
+                    {l.placements && l.placements.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5" data-testid="lead-placements">
+                        <span className="text-muted">Flocage accepté&nbsp;:</span>
+                        {placementLabels(l.placements, l.vehicleType).map((p) => <span key={p} className="tag bg-concrete text-ink">{p}</span>)}
+                      </div>
+                    )}
                     <div className="text-muted">
                       Reçu le {dateFr(l.createdAt, { day: "numeric", month: "short", year: "numeric" })} · Source&nbsp;: <span className="font-semibold text-ink" data-testid="lead-source">{sourceLabel(l)}</span>
                     </div>

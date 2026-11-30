@@ -9,6 +9,7 @@ const TYPES = [
   { id: "all", label: "Tous" },
   { id: "van", label: "Camionnettes" },
   { id: "truck", label: "Camions de déménagement" },
+  { id: "car", label: "Voitures" },
 ] as const;
 
 const PAGE = 12;

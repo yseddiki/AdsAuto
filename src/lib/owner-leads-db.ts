@@ -24,7 +24,7 @@ export async function saveOwnerLead(l: OwnerLeadInput): Promise<{ id: string; is
     orderBy: desc(s.ownerLeads.createdAt),
   });
   if (existing) {
-    const resent = `Formulaire renvoyé : ${l.fullName} · ${l.phone} · ${l.locality} · ${l.vehicleCount} × ${l.vehicleType} · ${sourceLabel(l)}`;
+    const resent = `Formulaire renvoyé : ${l.fullName} · ${l.phone} · ${l.locality} · ${l.vehicleCount} × ${l.vehicleType} (${l.vehicleMake} ${l.vehicleModel}, ${l.placements.length} emplacements) · ${sourceLabel(l)}`;
     await db
       .update(s.ownerLeads)
       .set({
@@ -47,6 +47,10 @@ export async function saveOwnerLead(l: OwnerLeadInput): Promise<{ id: string; is
       email: l.email,
       locality: l.locality,
       vehicleType: l.vehicleType,
+      vehicleMake: l.vehicleMake,
+      vehicleModel: l.vehicleModel,
+      vehicleColor: l.vehicleColor,
+      placements: l.placements,
       vehicleCount: l.vehicleCount,
       kmPerDay: l.kmPerDay,
       sector: l.sector,
@@ -100,4 +104,15 @@ export async function markOwnerLeadVehicleValidated(providerId: string) {
   } catch (err) {
     console.error("[candidats] statut « véhicule validé » non posé", err);
   }
+}
+
+/**
+ * Pré-inscription rattachée à ce compte prestataire (la plus récente), pour pré-remplir « Mettre un véhicule en ligne ».
+ * Seules les fiches reliées après vérification de l'adresse (linkOwnerLeadToProvider) portent un providerId.
+ */
+export async function ownerLeadVehicleFor(providerId: string) {
+  const db = await getDb();
+  const lead = await db.query.ownerLeads.findFirst({ where: eq(s.ownerLeads.providerId, providerId), orderBy: desc(s.ownerLeads.createdAt) });
+  if (!lead) return null;
+  return { type: lead.vehicleType, make: lead.vehicleMake, model: lead.vehicleModel, color: lead.vehicleColor, placements: lead.placements ?? [], locality: lead.locality };
 }

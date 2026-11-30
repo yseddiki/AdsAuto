@@ -13,6 +13,7 @@ import { ingestPositions } from "@/lib/gps";
 import { addDays, todayBrussels } from "@/lib/format";
 import { OWNER_LEAD_MAX_EVENTS, linkOwnerLeadToProvider, saveOwnerLead } from "@/lib/owner-leads-db";
 import { parseOwnerLead, type OwnerLeadInput } from "@/lib/owner-leads";
+import { vehicleTypeLabel } from "@/lib/vehicle-options";
 import { csvCell } from "@/lib/csv";
 
 async function main() {
@@ -106,12 +107,23 @@ const leadOf = (body: Record<string, unknown>) => {
   return r.data as OwnerLeadInput;
 };
 const lead = await saveOwnerLead(
-  leadOf({ fullName: "Zoé Candidate", phone: "+32 470 12 34 56", email: "Zoe.Candidate@example.be", locality: "Anderlecht", vehicleType: "camionnette", vehicleCount: 1, kmPerDay: "50-100", sector: "livraison", consent: true, utmSource: "email", utmCampaign: "vague1" }),
+  leadOf({ fullName: "Zoé Candidate", phone: "+32 470 12 34 56", email: "Zoe.Candidate@example.be", locality: "Anderlecht", vehicleType: "camionnette", vehicleMake: "Renault", vehicleModel: "Master", vehicleColor: "blanc", placements: ["arriere", "flanc-gauche", "inconnu", "arriere"], vehicleCount: 1, kmPerDay: "50-100", sector: "livraison", consent: true, utmSource: "email", utmCampaign: "vague1" }),
 );
 ok("candidat créé", lead.isNew);
+const savedLead = await db.query.ownerLeads.findFirst({ where: eq(s.ownerLeads.id, lead.id) });
+ok("candidat : véhicule et emplacements enregistrés (ordre du schéma, sans doublon ni valeur inconnue)", savedLead?.vehicleMake === "Renault" && savedLead.vehicleColor === "blanc" && JSON.stringify(savedLead.placements) === '["flanc-gauche","arriere"]', JSON.stringify(savedLead?.placements));
+const carLead = { fullName: "Ali Voiture", phone: "0470 11 22 33", email: "ali.voiture@example.be", locality: "1000", vehicleType: "voiture", vehicleMake: "Dacia", vehicleModel: "Sandero", vehicleColor: "bleu", vehicleCount: 1, kmPerDay: "moins-50", sector: "autre", consent: true };
+const onePlacement = parseOwnerLead({ ...carLead, placements: ["capot"] });
+ok("emplacements : 1 seul refusé", !onePlacement.ok && Boolean(onePlacement.errors.placements));
+ok("emplacements : 2 acceptés pour une voiture", parseOwnerLead({ ...carLead, placements: ["capot", "vitre-arriere"] }).ok);
+const truckWindow = parseOwnerLead({ ...carLead, vehicleType: "camion", placements: ["capot", "vitre-arriere"] });
+ok("emplacements : vitre arrière refusée pour un camion", !truckWindow.ok && Boolean(truckWindow.errors.placements));
+ok("ancien type « utilitaire » lu comme une voiture", vehicleTypeLabel("utilitaire") === "Voiture" && !parseOwnerLead({ ...carLead, vehicleType: "utilitaire", placements: ["capot", "arriere"] }).ok);
+const noVehicle = parseOwnerLead({ ...carLead, vehicleMake: "", vehicleModel: "", vehicleColor: "rose", placements: ["capot", "arriere"] });
+ok("marque, modèle et couleur exigés", !noVehicle.ok && Boolean(noVehicle.errors.vehicleMake && noVehicle.errors.vehicleModel && noVehicle.errors.vehicleColor));
 await db.update(s.ownerLeads).set({ note: "NOTE ADMIN : rappeler après 17 h", status: "contacte" }).where(eq(s.ownerLeads.id, lead.id));
 const longResend = leadOf({
-  fullName: "X".repeat(120), phone: "+32 470 99 99 99", email: "zoe.candidate@example.be", locality: "L".repeat(80), vehicleType: "camion", vehicleCount: 200,
+  fullName: "X".repeat(120), phone: "+32 470 99 99 99", email: "zoe.candidate@example.be", locality: "L".repeat(80), vehicleType: "camion", vehicleMake: "M".repeat(40), vehicleModel: "D".repeat(60), vehicleColor: "autre", placements: ["capot", "flanc-gauche", "flanc-droit", "arriere"], vehicleCount: 200,
   kmPerDay: "plus-200", sector: "autre", consent: true, utmSource: "s".repeat(100), utmCampaign: "c".repeat(100), utmContent: "u".repeat(100), ref: "r".repeat(100),
 });
 for (let i = 0; i < 15; i++) await saveOwnerLead(longResend);

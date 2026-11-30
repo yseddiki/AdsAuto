@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/auth";
 import { CITIES } from "@/lib/config";
 import { createBrandContract, insertCampaignWithRef } from "@/lib/contracts";
@@ -43,10 +43,10 @@ export async function createOrder(_prev: OrderState, fd: FormData): Promise<Orde
   if (Object.keys(errors).length) return { errors };
 
   const db = await getDb();
-  // Véhicules souhaités : seulement des codes existants et disponibles
+  // Véhicules souhaités : seulement des codes existants et disponibles. Pas de voiture : leur prix n'est pas encore fixé.
   const wanted = fd.getAll("preferred").filter((c): c is string => typeof c === "string" && /^V\d{3,5}$/.test(c)).slice(0, 50);
   const preferred = wanted.length
-    ? (await db.select({ code: s.vehicles.code }).from(s.vehicles).where(inArray(s.vehicles.code, wanted))).map((v) => v.code)
+    ? (await db.select({ code: s.vehicles.code }).from(s.vehicles).where(and(inArray(s.vehicles.code, wanted), ne(s.vehicles.kind, "car")))).map((v) => v.code)
     : [];
 
   await db.update(s.brands).set({ name: company, vatNumber: vatNumber || null, address }).where(eq(s.brands.id, user.brandId));

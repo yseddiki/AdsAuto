@@ -8,6 +8,7 @@ import { MIXES, WRAPS } from "@/lib/quote";
 import { CONTACTS_PER_KM } from "@/lib/sales";
 import { PageHead } from "../../ui";
 import { ProposalBuilder } from "./proposal-builder";
+import { kindLabel, placementLabels, typeOfKind } from "@/lib/vehicle-options";
 
 export const metadata: Metadata = { title: "Nouvelle proposition" };
 export const dynamic = "force-dynamic";
@@ -45,6 +46,8 @@ export default async function NewProposalPage({ searchParams }: { searchParams: 
           model: v.model,
           city: v.city,
           kind: v.kind,
+          kindLabel: kindLabel(v.kind),
+          placements: placementLabels(v.placements, typeOfKind(v.kind)),
           kmPerWeek: v.kmPerWeek,
           surfaceM2: v.surfaceM2,
           owner: p ? (p.company ?? `${p.firstName} ${p.lastName.slice(0, 1)}.`) : v.ownerLabel ?? "",

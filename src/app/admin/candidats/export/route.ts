@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { todayBrussels } from "@/lib/format";
-import { LEAD_KM_RANGES, LEAD_SECTORS, LEAD_STATUS, LEAD_VEHICLE_TYPES, labelOf } from "@/lib/owner-leads";
+import { LEAD_KM_RANGES, LEAD_SECTORS, LEAD_STATUS, labelOf } from "@/lib/owner-leads";
+import { colorLabel, placementLabels, vehicleTypeLabel } from "@/lib/vehicle-options";
 import { csvFile, csvResponseHeaders } from "@/lib/csv";
 import { listOptOuts } from "@/lib/optouts";
 import { applyFilters, loadLeads, readFilters } from "../filters";
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
   const rows = applyFilters(leads, f);
   const opposed = new Set(optouts.map((o) => o.email));
   const header = [
-    "Reçu le", "Statut", "Prénom et nom", "Société", "Téléphone", "E-mail", "Commune ou code postal", "Type de véhicule", "Nombre de véhicules",
+    "Reçu le", "Statut", "Prénom et nom", "Société", "Téléphone", "E-mail", "Commune ou code postal", "Type de véhicule", "Marque", "Modèle", "Couleur", "Emplacements acceptés", "Nombre de véhicules",
     "Km par jour", "Secteur", "utm_source", "utm_campaign", "utm_content", "ref", "Prochain contact", "Note", "Journal automatique", "Compte relié", "Consentement le", "Liste d'opposition",
   ];
   const lines = rows.map((l) => [
@@ -30,7 +31,11 @@ export async function GET(req: Request) {
     l.phone,
     l.email,
     l.locality,
-    labelOf(LEAD_VEHICLE_TYPES, l.vehicleType),
+    vehicleTypeLabel(l.vehicleType),
+    l.vehicleMake,
+    l.vehicleModel,
+    colorLabel(l.vehicleColor),
+    placementLabels(l.placements, l.vehicleType).join(", "),
     l.vehicleCount,
     labelOf(LEAD_KM_RANGES, l.kmPerDay),
     labelOf(LEAD_SECTORS, l.sector),

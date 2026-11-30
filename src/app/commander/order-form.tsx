@@ -7,7 +7,8 @@ import { DEFAULT_PLAN, MONTH_OPTIONS, PLAN_IN_DEVELOPMENT, euro, orderTotals, ty
 import { MIXES, WRAPS } from "@/lib/quote";
 import { createOrder, type OrderState } from "./actions";
 
-type V = { code: string; label: string; city: string; kind: "van" | "truck" };
+/** Jamais de voiture ici : la page ne transmet que les camionnettes et les camions. */
+type V = { code: string; label: string; city: string; kind: "van" | "truck" | "car" };
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (

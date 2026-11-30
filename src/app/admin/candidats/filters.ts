@@ -1,9 +1,11 @@
 import { desc } from "drizzle-orm";
 import { getDb, schema as s } from "@/lib/db";
 import { LEAD_SECTORS, LEAD_STATUSES, type LeadStatus } from "@/lib/owner-leads";
+import { isPlacementId, vehicleTypeOf } from "@/lib/vehicle-options";
 
 /** Filtres de la liste des candidats, lus dans l'URL (page et export CSV partagent la même logique). */
-export type LeadFilters = { statut: LeadStatus | "tous" | ""; secteur: string; commune: string; source: string };
+/** `type` : voiture, camionnette ou camion ; `emplacement` : candidats qui acceptent un flocage à cet endroit. */
+export type LeadFilters = { statut: LeadStatus | "tous" | ""; secteur: string; commune: string; source: string; type: string; emplacement: string };
 
 export type OwnerLead = typeof s.ownerLeads.$inferSelect;
 
@@ -18,6 +20,8 @@ export function readFilters(q: Record<string, string | string[] | undefined> | U
     secteur: LEAD_SECTORS.some((x) => x.id === secteur) ? secteur : "",
     commune: get("commune").slice(0, 80),
     source: get("source").slice(0, 120),
+    type: vehicleTypeOf(get("type")) ?? "",
+    emplacement: isPlacementId(get("emplacement")) ? get("emplacement") : "",
   };
 }
 
@@ -64,7 +68,9 @@ export function applyFilters(leads: OwnerLead[], f: LeadFilters) {
       (f.statut === "tous" ? true : f.statut ? l.status === f.statut : l.status !== "ecarte") &&
       (!f.secteur || l.sector === f.secteur) &&
       (!commune || l.locality.toLowerCase().includes(commune)) &&
-      matchSource(l, f.source),
+      matchSource(l, f.source) &&
+      (!f.type || vehicleTypeOf(l.vehicleType) === f.type) &&
+      (!f.emplacement || Boolean(l.placements?.includes(f.emplacement))),
   );
 }
 

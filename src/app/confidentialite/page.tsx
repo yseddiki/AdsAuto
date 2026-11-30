@@ -71,7 +71,7 @@ const sections: LegalSection[] = [
           <li>demandes de devis et échanges avec notre équipe&nbsp;;</li>
           <li>
             pré-inscription d&apos;un propriétaire (sans compte)&nbsp;: nom, société, téléphone, e-mail, commune, type et nombre de véhicules,
-            kilomètres par jour, secteur, et le lien ou l&apos;e-mail par lequel vous êtes arrivé sur le site.
+            marque, modèle et couleur du véhicule, emplacements où vous acceptez un flocage, kilomètres par jour, secteur, et le lien ou l&apos;e-mail par lequel vous êtes arrivé sur le site.
           </li>
         </ul>
         <h3>Marques</h3>

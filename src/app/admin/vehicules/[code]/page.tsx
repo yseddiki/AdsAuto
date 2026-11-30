@@ -7,6 +7,7 @@ import { getDb, schema as s } from "@/lib/db";
 import { isVehicleOnline } from "@/lib/data";
 import { DOC_KINDS, DOC_STATE_ADMIN, providerDocumentsForAdmin } from "@/lib/documents";
 import { todayBrussels } from "@/lib/format";
+import { colorLabel, kindLabel, placementLabels, typeOfKind } from "@/lib/vehicle-options";
 import { WRAP_STATUS } from "@/lib/wrapping";
 import { CAMPAIGN_STATUS } from "../../campagnes/status";
 import { DocumentCard } from "../../proprietaires/document-card";
@@ -86,7 +87,15 @@ export default async function AdminVehicle({ params, searchParams }: { params: P
           <dl className="grid grid-cols-[150px_1fr] gap-x-4 gap-y-2.5 text-sm">
             <dt className="text-muted">Plaque</dt><dd className="font-semibold">{v.plate ?? "—"}</dd>
             <dt className="text-muted">Modèle</dt><dd>{v.model}</dd>
-            <dt className="text-muted">Type</dt><dd>{v.kind === "truck" ? "Camion" : "Camionnette"}{v.color ? ` · ${v.color}` : ""}</dd>
+            {v.make && <><dt className="text-muted">Marque</dt><dd>{v.make}</dd></>}
+            <dt className="text-muted">Type</dt><dd>{kindLabel(v.kind)}</dd>
+            <dt className="text-muted">Couleur</dt><dd>{v.color ? colorLabel(v.color) : "—"}</dd>
+            <dt className="text-muted">Flocage accepté</dt>
+            <dd className="flex flex-wrap gap-1.5" data-testid="vehicle-placements">
+              {v.placements && v.placements.length > 0
+                ? placementLabels(v.placements, typeOfKind(v.kind)).map((x) => <span key={x} className="tag bg-concrete text-ink">{x}</span>)
+                : <span className="text-muted">Non renseigné (inscrit avant le choix des emplacements)</span>}
+            </dd>
             <dt className="text-muted">Ville</dt><dd>{v.city}</dd>
             <dt className="text-muted">Km par semaine</dt><dd className="tabular-nums">~{v.kmPerWeek} km</dd>
             <dt className="text-muted">Surface floquable</dt><dd className="tabular-nums">{v.surfaceM2} m²</dd>

@@ -1,4 +1,5 @@
 import { cleanTag } from "./utm";
+import { VEHICLE_TYPES, parsePlacements, vehicleColorOf, type PlacementId, type VehicleColorId, type VehicleTypeId } from "./vehicle-options";
 
 export { sourceLabel } from "./utm";
 
@@ -8,11 +9,11 @@ export { sourceLabel } from "./utm";
  * Pas d'accès à la base ici : ce module est aussi chargé par le navigateur.
  */
 
-export const LEAD_VEHICLE_TYPES = [
-  { id: "camionnette", label: "Camionnette" },
-  { id: "camion", label: "Camion" },
-  { id: "utilitaire", label: "Voiture utilitaire" },
-] as const;
+/**
+ * Types proposés : voiture, camionnette, camion (src/lib/vehicle-options.ts).
+ * L'ancienne valeur « utilitaire » (Voiture utilitaire) reste lisible : affichez un type avec `vehicleTypeLabel`.
+ */
+export const LEAD_VEHICLE_TYPES = VEHICLE_TYPES;
 
 export const LEAD_KM_RANGES = [
   { id: "moins-50", label: "Moins de 50 km" },
@@ -56,7 +57,7 @@ export function isRealDate(v: string) {
 export const MAX_LEAD_VEHICLES = 200;
 
 type Id<T extends readonly { id: string }[]> = T[number]["id"];
-export type LeadVehicleType = Id<typeof LEAD_VEHICLE_TYPES>;
+export type LeadVehicleType = VehicleTypeId;
 export type LeadKmRange = Id<typeof LEAD_KM_RANGES>;
 export type LeadSector = Id<typeof LEAD_SECTORS>;
 
@@ -69,6 +70,11 @@ export interface OwnerLeadInput {
   email: string;
   locality: string;
   vehicleType: LeadVehicleType;
+  vehicleMake: string;
+  vehicleModel: string;
+  vehicleColor: VehicleColorId;
+  /** Emplacements où le propriétaire accepte un flocage (au moins 2). */
+  placements: PlacementId[];
   vehicleCount: number;
   kmPerDay: LeadKmRange;
   sector: LeadSector;
@@ -104,6 +110,15 @@ export function parseOwnerLead(body: unknown): { ok: true; data: OwnerLeadInput 
 
   const vehicleType = LEAD_VEHICLE_TYPES.find((x) => x.id === b.vehicleType)?.id;
   if (!vehicleType) errors.vehicleType = "Choisissez un type de véhicule.";
+  const vehicleMake = str(b.vehicleMake, 40);
+  if (vehicleMake.length < 2) errors.vehicleMake = "Indiquez la marque du véhicule.";
+  const vehicleModel = str(b.vehicleModel, 60);
+  if (!vehicleModel) errors.vehicleModel = "Indiquez le modèle.";
+  const vehicleColor = vehicleColorOf(b.vehicleColor);
+  if (!vehicleColor) errors.vehicleColor = "Choisissez une couleur.";
+  // Sans type valide, l'erreur est déjà sur le type : pas de second message sur les emplacements.
+  const placed = parsePlacements(b.placements, vehicleType ?? null);
+  if (vehicleType && !placed.ok) errors.placements = placed.error;
   const vehicleCount = Number(b.vehicleCount);
   if (!Number.isInteger(vehicleCount) || vehicleCount < 1 || vehicleCount > MAX_LEAD_VEHICLES) errors.vehicleCount = `Entre 1 et ${MAX_LEAD_VEHICLES} véhicules.`;
   const kmPerDay = LEAD_KM_RANGES.find((x) => x.id === b.kmPerDay)?.id;
@@ -123,6 +138,10 @@ export function parseOwnerLead(body: unknown): { ok: true; data: OwnerLeadInput 
       email,
       locality,
       vehicleType: vehicleType!,
+      vehicleMake,
+      vehicleModel,
+      vehicleColor: vehicleColor!,
+      placements: placed.ok ? placed.placements : [],
       vehicleCount,
       kmPerDay: kmPerDay!,
       sector: sector!,

@@ -22,7 +22,8 @@ export default async function CommanderPage({ searchParams }: { searchParams: Pr
 
   const db = await getDb();
   const brand = await db.query.brands.findFirst({ where: eq(s.brands.id, user.brandId) });
-  const vehicles = (await listPublicVehicles()).filter((v) => v.status === "disponible");
+  // Les voitures ne sont pas commandables en ligne tant que la finance n'a pas fixé leur prix (elles passent par un devis).
+  const vehicles = (await listPublicVehicles()).filter((v) => v.status === "disponible" && v.kind !== "car");
 
   return (
     <>

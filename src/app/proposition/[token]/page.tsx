@@ -156,7 +156,7 @@ export default async function ProposalPage({ params, searchParams }: { params: P
                       )}
                       <div className="flex flex-col gap-2 p-4">
                         <strong>{v.model}</strong>
-                        <span className="text-sm text-muted">{v.trade ?? (v.kind === "truck" ? "Déménagement" : "Artisan")}</span>
+                        <span className="text-sm text-muted">{v.trade ?? (v.kind === "truck" ? "Déménagement" : v.kind === "car" ? "Voiture" : "Artisan")}</span>
                         <dl className="grid grid-cols-3 gap-2 border-t border-line-soft pt-2.5 text-sm">
                           <div><dt className="text-xs text-muted">Zone</dt><dd className="font-semibold">{v.city}</dd></div>
                           <div><dt className="text-xs text-muted">Km / sem.</dt><dd className="font-semibold">~{nf.format(v.kmPerWeek)}</dd></div>
