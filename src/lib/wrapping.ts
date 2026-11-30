@@ -7,6 +7,7 @@ import { putFile } from "./storage";
 import { sendEmail } from "./email/send";
 import { campaignStartedEmail, wrapAppointmentEmail, wrapDoneInternalEmail, wrapJobEmail, type WrapJob } from "./email/sales-templates";
 import { addDays } from "./format";
+import { colorLabel, kindLabel, wrapPlacementInstruction } from "./vehicle-options";
 
 /**
  * Flocage : Ads Auto envoie un floqueur partenaire poser la campagne sur chaque véhicule.
@@ -63,9 +64,19 @@ export async function storeArtwork(campaignId: string, files: File[]): Promise<{
   return { keys };
 }
 
+/**
+ * Nature du travail affichée au floqueur. Quand le propriétaire a restreint les emplacements, « Flocage complet »
+ * (valeur par défaut d'une commande) ne doit jamais laisser croire que tout le véhicule peut être couvert.
+ */
+export function wrapWork(wrap: string | null, restricted: boolean) {
+  const w = wrap ?? "Flocage complet";
+  return restricted ? `${w}, limité aux emplacements autorisés par le propriétaire` : w;
+}
+
 /* ---------- Planification ---------- */
 
-async function loadJob(campaignId: string, vehicleId: string): Promise<WrapJob | null> {
+/** Mission du floqueur (contenu des e-mails de flocage), une fois la pose planifiée. */
+export async function loadWrapJob(campaignId: string, vehicleId: string): Promise<WrapJob | null> {
   const db = await getDb();
   const link = await db.query.campaignVehicles.findFirst({
     where: and(eq(s.campaignVehicles.campaignId, campaignId), eq(s.campaignVehicles.vehicleId, vehicleId)),
@@ -73,12 +84,20 @@ async function loadJob(campaignId: string, vehicleId: string): Promise<WrapJob |
   });
   if (!link?.wrapper || !link.wrapScheduledAt || !link.wrapToken) return null;
   const p = link.vehicle.providerId ? await db.query.providers.findFirst({ where: eq(s.providers.id, link.vehicle.providerId) }) : null;
+  const placed = wrapPlacementInstruction(link.vehicle.placements, link.vehicle.kind);
   return {
     token: link.wrapToken,
     brand: link.campaign.brand.name,
     campaignRef: link.campaign.contractRef,
-    wrap: link.campaign.wrap ?? "Flocage complet",
-    vehicle: { code: link.vehicle.code, model: link.vehicle.model, plate: link.vehicle.plate, color: link.vehicle.color },
+    wrap: wrapWork(link.campaign.wrap, placed.restricted),
+    vehicle: {
+      code: link.vehicle.code,
+      model: link.vehicle.model,
+      plate: link.vehicle.plate,
+      color: link.vehicle.color ? colorLabel(link.vehicle.color) : null,
+      type: kindLabel(link.vehicle.kind),
+      placements: placed.text,
+    },
     owner: { name: p ? `${p.firstName} ${p.lastName}` : link.vehicle.ownerLabel ?? "Propriétaire", phone: p?.phone ?? null, email: p?.email ?? "" },
     wrapper: { name: link.wrapper.company ? `${link.wrapper.name} (${link.wrapper.company})` : link.wrapper.name, email: link.wrapper.email, phone: link.wrapper.phone },
     scheduledAt: link.wrapScheduledAt,
@@ -109,7 +128,7 @@ export async function scheduleWrap(
       wrapToken: link.wrapToken ?? randomBytes(18).toString("base64url"),
     })
     .where(and(eq(s.campaignVehicles.campaignId, campaignId), eq(s.campaignVehicles.vehicleId, vehicleId)));
-  const job = await loadJob(campaignId, vehicleId);
+  const job = await loadWrapJob(campaignId, vehicleId);
   if (!job) return { error: "Planification incomplète." };
   const sends = [sendEmail(wrapJobEmail(job))];
   if (job.owner.email) sends.push(sendEmail(wrapAppointmentEmail(job)));

@@ -25,11 +25,21 @@ export function vehicleTypeOf(v: unknown): VehicleTypeId | null {
   return VEHICLE_TYPES.find((t) => t.id === v)?.id ?? null;
 }
 
+/** Nouvelle saisie (formulaires, API) : seulement les types proposés aujourd'hui, jamais une ancienne valeur. */
+export const vehicleTypeInput = (v: unknown): VehicleTypeId | null => VEHICLE_TYPES.find((t) => t.id === v)?.id ?? null;
+
 export const vehicleTypeLabel = (v: string | null | undefined) => VEHICLE_TYPES.find((t) => t.id === vehicleTypeOf(v))?.label ?? v ?? "—";
 
 export const kindOfType = (t: VehicleTypeId): VehicleKind => VEHICLE_TYPES.find((x) => x.id === t)!.kind;
 export const typeOfKind = (k: VehicleKind): VehicleTypeId => VEHICLE_TYPES.find((x) => x.kind === k)!.id;
 export const kindLabel = (k: VehicleKind) => VEHICLE_TYPES.find((x) => x.kind === k)?.label ?? k;
+
+/**
+ * Voitures sur le site public (galerie /vehicules, accueil, commande) : désactivé tant que la finance n'a pas fixé
+ * le prix des voitures. Elles restent inscrites, visibles et proposables dans l'admin.
+ * Passer à `true` quand le prix voiture est fixé (la commande en ligne les exclut encore à part, voir /commander).
+ */
+export const SHOW_CARS_PUBLICLY = false;
 
 /**
  * Surface floquable retenue par défaut à l'inscription (m², colonne `surface_m2`).
@@ -126,6 +136,17 @@ export function placementLabels(placements: readonly string[] | null | undefined
   const t = vehicleTypeOf(type);
   const list = t ? PLACEMENTS[t] : [];
   return PLACEMENT_IDS.filter((id) => placements?.includes(id)).map((id) => list.find((p) => p.id === id)?.label ?? PLACEMENT_LABEL[id]);
+}
+
+/**
+ * Consigne de pose pour le floqueur : les emplacements acceptés par le propriétaire, et rien d'autre.
+ * Ancien véhicule sans emplacements enregistrés : à confirmer avec Ads Auto avant de poser.
+ */
+export function wrapPlacementInstruction(placements: readonly string[] | null | undefined, kind: VehicleKind): { restricted: boolean; text: string } {
+  const labels = placementLabels(placements, typeOfKind(kind));
+  return labels.length
+    ? { restricted: true, text: `Ne poser que sur : ${labels.join(", ")}.` }
+    : { restricted: false, text: "Emplacements non renseignés par le propriétaire : confirmez avec Ads Auto avant de poser." };
 }
 
 /**

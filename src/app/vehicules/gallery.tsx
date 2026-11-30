@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { Vehicle } from "@/lib/types";
 import { VehicleCard } from "@/components/vehicle-card";
+import { SHOW_CARS_PUBLICLY } from "@/lib/vehicle-options";
 
 const TYPES = [
   { id: "all", label: "Tous" },
@@ -11,6 +12,8 @@ const TYPES = [
   { id: "truck", label: "Camions de déménagement" },
   { id: "car", label: "Voitures" },
 ] as const;
+/** Filtre « Voitures » seulement quand les voitures sont publiées (prix fixé par la finance). */
+const SHOWN_TYPES = TYPES.filter((t) => t.id !== "car" || SHOW_CARS_PUBLICLY);
 
 const PAGE = 12;
 
@@ -50,7 +53,7 @@ export function Gallery({ vehicles, cities }: { vehicles: Vehicle[]; cities: rea
       <div className="flex flex-col gap-3.5 border-b border-line pb-6">
         <div className="flex flex-wrap items-center gap-2">
           <span className="w-full text-[15px] font-semibold sm:w-[90px]">Type</span>
-          {TYPES.map((t) => (
+          {SHOWN_TYPES.map((t) => (
             <Chip key={t.id} on={type === t.id} onClick={() => { setType(t.id); reset(); }}>{t.label}</Chip>
           ))}
         </div>

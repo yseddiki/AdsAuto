@@ -7,7 +7,7 @@ import { sendEmail } from "@/lib/email/send";
 import { esc } from "@/lib/email/templates";
 import { sendQuietly, vehicleReceivedEmail } from "@/lib/email/lifecycle-templates";
 import { putFile } from "@/lib/storage";
-import { DEFAULT_SURFACE_M2, colorLabel, kindOfType, parsePlacements, placementLabels, vehicleColorOf, vehicleTypeLabel, vehicleTypeOf } from "@/lib/vehicle-options";
+import { DEFAULT_SURFACE_M2, colorLabel, kindOfType, parsePlacements, placementLabels, vehicleColorOf, vehicleTypeInput, vehicleTypeLabel } from "@/lib/vehicle-options";
 import { eq } from "drizzle-orm";
 
 const KM: Record<string, number> = { "Moins de 300 km": 250, "300 à 800 km": 550, "Plus de 800 km": 900 };
@@ -59,7 +59,8 @@ export async function POST(req: Request) {
   };
 
   const errors: Record<string, string> = {};
-  const type = vehicleTypeOf(data.kind);
+  // Saisie stricte : une ancienne valeur (« utilitaire ») n'est plus acceptée en entrée.
+  const type = vehicleTypeInput(data.kind);
   if (!type) errors.kind = "Choisissez un type.";
   if (data.make.length < 2) errors.make = "Indiquez la marque.";
   if (!data.model) errors.model = "Indiquez le modèle.";
@@ -77,7 +78,11 @@ export async function POST(req: Request) {
 
   const kind = kindOfType(type);
   // « Marque et modèle » reste le nom affiché partout ; la marque seule est gardée à part.
-  const fullModel = data.model.toLowerCase().startsWith(data.make.toLowerCase()) ? data.model : `${data.make} ${data.model}`;
+  // Le modèle ne reprend la marque que s'il commence par elle suivie d'un espace (ou lui est égal) : « Re » + « Renault Master »
+  // donne « Re Renault Master », jamais une marque tronquée cachée derrière le modèle.
+  const modelLc = data.model.toLowerCase();
+  const makeLc = data.make.toLowerCase();
+  const fullModel = modelLc === makeLc || modelLc.startsWith(`${makeLc} `) ? data.model : `${data.make} ${data.model}`;
   const city = CITIES.find((c) => data.zone.toLowerCase().includes(c.toLowerCase())) ?? data.zone.split(",")[0]!.trim();
   const db = await getDb();
   const provider = await db.query.providers.findFirst({ where: (p, { eq }) => eq(p.id, user.providerId!) });

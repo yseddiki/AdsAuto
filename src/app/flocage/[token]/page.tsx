@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Logo } from "@/components/site-chrome";
 import { CameraIcon, CheckIcon, FileIcon } from "@/components/icons";
 import { COMPANY } from "@/lib/config";
-import { getWrapJobByToken } from "@/lib/wrapping";
+import { getWrapJobByToken, wrapWork } from "@/lib/wrapping";
+import { colorLabel, kindLabel, wrapPlacementInstruction } from "@/lib/vehicle-options";
 import { completeWrapByToken } from "../actions";
 import { SubmitButton } from "./submit-button";
 
@@ -20,6 +21,8 @@ export default async function WrapJobPage({ params, searchParams }: { params: Pr
   if (!job) notFound();
   const { link, campaign, brand, vehicle, provider, wrapper } = job;
   const done = link.wrapStatus === "pose" || link.wrapStatus === "retire";
+  // Emplacements acceptés par le propriétaire : le floqueur ne pose nulle part ailleurs.
+  const placed = wrapPlacementInstruction(vehicle.placements, vehicle.kind);
 
   return (
     <div className="min-h-screen bg-concrete">
@@ -47,9 +50,9 @@ export default async function WrapJobPage({ params, searchParams }: { params: Pr
           {[
             ["Quand", when(link.wrapScheduledAt)],
             ["Où", link.wrapAddress ?? "À convenir avec le propriétaire"],
-            ["Véhicule", `${vehicle.model}${vehicle.plate ? ` · ${vehicle.plate}` : ""}${vehicle.color ? ` · ${vehicle.color}` : ""}`],
+            ["Véhicule", `${kindLabel(vehicle.kind)} · ${vehicle.model}${vehicle.plate ? ` · ${vehicle.plate}` : ""}${vehicle.color ? ` · ${colorLabel(vehicle.color)}` : ""}`],
             ["Surface", `≈ ${vehicle.surfaceM2} m²`],
-            ["Travail", campaign.wrap ?? "Flocage complet"],
+            ["Travail", wrapWork(campaign.wrap, placed.restricted)],
             ["Propriétaire", provider ? `${provider.firstName} ${provider.lastName}` : vehicle.ownerLabel ?? "—"],
           ].map(([k, v]) => (
             <div key={k} className="grid grid-cols-[110px_1fr] gap-3 border-b border-line-soft px-5 py-3.5 last:border-0">
@@ -62,6 +65,16 @@ export default async function WrapJobPage({ params, searchParams }: { params: Pr
               <a href={`tel:${provider.phone}`} className="btn btn-dark w-full sm:w-auto">Appeler le propriétaire · {provider.phone}</a>
             </div>
           )}
+        </section>
+
+        <section
+          className={`rounded-lg border-l-4 p-5 ${placed.restricted ? "border-brand bg-brand-soft" : "border-danger bg-danger-soft"}`}
+          aria-labelledby="placements-title"
+          data-testid="wrap-placements"
+        >
+          <h2 id="placements-title" className="mb-1 font-bold">Emplacements autorisés par le propriétaire</h2>
+          <p className="font-semibold">{placed.text}</p>
+          {placed.restricted && <p className="mt-1 text-sm">Le propriétaire n&apos;a pas accepté d&apos;autre emplacement : rien ne doit être posé ailleurs.</p>}
         </section>
 
         {link.wrapNotes && (

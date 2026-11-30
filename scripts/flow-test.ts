@@ -6,14 +6,16 @@
 import { eq, and } from "drizzle-orm";
 import { getDb, schema as s } from "@/lib/db";
 import { acceptProposal, declineProposal, effectiveStatus, newToken, nextProposalRef } from "@/lib/sales";
-import { completeWrap, scheduleWrap, startCampaign } from "@/lib/wrapping";
+import { completeWrap, loadWrapJob, scheduleWrap, startCampaign, wrapWork } from "@/lib/wrapping";
+import { wrapAppointmentEmail, wrapJobEmail } from "@/lib/email/sales-templates";
+import { listPublicVehicles } from "@/lib/data";
 import { createProviderContract, markCampaignPaid, signSimple } from "@/lib/contracts";
 import { computePayouts, generatePayouts, markPayoutPaid, previousMonth } from "@/lib/payouts";
 import { ingestPositions } from "@/lib/gps";
 import { addDays, todayBrussels } from "@/lib/format";
 import { OWNER_LEAD_MAX_EVENTS, linkOwnerLeadToProvider, saveOwnerLead } from "@/lib/owner-leads-db";
 import { parseOwnerLead, type OwnerLeadInput } from "@/lib/owner-leads";
-import { vehicleTypeLabel } from "@/lib/vehicle-options";
+import { SHOW_CARS_PUBLICLY, vehicleTypeInput, vehicleTypeLabel, wrapPlacementInstruction } from "@/lib/vehicle-options";
 import { csvCell } from "@/lib/csv";
 
 async function main() {
@@ -70,6 +72,16 @@ ok("démarrage refusé tant que non floqué", "error" in (await startCampaign(ca
 const wrapper = (await db.select().from(s.wrappers))[0]!;
 const sch = await scheduleWrap(campaignId, v!.id, { wrapperId: wrapper.id, scheduledAt: new Date(Date.now() + 86_400_000), address: "Atelier", costCents: 45000, notes: null });
 ok("flocage planifié", "ok" in sch);
+// Le floqueur et le propriétaire voient les emplacements acceptés (jamais « Flocage complet » seul).
+await db.update(s.vehicles).set({ placements: ["flanc-gauche", "arriere"], color: "gris" }).where(eq(s.vehicles.id, v!.id));
+const job = await loadWrapJob(campaignId, v!.id);
+const jobMail = job ? wrapJobEmail(job) : null;
+ok(
+  "e-mail floqueur : type, couleur lisible et emplacements autorisés",
+  Boolean(jobMail?.text.includes("Emplacements : Ne poser que sur : Flanc gauche, Portes arrière.") && jobMail.text.includes("limité aux emplacements") && /Véhicule : (Camionnette|Camion|Voiture) · .* · Gris/.test(jobMail.text)),
+  jobMail?.text.split("\n").filter((l) => /Véhicule|Travail|Emplacements/.test(l)).join(" | "),
+);
+ok("e-mail propriétaire : emplacements rappelés", Boolean(job && wrapAppointmentEmail(job).html.includes("Ne poser que sur")));
 const done = await completeWrap(campaignId, v!.id, [], "Floqueur test");
 ok("flocage posé, tout est floqué", "ok" in done && done.allDone === true);
 const st = await startCampaign(campaignId);
@@ -119,6 +131,13 @@ ok("emplacements : 2 acceptés pour une voiture", parseOwnerLead({ ...carLead, p
 const truckWindow = parseOwnerLead({ ...carLead, vehicleType: "camion", placements: ["capot", "vitre-arriere"] });
 ok("emplacements : vitre arrière refusée pour un camion", !truckWindow.ok && Boolean(truckWindow.errors.placements));
 ok("ancien type « utilitaire » lu comme une voiture", vehicleTypeLabel("utilitaire") === "Voiture" && !parseOwnerLead({ ...carLead, vehicleType: "utilitaire", placements: ["capot", "arriere"] }).ok);
+ok("saisie véhicule : « utilitaire » refusé, « voiture » accepté", vehicleTypeInput("utilitaire") === null && vehicleTypeInput("voiture") === "voiture");
+const onlySides = wrapPlacementInstruction(["flanc-gauche", "flanc-droit"], "car");
+ok("floqueur : ne poser que sur les emplacements acceptés", onlySides.restricted && onlySides.text === "Ne poser que sur : Portières gauche, Portières droite.", onlySides.text);
+ok("floqueur : véhicule sans emplacements → à confirmer", !wrapPlacementInstruction(null, "van").restricted);
+ok("floqueur : « Flocage complet » jamais seul quand c'est restreint", wrapWork("Flocage complet", true).includes("limité aux emplacements") && wrapWork(null, false) === "Flocage complet");
+const publicCars = (await listPublicVehicles()).filter((v) => v.kind === "car").length;
+ok("voitures masquées du site public tant que leur prix n'est pas fixé", SHOW_CARS_PUBLICLY || publicCars === 0, `${publicCars} voiture(s) publique(s)`);
 const noVehicle = parseOwnerLead({ ...carLead, vehicleMake: "", vehicleModel: "", vehicleColor: "rose", placements: ["capot", "arriere"] });
 ok("marque, modèle et couleur exigés", !noVehicle.ok && Boolean(noVehicle.errors.vehicleMake && noVehicle.errors.vehicleModel && noVehicle.errors.vehicleColor));
 await db.update(s.ownerLeads).set({ note: "NOTE ADMIN : rappeler après 17 h", status: "contacte" }).where(eq(s.ownerLeads.id, lead.id));

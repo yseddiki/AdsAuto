@@ -166,6 +166,12 @@ export function ProposalBuilder(props: {
           </div>
           <p className="text-sm text-muted">Montrer de vrais véhicules rend la proposition concrète. Les autres seront choisis après signature.</p>
           {err("vehicles")}
+          {pickedVehicles.some((v) => v.kind === "car") && (
+            <p role="note" className="rounded-lg border-l-4 border-brand bg-brand-soft p-3 text-sm" data-testid="proposal-car-warning">
+              <strong>Prix voiture non fixé par la finance.</strong> Cette proposition contient une voiture : vérifiez le prix mensuel avec la finance
+              avant de l&apos;envoyer.
+            </p>
+          )}
           {candidates.length === 0 ? (
             <p className="rounded-lg bg-concrete p-3 text-sm text-muted">Aucun véhicule disponible dans ces zones pour l&apos;instant.</p>
           ) : (
@@ -178,6 +184,7 @@ export function ProposalBuilder(props: {
                       <input type="checkbox" name="vehicles" value={v.code} checked={on} onChange={() => toggleVehicle(v.code)} className="mt-0.5 size-4 accent-[#16181D]" />
                       <span className="flex flex-col">
                         <strong>{v.code} · {v.model}</strong>
+                        {v.kind === "car" && <span className="tag self-start bg-brand-soft text-brand">Prix voiture non fixé par la finance</span>}
                         <span className="text-muted">{v.kindLabel} · {v.city} · ~{nf.format(v.kmPerWeek)} km/sem. · {v.surfaceM2} m² · {v.owner}</span>
                         {v.placements.length > 0 && <span className="text-xs text-muted">Emplacements : {v.placements.join(", ")}</span>}
                       </span>

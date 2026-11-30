@@ -311,7 +311,7 @@ export default async function ProviderSpace({ searchParams }: { searchParams: Pr
           </section>
         )}
 
-        <section id="ajouter" className="card flex scroll-mt-6 flex-col gap-5 rounded-lg p-7">
+        <section id="ajouter" className="card flex scroll-mt-6 flex-col gap-5 rounded-lg p-4 sm:p-7">
           <div className="flex flex-col gap-1.5">
             <h2 className="font-display text-2xl font-extrabold">Mettre un véhicule en ligne</h2>
             <span className="text-muted">Il apparaîtra dans la galerie dès qu&apos;Ads Auto l&apos;aura vérifié (sous 48 h).</span>

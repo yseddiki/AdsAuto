@@ -29,46 +29,49 @@ const back = (x: number, y: number, w: number, h: number, r: number) => `M${x} $
 const wheelLeft = (x: number, cy: number, r = 20) => `M${x} ${cy - r}A${r} ${r} 0 0 1 ${x} ${cy + r}Z`;
 const wheelRight = (x: number, cy: number, r = 20) => `M${x} ${cy - r}A${r} ${r} 0 0 0 ${x} ${cy + r}Z`;
 
-/** Largeur commune : 320 unités. Chaque zone fait au moins 48 unités de côté (≥ 44 px sur un écran de 375 px). */
+/**
+ * Largeur commune : 320 unités. Chaque zone fait au moins 60 unités de côté : elle garde 44 px au doigt tant que le schéma
+ * est affiché sur au moins ~235 px de large (soit une échelle ≥ 0,74), y compris dans une carte à marges sur un écran de 375 px.
+ */
 const DIAGRAMS: Record<VehicleTypeId, Diagram> = {
   voiture: {
     height: 352,
     zones: [
       { id: "capot", d: front(105, 20, 110, 80, 28), x: 160, y: 66 },
-      { id: "flanc-gauche", d: rect(20, 40, 72, 272), x: 64, y: 176, rotate: -90 },
-      { id: "flanc-droit", d: rect(228, 40, 72, 272), x: 256, y: 176, rotate: 90 },
-      { id: "vitre-arriere", d: rect(105, 210, 110, 52), x: 160, y: 241 },
-      { id: "arriere", d: back(105, 272, 110, 60, 24), x: 160, y: 305 },
+      { id: "flanc-gauche", d: rect(20, 40, 72, 286), x: 64, y: 183, rotate: -90 },
+      { id: "flanc-droit", d: rect(228, 40, 72, 286), x: 256, y: 183, rotate: 90 },
+      { id: "vitre-arriere", d: rect(105, 206, 110, 60), x: 160, y: 241 },
+      { id: "arriere", d: back(105, 272, 110, 64, 24), x: 160, y: 309 },
     ],
-    body: [rect(105, 104, 110, 102)],
+    body: [rect(105, 104, 110, 96)],
     lines: ["M105 134H215"],
-    wheels: [wheelLeft(20, 95), wheelLeft(20, 257), wheelRight(300, 95), wheelRight(300, 257)],
-    roof: { x: 160, y: 175 },
+    wheels: [wheelLeft(20, 95), wheelLeft(20, 271), wheelRight(300, 95), wheelRight(300, 271)],
+    roof: { x: 160, y: 172 },
   },
   camionnette: {
-    height: 420,
+    height: 440,
     zones: [
-      { id: "capot", d: front(105, 20, 110, 56, 24), x: 160, y: 55 },
-      { id: "flanc-gauche", d: rect(20, 34, 72, 258), x: 64, y: 163, rotate: -90 },
-      { id: "flanc-droit", d: rect(228, 34, 72, 258), x: 256, y: 163, rotate: 90 },
+      { id: "capot", d: front(105, 20, 110, 60, 24), x: 160, y: 57 },
+      { id: "flanc-gauche", d: rect(20, 34, 72, 256), x: 64, y: 162, rotate: -90 },
+      { id: "flanc-droit", d: rect(228, 34, 72, 256), x: 256, y: 162, rotate: 90 },
       // Vitre au-dessus des portes arrière, sans chevauchement : chaque zone reste une cible distincte au doigt.
-      { id: "vitre-arriere", d: rect(105, 300, 110, 52), x: 160, y: 331 },
-      { id: "arriere", d: back(105, 358, 110, 56, 10), x: 160, y: 391 },
+      { id: "vitre-arriere", d: rect(105, 296, 110, 60), x: 160, y: 331 },
+      { id: "arriere", d: back(105, 362, 110, 62, 10), x: 160, y: 398 },
     ],
-    body: [rect(105, 80, 110, 212)],
-    lines: ["M105 106H215"],
+    body: [rect(105, 84, 110, 206)],
+    lines: ["M105 110H215"],
     wheels: [wheelLeft(20, 82), wheelLeft(20, 246), wheelRight(300, 82), wheelRight(300, 246)],
-    roof: { x: 160, y: 200 },
+    roof: { x: 160, y: 195 },
   },
   camion: {
     height: 392,
     zones: [
-      { id: "capot", d: front(115, 20, 90, 52, 20), x: 160, y: 53 },
-      { id: "flanc-gauche", d: rect(16, 118, 74, 184), x: 62, y: 210, rotate: -90 },
-      { id: "flanc-droit", d: rect(230, 118, 74, 184), x: 258, y: 210, rotate: 90 },
-      { id: "arriere", d: rect(100, 312, 120, 64), x: 160, y: 349 },
+      { id: "capot", d: front(115, 20, 90, 60, 20), x: 160, y: 55 },
+      { id: "flanc-gauche", d: rect(16, 120, 74, 182), x: 62, y: 211, rotate: -90 },
+      { id: "flanc-droit", d: rect(230, 120, 74, 182), x: 258, y: 211, rotate: 90 },
+      { id: "arriere", d: rect(100, 310, 120, 64), x: 160, y: 347 },
     ],
-    body: [rect(115, 76, 90, 34), rect(100, 118, 120, 184)],
+    body: [rect(115, 84, 90, 30), rect(100, 120, 120, 182)],
     lines: [],
     wheels: [wheelLeft(16, 150), wheelLeft(16, 268), wheelRight(304, 150), wheelRight(304, 268)],
     roof: { x: 160, y: 215 },

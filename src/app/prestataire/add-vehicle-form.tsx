@@ -101,7 +101,8 @@ export function AddVehicleForm({ prefill }: { prefill?: VehiclePrefill | null })
       </label>
       <label className="label">Activité<input name="trade" placeholder="ex. plombier, déménageur" className="field" /></label>
       <label className="label">Disponible à partir du<input name="availableFrom" type="date" className="field" /></label>
-      <div className="col-span-full flex flex-col gap-2 rounded-lg border border-line p-4 sm:p-5">
+      {/* Sans cadre ni marge sur mobile : le schéma garde toute la largeur (zones ≥ 44 px à 375 px). */}
+      <div className="col-span-full flex flex-col gap-2 sm:rounded-lg sm:border sm:border-line sm:p-5">
         <p className="text-sm text-muted">Touchez le schéma ou cochez la liste. Les marques choisissent parmi les emplacements que vous acceptez.</p>
         <PlacementPicker type={type} value={placements} onChange={(next) => { setPlacements(next); setErrors(({ placements: _old, ...rest }) => rest); }} error={errors.placements} idPrefix="vehicle-placements" />
       </div>

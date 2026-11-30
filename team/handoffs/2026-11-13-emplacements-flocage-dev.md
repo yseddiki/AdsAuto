@@ -2,7 +2,7 @@
 mission: inscription-vehicule (emplacements de flocage)
 agent: dev
 date: 2026-11-13
-statut: à relire (qa), puis à valider (humain) pour le merge et la migration 0009
+statut: corrections qa faites (à contre-relire), puis à valider (humain) pour le merge et la migration 0009
 pour: qa (relecture), orchestrateur, finance (prix voiture, surface), ads, social, deals
 ---
 
@@ -62,8 +62,8 @@ Branche `claude/focused-johnson-ok6hmh`, non poussée. L'essentiel du code est d
   - `src/app/admin/propositions/nouvelle/` : type et emplacements de chaque véhicule proposable.
 - Partout où `van` / `truck` étaient énumérés :
   - `src/lib/types.ts` : `VehicleKind` inclut `car` ;
-  - galerie `/vehicules` : filtre « Voitures », colonne « voitures » dans les chiffres seulement s'il y en a ;
-  - `vehicle-card.tsx` : pour une voiture, « Demander un devis » au lieu de « Réserver » ;
+  - galerie `/vehicules` : filtre « Voitures », colonne « voitures » dans les chiffres seulement s'il y en a. **Désactivé depuis la relecture qa** : les voitures sont masquées du site public tant que `SHOW_CARS_PUBLICLY` vaut `false` (voir « Corrections qa ») ;
+  - `vehicle-card.tsx` : pour une voiture, « Demander un devis » au lieu de « Réserver ». Jamais affiché tant que les voitures sont masquées ;
   - proposition publique : libellé « Voiture » ;
   - `/commander` : **voitures exclues** de la liste et des véhicules souhaités (`commander/page.tsx`, `commander/actions.ts`). Aucun prix modifié ;
   - données démo (`seed.ts`) : emplacements sur les 72 véhicules, 3 voitures V073 à V075, couleurs en identifiants.
@@ -96,7 +96,8 @@ Faites réellement :
   - Étape 1 envoyée vide : 5 erreurs, on reste à l'étape 1.
   - Voiture avec un seul emplacement : refus, message, on reste à l'étape 2. Le message disparaît dès qu'un 2e emplacement est choisi.
   - Schéma et cases restent synchronisés. « Tout le véhicule » donne 5 emplacements. Les cases se cochent au clavier (Espace).
-  - Zones du schéma ≥ 44 px pour les 3 types. Cases et boutons ≥ 44 px. Pas de défilement horizontal à 375 px.
+  - Zones du schéma ≥ 44 px pour les 3 types, mesurées sur `/proprietaires`. Cases et boutons ≥ 44 px. Pas de défilement horizontal à 375 px.
+  - L'espace prestataire n'était pas mesuré et descendait sous 44 px : corrigé et mesuré depuis (voir « Corrections qa », point 2).
   - En passant de camionnette à camion, la vitre arrière est retirée de la sélection.
   - Étape 3 avec un e-mail invalide : erreur sur le champ, saisie des étapes 1 et 3 conservée. Après correction : « Pré-inscription envoyée », sans bouton simulateur pour une voiture.
   - API, appelée directement :
@@ -134,7 +135,7 @@ Non vérifié :
 ## Hypothèses
 - **Surface voiture = 3 m²** (`DEFAULT_SURFACE_M2.car`, `src/lib/vehicle-options.ts`) : valeur prudente (portières des deux côtés et arrière), **non validée**. À confirmer par la finance et un floqueur. Camionnette 8 et camion 20 restent inchangés.
 - La surface ne tient pas encore compte des emplacements choisis : une camionnette avec 2 emplacements est enregistrée à 8 m². C'est à revoir avec la finance si les prix passent par emplacement.
-- L'ancien type « Voiture utilitaire » (`utilitaire`) s'affiche « Voiture ». Le formulaire ne le propose plus et le serveur ne l'accepte plus en entrée.
+- L'ancien type « Voiture utilitaire » (`utilitaire`) s'affiche « Voiture ». Le formulaire ne le propose plus et le serveur ne l'accepte plus en entrée (vrai pour `/api/vehicules` depuis la correction qa 3).
 - Les anciennes couleurs en texte libre (« Blanc », « Gris clair ») s'affichent telles quelles. Les nouvelles sont stockées en identifiants (`blanc`, `gris`…).
 
 ## Risques
@@ -142,7 +143,7 @@ Non vérifié :
   - une note sous le simulateur dit qu'il ne couvre pas encore les voitures ;
   - l'écran de fin et l'e-mail de confirmation d'une voiture ne renvoient pas vers le simulateur.
   - À la finance de décider s'il faut un modèle voiture.
-- **Constructeur de proposition (admin)** : les voitures y sont proposables et le prix y est libre. Un admin pourrait donc mettre une voiture dans une proposition au prix d'une camionnette. Le type est affiché pour l'éviter. Pas de blocage, à discuter.
+- **Constructeur de proposition (admin)** : les voitures y sont proposables et le prix y est libre. Depuis la correction qa 6, une étiquette et un avertissement signalent « Prix voiture non fixé par la finance ». Il n'y a toujours pas de blocage : c'est à trancher avec la finance.
 - `/devis` (choix « Camionnettes / Camions / Mixte ») et la page d'accueil côté marques parlent encore uniquement de camionnettes et de camions. C'est volontaire : l'offre vendue aux marques ne change pas tant que le prix voiture n'est pas fixé. Même chose pour le contrat PDF, les CGV et le choix de rôle à l'inscription (« J'ai une camionnette ou un camion »). **À mettre à jour quand la finance aura fixé le prix voiture ; un juriste doit relire les CGV et le contrat.**
 - La limite de débit, le champ piège et l'anti-doublon restent inchangés. Le journal du renvoi ajoute marque, modèle et nombre d'emplacements (500 caractères au plus).
 
@@ -176,3 +177,78 @@ Non vérifié :
   - pas de « 1 minute » : le parcours compte maintenant 3 étapes.
 - Côté marques, ne pas annoncer de campagnes sur voitures avant que la finance ait fixé leur prix.
 - Chiffres réels : nombre de candidats par type et par emplacement accepté (admin « Candidats propriétaires », filtres et export CSV). Aucun en production pour l'instant.
+
+## Corrections qa
+Rapport : `team/handoffs/2026-11-13-emplacements-flocage-qa.md` (verdict « OK avec réserves », base `63238e6`). Les corrections sont dans l'arbre de travail, **non commitées** comme demandé : l'orchestrateur commitera.
+
+**1. Fiche et e-mails du floqueur (à corriger)**
+- `src/lib/vehicle-options.ts` : nouveau `wrapPlacementInstruction(placements, kind)`. Il renvoie « Ne poser que sur : Portières gauche, Portières droite. ». Pour un ancien véhicule sans emplacements, il renvoie « Emplacements non renseignés par le propriétaire : confirmez avec Ads Auto avant de poser. ».
+- `src/lib/wrapping.ts` :
+  - `wrapWork(wrap, restricted)` : quand le propriétaire a restreint les emplacements, « Flocage complet » devient « Flocage complet, limité aux emplacements autorisés par le propriétaire » ;
+  - `WrapJob.vehicle` porte maintenant le type, la couleur passée par `colorLabel` et la consigne ;
+  - `loadJob` est renommé `loadWrapJob` et exporté, pour le test.
+- `/flocage/[token]` (`src/app/flocage/[token]/page.tsx`) :
+  - ligne « Véhicule » : « Voiture · Toyota Yaris · Rouge » au lieu de « rouge » ;
+  - « Travail » limité comme ci-dessus ;
+  - nouveau bandeau « Emplacements autorisés par le propriétaire », avec « rien ne doit être posé ailleurs ». Il est en rouge si les emplacements ne sont pas renseignés.
+- E-mails (`src/lib/email/sales-templates.ts`) : la mission au floqueur affiche type et couleur dans « Véhicule », plus une ligne « Emplacements ». Le rendez-vous envoyé au propriétaire rappelle aussi ses emplacements.
+
+**2. Zones du schéma de 44 px ou plus dans l'espace prestataire (à corriger)**
+- `src/components/placement-picker.tsx` : toutes les zones font maintenant au moins 60 unités de côté (vitres, cabine, capot et arrière de la camionnette). Une zone garde donc 44 px dès que le schéma fait environ 235 px de large, quelle que soit la page.
+- Marges réduites à petite largeur :
+  - `add-vehicle-form.tsx` : pas de cadre ni de marge autour du schéma sous `sm` ;
+  - `prestataire/page.tsx` : la carte « Mettre un véhicule en ligne » passe en `p-4 sm:p-7`.
+- **Mesure Playwright à 375 px** (`getBoundingClientRect` des zones), en px CSS. Toutes les zones sont au-dessus de 44 px ; les plus petites :
+
+| Type | Espace prestataire | `/proprietaires` |
+| --- | --- | --- |
+| Voiture | 56,1 | 54,6 |
+| Camionnette | 56,1 | 54,6 |
+| Camion | 56,1 | 54,6 |
+
+- Pas de défilement horizontal. Capture : `team/handoffs/captures/2026-11-30-prestataire-schema-camionnette-375.png`.
+
+**3. `/api/vehicules` refuse « utilitaire » en saisie (mineur)**
+- Nouveau `vehicleTypeInput()` : il n'accepte que voiture, camionnette ou camion. La route l'utilise et renvoie 422 avec « Choisissez un type. ».
+- Les anciennes valeurs en base restent lisibles via `vehicleTypeOf` et `vehicleTypeLabel`, utilisés pour l'affichage et le pré-remplissage.
+
+**4. Marque et modèle, frontière de mot (mineur)**
+- `route.ts` : le modèle n'est gardé seul que s'il est égal à la marque ou commence par « marque + espace ». Exemples :
+  - marque « Re » + modèle « Renault Master » donnent « Re Renault Master » : la saisie reste visible, rien n'est masqué ;
+  - marque « Renault » + modèle « Renault Master » donnent « Renault Master ».
+
+**5. Voitures masquées du site public (décision par défaut de l'orchestrateur)**
+- `SHOW_CARS_PUBLICLY = false` dans `src/lib/vehicle-options.ts`, avec un commentaire qui dit quand le passer à `true`.
+- Un seul point de filtrage : `listPublicVehicles()` (`src/lib/data.ts`), utilisé par la galerie, l'accueil et `/commander`. Le filtre « Voitures » de la galerie dépend aussi de cette constante.
+- Les voitures restent visibles et proposables dans l'admin. `/commander` les exclut toujours à part, même si la constante passe à `true`.
+- Réversible : passer la constante à `true` suffit, rien d'autre à modifier.
+
+**6. Avertissement voiture dans le constructeur de proposition (mineur)**
+- Chaque voiture de la liste porte l'étiquette « Prix voiture non fixé par la finance ».
+- Dès qu'une voiture est choisie, un encadré prévient : « Prix voiture non fixé par la finance. Cette proposition contient une voiture : vérifiez le prix mensuel avec la finance avant de l'envoyer. ». Aucun blocage.
+- Capture : `team/handoffs/captures/2026-11-30-proposition-avertissement-voiture-375.png`.
+
+**Vérifications des corrections**
+- `npm run typecheck` : OK. `npm run build` : OK, `/proprietaires` reste statique.
+- `npm run test:flow` : « Tout est vert », 42 contrôles. 7 sont nouveaux :
+  - e-mail floqueur : type, couleur lisible, « Ne poser que sur : Flanc gauche, Portes arrière. » et travail limité ;
+  - e-mail propriétaire : emplacements rappelés ;
+  - `utilitaire` refusé en saisie ;
+  - consigne floqueur restreinte ;
+  - consigne floqueur sans emplacements ;
+  - `wrapWork` ;
+  - aucune voiture dans `listPublicVehicles()`.
+- Playwright (iPhone 13, 375 px, `next dev`), **22 contrôles OK**, sur une base PGlite locale jetable où un script de test a planifié le flocage de la voiture démo V075 (flancs seulement) :
+  - fiche floqueur : 200, « Voiture · Toyota Yaris · Rouge », « Ne poser que sur : Portières gauche, Portières droite. », travail limité ;
+  - zones ≥ 44 px, mesurées pour les 3 types, sur `/proprietaires` et dans l'espace prestataire ;
+  - API : `utilitaire` renvoie 422 ; « Re » + « Renault Master » donne « Re Renault Master » dans l'admin ;
+  - galerie : ni filtre « Voitures », ni voiture démo, ni bouton voiture ;
+  - l'admin voit toujours les voitures ;
+  - constructeur de proposition : étiquette sur V073, avertissement seulement après le choix d'une voiture ;
+  - aucune erreur JavaScript.
+- Le parcours d'origine relancé sur une base neuve donne toujours 43 contrôles OK.
+- Captures relues : fiche floqueur `team/handoffs/captures/2026-11-30-floqueur-emplacements-375.png`, schéma prestataire.
+- Serveurs de test arrêtés, port 3100 libre.
+
+**Non vérifié** : le rendu des e-mails de flocage dans un vrai client mail (seulement le texte, testé dans `test:flow`, et le dry-run).
+
