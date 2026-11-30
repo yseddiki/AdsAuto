@@ -85,6 +85,12 @@ export function OwnerLeadForm({ signupHref }: { signupHref: string }) {
     setPlacements((cur) => placementsFor(next).map((p) => p.id).filter((p) => cur.includes(p)));
   }
 
+  /** Nouvelle sélection : l'ancien message « au moins 2 » ne doit pas rester affiché à côté d'un compteur correct. */
+  function pickPlacements(next: PlacementId[]) {
+    setPlacements(next);
+    setErrors(({ placements: _old, ...rest }) => rest);
+  }
+
   /** Contrôle rapide d'une étape dans le navigateur (le serveur revalide tout à l'envoi). */
   function checkStep(n: number, fd: FormData): Errors {
     const e: Errors = {};
@@ -231,7 +237,7 @@ export function OwnerLeadForm({ signupHref }: { signupHref: string }) {
         <p className="text-[15px] text-muted">
           Touchez le schéma ou cochez la liste. Vous décidez de ce qui peut être floqué&nbsp;; les marques choisissent parmi ces emplacements.
         </p>
-        {type && <PlacementPicker type={type} value={placements} onChange={setPlacements} error={errors.placements} idPrefix="lead-placements" />}
+        {type && <PlacementPicker type={type} value={placements} onChange={pickPlacements} error={errors.placements} idPrefix="lead-placements" />}
       </div>
 
       {/* 3. Vos coordonnées */}

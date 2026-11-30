@@ -100,7 +100,7 @@ const PLACEMENTS: Record<VehicleTypeId, Placement[]> = {
   ],
   // Camion à caisse : pas de vitre arrière.
   camion: [
-    { id: "capot", label: "Avant de la cabine", short: "Avant", visibility: "Vu de face, par les piétons et la circulation en sens inverse." },
+    { id: "capot", label: "Avant de la cabine", short: "Cabine", visibility: "Vu de face, par les piétons et la circulation en sens inverse." },
     { id: "flanc-gauche", label: "Flanc gauche de la caisse", short: "Gauche", visibility: FLANK_VISIBILITY },
     { id: "flanc-droit", label: "Flanc droit de la caisse", short: "Droite", visibility: FLANK_VISIBILITY },
     { id: "arriere", label: "Arrière de la caisse", short: "Arrière", visibility: "Vu par les véhicules qui suivent, dans la circulation et aux feux." },

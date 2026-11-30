@@ -103,7 +103,7 @@ export function AddVehicleForm({ prefill }: { prefill?: VehiclePrefill | null })
       <label className="label">Disponible à partir du<input name="availableFrom" type="date" className="field" /></label>
       <div className="col-span-full flex flex-col gap-2 rounded-lg border border-line p-4 sm:p-5">
         <p className="text-sm text-muted">Touchez le schéma ou cochez la liste. Les marques choisissent parmi les emplacements que vous acceptez.</p>
-        <PlacementPicker type={type} value={placements} onChange={setPlacements} error={errors.placements} idPrefix="vehicle-placements" />
+        <PlacementPicker type={type} value={placements} onChange={(next) => { setPlacements(next); setErrors(({ placements: _old, ...rest }) => rest); }} error={errors.placements} idPrefix="vehicle-placements" />
       </div>
       <label className="label col-span-full items-center gap-2.5 rounded-lg border-2 border-dashed border-line bg-concrete p-6 text-center">
         <CameraIcon />
