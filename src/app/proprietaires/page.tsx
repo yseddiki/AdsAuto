@@ -19,9 +19,9 @@ const SIGNUP_HREF = "/connexion?next=%2Finscription%3Frole%3Dprestataire";
 const LEAD_HREF = "#inscription";
 const CTA_LABEL = "Inscrire mon véhicule";
 
-const TITLE = "Gagnez de l'argent avec votre camionnette";
+const TITLE = "Gagnez de l'argent avec votre véhicule";
 const DESCRIPTION =
-  "Votre camionnette ou votre camion roule déjà en Belgique ? Ads Auto le fait floquer gratuitement aux couleurs d'une marque et vous verse un revenu chaque mois. Estimez vos gains en 30 secondes.";
+  "Votre voiture, votre camionnette ou votre camion roule déjà en Belgique ? Toutes les marques de véhicule sont acceptées. Vous choisissez les emplacements à floquer, Ads Auto s'occupe du flocage et vous rémunère pendant chaque campagne.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -41,8 +41,8 @@ const FACTS = [
 const STEPS = [
   {
     title: "Inscrivez votre véhicule",
-    text: "Laissez vos coordonnées, nous vous contactons. Puis créez votre espace, ajoutez votre véhicule et quelques photos : notre équipe vérifie son état et le valide.",
-    detail: "1 minute pour commencer",
+    text: "Décrivez votre véhicule, choisissez sur le schéma les emplacements où vous acceptez un flocage, laissez vos coordonnées : nous vous contactons. Puis créez votre espace et ajoutez quelques photos, notre équipe vérifie son état et le valide.",
+    detail: "3 étapes courtes pour commencer",
   },
   {
     title: "Acceptez une campagne",
@@ -63,7 +63,8 @@ const STEPS = [
 
 const REQUIREMENTS = [
   { title: "Véhicule en bon état", text: "Carrosserie saine, sans rouille ni gros impacts : le film adhère sur une peinture en bon état." },
-  { title: "Plaque belge", text: "Camionnette ou camion immatriculé en Belgique, à votre nom ou à celui de votre société." },
+  { title: "Plaque belge, toute marque", text: "Voiture, camionnette ou camion, de n'importe quelle marque, immatriculé en Belgique à votre nom ou à celui de votre société." },
+  { title: "Au moins 2 emplacements", text: "Capot, flancs, arrière, vitre arrière : vous choisissez où un flocage est possible. Rien n'est posé ailleurs." },
   { title: "Il roule régulièrement", text: "Plusieurs jours par semaine, en ville ou entre les villes : c'est ce que les marques recherchent." },
   { title: "Assurance en ordre", text: "Responsabilité civile auto valide et contrôle technique à jour pendant toute la campagne." },
 ];
@@ -153,18 +154,18 @@ export default function ProprietairesPage() {
               <h1 id="hero-title" className="h-display text-[clamp(40px,6vw,80px)] leading-[0.98]">
                 Gagnez de l&apos;argent
                 <br />
-                <span className="text-paper">avec votre camionnette.</span>
+                <span className="text-paper">avec votre véhicule.</span>
               </h1>
               <p className="max-w-[560px] text-[19px] leading-[30px] text-line">
-                Votre véhicule roule déjà tous les jours. Nous le faisons floquer gratuitement aux couleurs d&apos;une marque, et vous recevez un revenu
-                chaque mois. Sans changer vos trajets.
+                Voiture, camionnette ou camion, de toute marque&nbsp;: votre véhicule roule déjà tous les jours. Vous choisissez les emplacements, nous le
+                faisons floquer gratuitement aux couleurs d&apos;une marque, et vous êtes rémunéré chaque mois de campagne. Sans changer vos trajets.
               </p>
               <div className="flex flex-wrap gap-3.5">
                 <a href={LEAD_HREF} className="btn btn-lg btn-primary font-bold" data-testid="owners-hero-cta">{CTA_LABEL}</a>
                 <a href="#simulateur" className="btn btn-lg btn-outline-light" data-testid="owners-hero-simulator">Estimer mes gains</a>
               </div>
               <ul className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-line">
-                {["Inscription gratuite", "Flocage posé et retiré par un pro", "Vous acceptez chaque campagne"].map((t) => (
+                {["Inscription gratuite", "Vous choisissez les emplacements", "Vous acceptez chaque campagne"].map((t) => (
                   <li key={t} className="inline-flex items-center gap-2"><CheckIcon className="text-ok-bright" />{t}</li>
                 ))}
               </ul>
@@ -219,10 +220,13 @@ export default function ProprietairesPage() {
           <div className="container-page grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
             <div className="flex flex-col gap-4 lg:sticky lg:top-8 lg:self-start">
               <span className="eyebrow text-brand">Pré-inscription</span>
-              <h2 id="inscription-title" className="h-display text-[clamp(32px,4vw,52px)] leading-[1.02]">Inscrivez votre véhicule en 1&nbsp;minute.</h2>
-              <p className="text-lg text-muted">Pas de compte à créer maintenant. Laissez vos coordonnées, nous vous contactons.</p>
+              <h2 id="inscription-title" className="h-display text-[clamp(32px,4vw,52px)] leading-[1.02]">Inscrivez votre véhicule en 3&nbsp;étapes.</h2>
+              <p className="text-lg text-muted">
+                Voitures, camionnettes et camions de toute marque sont acceptés. Trois étapes courtes&nbsp;: votre véhicule, les emplacements où vous
+                acceptez un flocage, vos coordonnées. Pas de compte à créer maintenant.
+              </p>
               <ul className="flex flex-col gap-2.5 text-[15px]">
-                {["Gratuit et sans engagement", "Vous acceptez ou refusez chaque campagne", "Flocage posé et retiré à nos frais"].map((t) => (
+                {["Gratuit et sans engagement", "Vous choisissez les emplacements à floquer (2 minimum)", "Vous acceptez ou refusez chaque campagne", "Flocage posé et retiré à nos frais"].map((t) => (
                   <li key={t} className="flex items-start gap-2"><CheckIcon className="mt-1 shrink-0 text-ok" />{t}</li>
                 ))}
               </ul>
@@ -242,6 +246,11 @@ export default function ProprietairesPage() {
               </p>
             </div>
             <EarningsSimulator cities={[...CITIES]} ctaHref={LEAD_HREF} ctaLabel={CTA_LABEL} />
+            {/* Le simulateur ne connaît que les camionnettes et les camions : on le dit, sans inventer de montant pour les voitures. */}
+            <p className="max-w-[760px] text-[15px] text-muted" data-testid="simulator-car-note">
+              Vous inscrivez une voiture&nbsp;? Le simulateur ne couvre pas encore les voitures. Votre rémunération est indiquée dans chaque proposition de
+              campagne, avant que vous n&apos;acceptiez.
+            </p>
           </div>
         </section>
 
@@ -360,7 +369,7 @@ export default function ProprietairesPage() {
           <div className="container-page">
             <div className="flex flex-col items-start gap-6 rounded-lg bg-ink p-[clamp(28px,5vw,64px)] text-paper sm:items-center sm:text-center">
               <h2 id="cta-title" className="h-display max-w-[820px] text-[clamp(32px,4.6vw,60px)] leading-none">Votre camionnette roule déjà. Faites-la payer.</h2>
-              <p className="max-w-[560px] text-lg">Pré-inscription gratuite en 1 minute. Nous vous contactons dès qu&apos;une campagne correspond à votre véhicule.</p>
+              <p className="max-w-[560px] text-lg">Pré-inscription gratuite, en 3 étapes courtes. Nous vous contactons dès qu&apos;une campagne correspond à votre véhicule.</p>
               <div className="flex flex-wrap gap-3.5 sm:justify-center">
                 <a href={LEAD_HREF} className="btn btn-lg btn-primary" data-testid="owners-bottom-cta">{CTA_LABEL}</a>
                 <a href="#simulateur" className="btn btn-lg btn-outline-light">Refaire une estimation</a>

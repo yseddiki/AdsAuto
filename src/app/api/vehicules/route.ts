@@ -7,9 +7,9 @@ import { sendEmail } from "@/lib/email/send";
 import { esc } from "@/lib/email/templates";
 import { sendQuietly, vehicleReceivedEmail } from "@/lib/email/lifecycle-templates";
 import { putFile } from "@/lib/storage";
+import { DEFAULT_SURFACE_M2, colorLabel, kindOfType, parsePlacements, placementLabels, vehicleColorOf, vehicleTypeInput, vehicleTypeLabel } from "@/lib/vehicle-options";
 import { eq } from "drizzle-orm";
 
-const KINDS: Record<string, "van" | "truck"> = { Camionnette: "van", Fourgon: "van", "Camion de déménagement": "truck" };
 const KM: Record<string, number> = { "Moins de 300 km": 250, "300 à 800 km": 550, "Plus de 800 km": 900 };
 const PLATE_RE = /^[0-9A-Z]{1,3}-?[A-Z]{3}-?[0-9]{3}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -32,6 +32,7 @@ export async function POST(req: Request) {
       const fd = await req.formData();
       for (const [k, v] of fd.entries()) if (typeof v === "string") b[k] = v;
       b.gpsConsent = fd.get("gpsConsent") === "true";
+      b.placements = fd.getAll("placements").filter((x) => typeof x === "string");
       photos = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
     } else {
       b = await req.json();
@@ -46,7 +47,8 @@ export async function POST(req: Request) {
 
   const data = {
     kind: str(b.kind, 40),
-    model: str(b.model, 80),
+    make: str(b.make, 40),
+    model: str(b.model, 60),
     plate: str(b.plate, 12).toUpperCase(),
     color: str(b.color, 30),
     zone: str(b.zone, 120),
@@ -57,16 +59,30 @@ export async function POST(req: Request) {
   };
 
   const errors: Record<string, string> = {};
-  if (!(data.kind in KINDS)) errors.kind = "Choisissez un type.";
-  if (!data.model) errors.model = "Indiquez la marque et le modèle.";
+  // Saisie stricte : une ancienne valeur (« utilitaire ») n'est plus acceptée en entrée.
+  const type = vehicleTypeInput(data.kind);
+  if (!type) errors.kind = "Choisissez un type.";
+  if (data.make.length < 2) errors.make = "Indiquez la marque.";
+  if (!data.model) errors.model = "Indiquez le modèle.";
+  const color = vehicleColorOf(data.color);
+  if (!color) errors.color = "Choisissez une couleur.";
+  // Emplacements où le propriétaire accepte un flocage : au moins 2, parmi ceux du type choisi.
+  const placed = parsePlacements(b.placements, type);
+  if (type && !placed.ok) errors.placements = placed.error;
   if (!PLATE_RE.test(data.plate)) errors.plate = "Plaque belge attendue, ex. 1-ABC-123.";
   if (!data.zone) errors.zone = "Indiquez votre zone de travail.";
   if (!(data.km in KM)) errors.km = "Choisissez une estimation.";
   if (data.availableFrom && !DATE_RE.test(data.availableFrom)) errors.availableFrom = "Date invalide.";
   if (!data.gpsConsent) errors.gpsConsent = "L'accord pour le suivi GPS par l'application Ads Auto pendant vos trajets est nécessaire.";
-  if (Object.keys(errors).length) return NextResponse.json({ ok: false, errors }, { status: 422 });
+  if (Object.keys(errors).length || !type || !color || !placed.ok) return NextResponse.json({ ok: false, errors }, { status: 422 });
 
-  const kind = KINDS[data.kind];
+  const kind = kindOfType(type);
+  // « Marque et modèle » reste le nom affiché partout ; la marque seule est gardée à part.
+  // Le modèle ne reprend la marque que s'il commence par elle suivie d'un espace (ou lui est égal) : « Re » + « Renault Master »
+  // donne « Re Renault Master », jamais une marque tronquée cachée derrière le modèle.
+  const modelLc = data.model.toLowerCase();
+  const makeLc = data.make.toLowerCase();
+  const fullModel = modelLc === makeLc || modelLc.startsWith(`${makeLc} `) ? data.model : `${data.make} ${data.model}`;
   const city = CITIES.find((c) => data.zone.toLowerCase().includes(c.toLowerCase())) ?? data.zone.split(",")[0]!.trim();
   const db = await getDb();
   const provider = await db.query.providers.findFirst({ where: (p, { eq }) => eq(p.id, user.providerId!) });
@@ -81,14 +97,16 @@ export async function POST(req: Request) {
         code,
         providerId: user.providerId,
         kind,
-        model: data.model,
+        model: fullModel,
+        make: data.make,
         plate: data.plate,
-        color: data.color || null,
+        color,
+        placements: placed.placements,
         trade: data.trade || null,
         ownerLabel: provider ? provider.company ?? `${provider.firstName} ${provider.lastName.slice(0, 1)}.` : null,
         city,
         kmPerWeek: KM[data.km],
-        surfaceM2: kind === "truck" ? 20 : 8,
+        surfaceM2: DEFAULT_SURFACE_M2[kind],
         status: "en-verification",
         availableFrom: data.availableFrom || null,
       })
@@ -106,10 +124,16 @@ export async function POST(req: Request) {
     await db.update(s.vehicles).set({ photoKeys: keys }).where(eq(s.vehicles.code, created.code));
   }
   const ops = process.env.ADSMOVE_OPS_EMAIL ?? process.env.ADSMOVE_SALES_EMAIL ?? "contact@adsauto.be";
-  const lines = [`Code: ${created.code}`, ...Object.entries(data).map(([k, v]) => `${k}: ${v}`), `Photos: ${photos.length}`, `Prestataire: ${user.email}`];
+  const lines = [
+    `Code: ${created.code}`,
+    ...Object.entries({ ...data, kind: vehicleTypeLabel(type), color: colorLabel(color) }).map(([k, v]) => `${k}: ${v}`),
+    `Emplacements acceptés: ${placementLabels(placed.placements, type).join(", ")}`,
+    `Photos: ${photos.length}`,
+    `Prestataire: ${user.email}`,
+  ];
   await sendEmail({
     to: ops,
-    subject: `Nouveau véhicule à vérifier : ${data.model} ${data.plate} (${city})`,
+    subject: `Nouveau véhicule à vérifier : ${fullModel} ${data.plate} (${city})`,
     text: lines.join("\n"),
     html: `<pre style="font-family:monospace">${esc(lines.join("\n"))}</pre>`,
     category: "vehicle-submitted",
@@ -119,7 +143,7 @@ export async function POST(req: Request) {
     vehicleReceivedEmail({
       to: provider?.email ?? user.email,
       firstName: provider?.firstName ?? "",
-      model: data.model,
+      model: fullModel,
       plate: data.plate,
       code: created.code,
       photos: photos.length,

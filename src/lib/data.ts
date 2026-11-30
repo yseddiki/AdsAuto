@@ -5,6 +5,7 @@ import type { Campaign, FleetVehicle, Objective, Provider, Vehicle } from "./typ
 import { WEEKDAYS_SHORT, addDays, brusselsMidnight, daysBetween, mondayOf, todayBrussels } from "./format";
 import { DEMO_MODE } from "./config";
 import { untrackedMinutes } from "./trips";
+import { SHOW_CARS_PUBLICLY } from "./vehicle-options";
 
 /** Un boîtier est « en ligne » s'il a envoyé une position dans les 30 dernières minutes. */
 const isOnline = (v: { gpsOnline: boolean; lastSeenAt: Date | null }) =>
@@ -32,7 +33,9 @@ export async function listPublicVehicles(): Promise<Vehicle[]> {
     .from(s.vehicles)
     .where(and(inArray(s.vehicles.status, [...PUBLIC_STATUSES]), eq(s.vehicles.isTest, false)))
     .orderBy(asc(s.vehicles.code));
-  return rows.map((v) => ({
+  // Voitures masquées du site public tant que leur prix n'est pas fixé (SHOW_CARS_PUBLICLY) ; toujours visibles dans l'admin.
+  const shown = SHOW_CARS_PUBLICLY ? rows : rows.filter((v) => v.kind !== "car");
+  return shown.map((v) => ({
     id: v.id,
     code: v.code,
     model: v.model,

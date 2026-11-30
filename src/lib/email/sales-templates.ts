@@ -108,7 +108,8 @@ export type WrapJob = {
   brand: string;
   campaignRef: string;
   wrap: string;
-  vehicle: { code: string; model: string; plate: string | null; color: string | null };
+  /** `type` : Voiture, Camionnette ou Camion ; `color` : libellé ; `placements` : consigne de pose (emplacements acceptés). */
+  vehicle: { code: string; model: string; plate: string | null; color: string | null; type: string; placements: string };
   owner: { name: string; phone: string | null; email: string };
   wrapper: { name: string; email: string; phone: string | null };
   scheduledAt: Date;
@@ -123,10 +124,11 @@ export function wrapJobEmail(j: WrapJob): OutgoingEmail {
   const rows: [string, string][] = [
     ["Quand", when(j.scheduledAt)],
     ["Où", j.address],
-    ["Véhicule", `${j.vehicle.model}${j.vehicle.plate ? ` · ${j.vehicle.plate}` : ""}${j.vehicle.color ? ` · ${j.vehicle.color}` : ""}`],
+    ["Véhicule", `${j.vehicle.type} · ${j.vehicle.model}${j.vehicle.plate ? ` · ${j.vehicle.plate}` : ""}${j.vehicle.color ? ` · ${j.vehicle.color}` : ""}`],
     ["Propriétaire", `${j.owner.name}${j.owner.phone ? ` · ${j.owner.phone}` : ""}`],
     ["Campagne", `${j.brand} · ${j.campaignRef}`],
     ["Travail", j.wrap],
+    ["Emplacements", j.vehicle.placements],
     ...(j.notes ? ([["Notes", j.notes]] as [string, string][]) : []),
   ];
   const link = `${SITE_URL}/flocage/${j.token}`;
@@ -158,6 +160,7 @@ ${rowsTable([
   ["Où", j.address],
   ["Floqueur", `${j.wrapper.name}${j.wrapper.phone ? ` · ${j.wrapper.phone}` : ""}`],
   ["Durée", "2 à 4 heures selon le véhicule"],
+  ["Emplacements", j.vehicle.placements],
 ])}
 <p style="margin:18px 0 0;">Pensez à venir avec un véhicule <strong>lavé et sec</strong> (la colle tient mal sur une carrosserie sale). Un empêchement ? Répondez à cet e-mail au plus tôt.</p>
 <p style="margin:20px 0 0;">${button(`${SITE_URL}/prestataire`, "Mon espace prestataire", true)}</p>`,

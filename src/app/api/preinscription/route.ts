@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { LEAD_KM_RANGES, LEAD_SECTORS, LEAD_VEHICLE_TYPES, labelOf, parseOwnerLead, sourceLabel } from "@/lib/owner-leads";
+import { LEAD_KM_RANGES, LEAD_SECTORS, labelOf, parseOwnerLead, sourceLabel } from "@/lib/owner-leads";
+import { colorLabel, placementLabels, vehicleTypeLabel } from "@/lib/vehicle-options";
 import { saveOwnerLead } from "@/lib/owner-leads-db";
 import { isOptedOut } from "@/lib/optouts";
 import { FORM_LIMIT, FORM_SUBMIT_LIMIT, clientIp, rateLimit } from "@/lib/rate-limit";
@@ -44,7 +45,12 @@ export async function POST(req: Request) {
     phone: l.phone,
     email: l.email,
     locality: l.locality,
-    vehicleType: labelOf(LEAD_VEHICLE_TYPES, l.vehicleType).toLowerCase(),
+    vehicleType: vehicleTypeLabel(l.vehicleType).toLowerCase(),
+    vehicleModel: `${l.vehicleMake} ${l.vehicleModel}`,
+    vehicleColor: colorLabel(l.vehicleColor),
+    placements: placementLabels(l.placements, l.vehicleType),
+    // Le simulateur de gains ne couvre que les camionnettes et les camions.
+    hasSimulator: l.vehicleType !== "voiture",
     vehicleCount: l.vehicleCount,
     kmPerDay: labelOf(LEAD_KM_RANGES, l.kmPerDay),
     sector: labelOf(LEAD_SECTORS, l.sector),

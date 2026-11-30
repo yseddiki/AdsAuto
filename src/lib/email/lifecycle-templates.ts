@@ -372,14 +372,22 @@ export type OwnerLeadMail = {
   email: string;
   locality: string;
   vehicleType: string;
+  /** Marque et modèle, couleur et emplacements de flocage acceptés (libellés). */
+  vehicleModel: string;
+  vehicleColor: string;
+  placements: string[];
   vehicleCount: number;
   kmPerDay: string;
   sector: string;
   source: string;
+  /** Faux pour une voiture : le simulateur de gains ne couvre que les camionnettes et les camions. */
+  hasSimulator: boolean;
 };
 
 const leadRows = (l: OwnerLeadMail): [string, string][] => [
   ["Véhicule", `${l.vehicleCount} × ${l.vehicleType}`],
+  ["Marque et modèle", `${l.vehicleModel} · ${l.vehicleColor.toLowerCase()}`],
+  ["Emplacements acceptés", l.placements.join(", ")],
   ["Km par jour", l.kmPerDay],
   ["Secteur", l.sector],
   ["Commune", l.locality],
@@ -429,12 +437,16 @@ ${p("Merci pour votre intérêt. Votre véhicule roule déjà : nous cherchons d
 ${steps([
   { title: "Nous vous contactons", text: "Par téléphone ou par e-mail, pour faire connaissance et vérifier que votre véhicule correspond aux campagnes." },
   { title: "Vous créez votre espace", text: "Ajoutez votre véhicule et 2 à 4 photos de la carrosserie. Nous le vérifions." },
-  { title: "Vous choisissez vos campagnes", text: "Quand une marque cherche des véhicules dans votre zone, nous vous la proposons. Vous acceptez ou non, sans engagement." },
+  { title: "Vous choisissez vos campagnes", text: "Quand une marque cherche des véhicules dans votre zone, nous vous la proposons, sur les emplacements que vous avez acceptés. Vous dites oui ou non, sans engagement." },
   { title: "Flocage à nos frais", text: "Pose et retrait par un floqueur professionnel. Suivi GPS uniquement pendant une campagne." },
 ])}
 <p style="margin:0 0 12px;">${button(signup, "Créer mon espace maintenant")}</p>
 ${p("Facultatif : vous pouvez aussi attendre notre appel. Utilisez la même adresse e-mail, nous relierons votre espace à cette pré-inscription.", `font-size:13px;color:${C.muted};`)}
-${box(`<strong>Combien peut rapporter votre véhicule ?</strong><div style="margin-top:6px;font-size:14px;">Notre <a href="${esc(simulator)}" style="color:${C.brand};font-weight:600;">simulateur</a> donne une estimation selon le type de véhicule, la ville et les kilomètres. Ce n'est pas une garantie : la rémunération dépend des campagnes et est fixée dans la convention avant que vous ne signiez.</div>`)}
+${
+  l.hasSimulator
+    ? box(`<strong>Combien peut rapporter votre véhicule ?</strong><div style="margin-top:6px;font-size:14px;">Notre <a href="${esc(simulator)}" style="color:${C.brand};font-weight:600;">simulateur</a> donne une estimation selon le type de véhicule, la ville et les kilomètres. Ce n'est pas une garantie : la rémunération dépend des campagnes et est fixée dans la convention avant que vous ne signiez.</div>`)
+    : box(`<strong>Et la rémunération ?</strong><div style="margin-top:6px;font-size:14px;">Elle dépend de chaque campagne et des emplacements floqués. Elle est indiquée dans la proposition, puis fixée dans la convention avant que vous ne signiez.</div>`)
+}
 ${box(`<strong>Votre demande</strong><div style="margin-top:8px;font-size:14px;">${rowsTable(leadRows(l))}</div>`)}`,
     footer: `${FOOTER}<br>Vous recevez cet e-mail suite à votre pré-inscription sur adsauto.be. Pour faire supprimer vos données, répondez simplement à cet e-mail.`,
   });
@@ -454,7 +466,9 @@ ${box(`<strong>Votre demande</strong><div style="margin-top:8px;font-size:14px;"
       "",
       `Créer mon espace maintenant (même adresse e-mail) : ${signup}`,
       "",
-      `Estimation des gains (simulateur, sans garantie : la rémunération dépend des campagnes) : ${simulator}`,
+      l.hasSimulator
+        ? `Estimation des gains (simulateur, sans garantie : la rémunération dépend des campagnes) : ${simulator}`
+        : "La rémunération dépend de chaque campagne et des emplacements floqués : elle est indiquée dans la proposition, puis fixée dans la convention avant signature.",
       "",
       "Votre demande :",
       textLines(leadRows(l)),

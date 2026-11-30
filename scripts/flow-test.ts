@@ -6,13 +6,16 @@
 import { eq, and } from "drizzle-orm";
 import { getDb, schema as s } from "@/lib/db";
 import { acceptProposal, declineProposal, effectiveStatus, newToken, nextProposalRef } from "@/lib/sales";
-import { completeWrap, scheduleWrap, startCampaign } from "@/lib/wrapping";
+import { completeWrap, loadWrapJob, scheduleWrap, startCampaign, wrapWork } from "@/lib/wrapping";
+import { wrapAppointmentEmail, wrapJobEmail } from "@/lib/email/sales-templates";
+import { listPublicVehicles } from "@/lib/data";
 import { createProviderContract, markCampaignPaid, signSimple } from "@/lib/contracts";
 import { computePayouts, generatePayouts, markPayoutPaid, previousMonth } from "@/lib/payouts";
 import { ingestPositions } from "@/lib/gps";
 import { addDays, todayBrussels } from "@/lib/format";
 import { OWNER_LEAD_MAX_EVENTS, linkOwnerLeadToProvider, saveOwnerLead } from "@/lib/owner-leads-db";
 import { parseOwnerLead, type OwnerLeadInput } from "@/lib/owner-leads";
+import { SHOW_CARS_PUBLICLY, vehicleTypeInput, vehicleTypeLabel, wrapPlacementInstruction } from "@/lib/vehicle-options";
 import { csvCell } from "@/lib/csv";
 
 async function main() {
@@ -69,6 +72,16 @@ ok("démarrage refusé tant que non floqué", "error" in (await startCampaign(ca
 const wrapper = (await db.select().from(s.wrappers))[0]!;
 const sch = await scheduleWrap(campaignId, v!.id, { wrapperId: wrapper.id, scheduledAt: new Date(Date.now() + 86_400_000), address: "Atelier", costCents: 45000, notes: null });
 ok("flocage planifié", "ok" in sch);
+// Le floqueur et le propriétaire voient les emplacements acceptés (jamais « Flocage complet » seul).
+await db.update(s.vehicles).set({ placements: ["flanc-gauche", "arriere"], color: "gris" }).where(eq(s.vehicles.id, v!.id));
+const job = await loadWrapJob(campaignId, v!.id);
+const jobMail = job ? wrapJobEmail(job) : null;
+ok(
+  "e-mail floqueur : type, couleur lisible et emplacements autorisés",
+  Boolean(jobMail?.text.includes("Emplacements : Ne poser que sur : Flanc gauche, Portes arrière.") && jobMail.text.includes("limité aux emplacements") && /Véhicule : (Camionnette|Camion|Voiture) · .* · Gris/.test(jobMail.text)),
+  jobMail?.text.split("\n").filter((l) => /Véhicule|Travail|Emplacements/.test(l)).join(" | "),
+);
+ok("e-mail propriétaire : emplacements rappelés", Boolean(job && wrapAppointmentEmail(job).html.includes("Ne poser que sur")));
 const done = await completeWrap(campaignId, v!.id, [], "Floqueur test");
 ok("flocage posé, tout est floqué", "ok" in done && done.allDone === true);
 const st = await startCampaign(campaignId);
@@ -106,12 +119,30 @@ const leadOf = (body: Record<string, unknown>) => {
   return r.data as OwnerLeadInput;
 };
 const lead = await saveOwnerLead(
-  leadOf({ fullName: "Zoé Candidate", phone: "+32 470 12 34 56", email: "Zoe.Candidate@example.be", locality: "Anderlecht", vehicleType: "camionnette", vehicleCount: 1, kmPerDay: "50-100", sector: "livraison", consent: true, utmSource: "email", utmCampaign: "vague1" }),
+  leadOf({ fullName: "Zoé Candidate", phone: "+32 470 12 34 56", email: "Zoe.Candidate@example.be", locality: "Anderlecht", vehicleType: "camionnette", vehicleMake: "Renault", vehicleModel: "Master", vehicleColor: "blanc", placements: ["arriere", "flanc-gauche", "inconnu", "arriere"], vehicleCount: 1, kmPerDay: "50-100", sector: "livraison", consent: true, utmSource: "email", utmCampaign: "vague1" }),
 );
 ok("candidat créé", lead.isNew);
+const savedLead = await db.query.ownerLeads.findFirst({ where: eq(s.ownerLeads.id, lead.id) });
+ok("candidat : véhicule et emplacements enregistrés (ordre du schéma, sans doublon ni valeur inconnue)", savedLead?.vehicleMake === "Renault" && savedLead.vehicleColor === "blanc" && JSON.stringify(savedLead.placements) === '["flanc-gauche","arriere"]', JSON.stringify(savedLead?.placements));
+const carLead = { fullName: "Ali Voiture", phone: "0470 11 22 33", email: "ali.voiture@example.be", locality: "1000", vehicleType: "voiture", vehicleMake: "Dacia", vehicleModel: "Sandero", vehicleColor: "bleu", vehicleCount: 1, kmPerDay: "moins-50", sector: "autre", consent: true };
+const onePlacement = parseOwnerLead({ ...carLead, placements: ["capot"] });
+ok("emplacements : 1 seul refusé", !onePlacement.ok && Boolean(onePlacement.errors.placements));
+ok("emplacements : 2 acceptés pour une voiture", parseOwnerLead({ ...carLead, placements: ["capot", "vitre-arriere"] }).ok);
+const truckWindow = parseOwnerLead({ ...carLead, vehicleType: "camion", placements: ["capot", "vitre-arriere"] });
+ok("emplacements : vitre arrière refusée pour un camion", !truckWindow.ok && Boolean(truckWindow.errors.placements));
+ok("ancien type « utilitaire » lu comme une voiture", vehicleTypeLabel("utilitaire") === "Voiture" && !parseOwnerLead({ ...carLead, vehicleType: "utilitaire", placements: ["capot", "arriere"] }).ok);
+ok("saisie véhicule : « utilitaire » refusé, « voiture » accepté", vehicleTypeInput("utilitaire") === null && vehicleTypeInput("voiture") === "voiture");
+const onlySides = wrapPlacementInstruction(["flanc-gauche", "flanc-droit"], "car");
+ok("floqueur : ne poser que sur les emplacements acceptés", onlySides.restricted && onlySides.text === "Ne poser que sur : Portières gauche, Portières droite.", onlySides.text);
+ok("floqueur : véhicule sans emplacements → à confirmer", !wrapPlacementInstruction(null, "van").restricted);
+ok("floqueur : « Flocage complet » jamais seul quand c'est restreint", wrapWork("Flocage complet", true).includes("limité aux emplacements") && wrapWork(null, false) === "Flocage complet");
+const publicCars = (await listPublicVehicles()).filter((v) => v.kind === "car").length;
+ok("voitures masquées du site public tant que leur prix n'est pas fixé", SHOW_CARS_PUBLICLY || publicCars === 0, `${publicCars} voiture(s) publique(s)`);
+const noVehicle = parseOwnerLead({ ...carLead, vehicleMake: "", vehicleModel: "", vehicleColor: "rose", placements: ["capot", "arriere"] });
+ok("marque, modèle et couleur exigés", !noVehicle.ok && Boolean(noVehicle.errors.vehicleMake && noVehicle.errors.vehicleModel && noVehicle.errors.vehicleColor));
 await db.update(s.ownerLeads).set({ note: "NOTE ADMIN : rappeler après 17 h", status: "contacte" }).where(eq(s.ownerLeads.id, lead.id));
 const longResend = leadOf({
-  fullName: "X".repeat(120), phone: "+32 470 99 99 99", email: "zoe.candidate@example.be", locality: "L".repeat(80), vehicleType: "camion", vehicleCount: 200,
+  fullName: "X".repeat(120), phone: "+32 470 99 99 99", email: "zoe.candidate@example.be", locality: "L".repeat(80), vehicleType: "camion", vehicleMake: "M".repeat(40), vehicleModel: "D".repeat(60), vehicleColor: "autre", placements: ["capot", "flanc-gauche", "flanc-droit", "arriere"], vehicleCount: 200,
   kmPerDay: "plus-200", sector: "autre", consent: true, utmSource: "s".repeat(100), utmCampaign: "c".repeat(100), utmContent: "u".repeat(100), ref: "r".repeat(100),
 });
 for (let i = 0; i < 15; i++) await saveOwnerLead(longResend);

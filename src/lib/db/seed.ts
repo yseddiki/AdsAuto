@@ -9,6 +9,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as s from "./schema";
 import { CITIES, SPACES_CONFIGURED } from "../config";
 import { addDays, daysBetween, mondayOf, todayBrussels } from "../format";
+import { DEFAULT_SURFACE_M2 } from "../vehicle-options";
 
 type DB = PostgresJsDatabase<typeof s>;
 
@@ -200,10 +201,19 @@ export async function seedDemo(db: DB, now = new Date()) {
         kmPerWeek: Math.round(km / 10) * 10,
         surfaceM2: kind === "truck" ? 18 + Math.round(r() * 4) : 6 + Math.round(r() * 3),
         status,
-        color: "Blanc",
+        color: "blanc",
+        // Emplacements de flocage acceptés : flancs et arrière partout, capot ou vitre arrière sur une partie (sans tirage aléatoire).
+        placements: [...(i % 3 === 0 ? ["capot"] : []), "flanc-gauche", "flanc-droit", "arriere", ...(kind === "van" && i % 5 === 0 ? ["vitre-arriere"] : [])],
         ...fleetDef[code],
       });
     }
+    // Quelques voitures (toute marque acceptée). Ajoutées après la boucle pour ne pas décaler le tirage des autres véhicules.
+    const demoCars = [
+      { code: "V073", make: "Renault", model: "Renault Clio", ownerLabel: "Inès R.", city: "Bruxelles", kmPerWeek: 280, color: "gris", placements: ["flanc-gauche", "flanc-droit", "arriere"] },
+      { code: "V074", make: "Volkswagen", model: "Volkswagen Golf", ownerLabel: "Mehdi A.", city: "Liège", kmPerWeek: 340, color: "noir", placements: ["capot", "flanc-gauche", "flanc-droit", "arriere", "vitre-arriere"] },
+      { code: "V075", make: "Toyota", model: "Toyota Yaris", ownerLabel: "Lotte D.", city: "Gand", kmPerWeek: 220, color: "rouge", placements: ["flanc-gauche", "flanc-droit"] },
+    ];
+    for (const c of demoCars) vehicleValues.push({ ...c, kind: "car", trade: "Particulier", surfaceM2: DEFAULT_SURFACE_M2.car, status: "disponible" });
     const vRows = await tx.insert(s.vehicles).values(vehicleValues).returning();
     const byCode = Object.fromEntries(vRows.map((v) => [v.code, v]));
 

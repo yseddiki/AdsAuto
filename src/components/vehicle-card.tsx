@@ -53,9 +53,16 @@ export function VehicleCard({ v }: { v: Vehicle; index?: number }) {
       </dl>
       <div className="mt-auto flex items-center justify-between gap-3">
         <span className="text-[14px] text-muted">{v.gps ? "GPS actif" : "GPS installable"}</span>
-        <Link href={`/commander?vehicule=${v.code}`} prefetch={false} className="btn btn-dark min-h-11 px-5 text-[15px]" aria-label={`Réserver le véhicule ${v.code}`}>
-          Réserver
-        </Link>
+        {v.kind === "car" ? (
+          // Voiture : pas encore de prix en ligne, la réservation passe par un devis.
+          <Link href="/devis" prefetch={false} className="btn btn-dark min-h-11 px-5 text-[15px]" aria-label={`Demander un devis pour le véhicule ${v.code}`}>
+            Demander un devis
+          </Link>
+        ) : (
+          <Link href={`/commander?vehicule=${v.code}`} prefetch={false} className="btn btn-dark min-h-11 px-5 text-[15px]" aria-label={`Réserver le véhicule ${v.code}`}>
+            Réserver
+          </Link>
+        )}
       </div>
     </article>
   );

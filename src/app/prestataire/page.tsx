@@ -14,6 +14,7 @@ import { LiveMap } from "@/components/live-map";
 import { SITE_URL } from "@/lib/config";
 import { euro } from "@/lib/plans";
 import { AddVehicleForm } from "./add-vehicle-form";
+import { ownerLeadVehicleFor } from "@/lib/owner-leads-db";
 import { DocumentsSection } from "./documents-section";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb, schema as s } from "@/lib/db";
@@ -37,6 +38,9 @@ export default async function ProviderSpace({ searchParams }: { searchParams: Pr
   const user = await requireRole("prestataire", "/prestataire");
   const p = user.providerId ? await getProviderView(user.providerId) : null;
   if (!p) return null;
+
+  // Premier véhicule d'un compte rattaché à une pré-inscription : le formulaire reprend ce qui a déjà été saisi.
+  const prefill = p.vehicles.length === 0 ? await ownerLeadVehicleFor(p.id) : null;
 
   const db = await getDb();
   const [appointments, payouts] = await Promise.all([
@@ -307,12 +311,12 @@ export default async function ProviderSpace({ searchParams }: { searchParams: Pr
           </section>
         )}
 
-        <section id="ajouter" className="card flex scroll-mt-6 flex-col gap-5 rounded-lg p-7">
+        <section id="ajouter" className="card flex scroll-mt-6 flex-col gap-5 rounded-lg p-4 sm:p-7">
           <div className="flex flex-col gap-1.5">
             <h2 className="font-display text-2xl font-extrabold">Mettre un véhicule en ligne</h2>
             <span className="text-muted">Il apparaîtra dans la galerie dès qu&apos;Ads Auto l&apos;aura vérifié (sous 48 h).</span>
           </div>
-          <AddVehicleForm />
+          <AddVehicleForm prefill={prefill} />
         </section>
         {user.isDemo && <span className="text-xs text-muted">Compte de démonstration : les données affichées sont des exemples.</span>}
       </main>

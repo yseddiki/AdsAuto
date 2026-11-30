@@ -19,7 +19,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("role", ["marque", "prestataire", "admin"]);
-export const vehicleKindEnum = pgEnum("vehicle_kind", ["van", "truck"]);
+export const vehicleKindEnum = pgEnum("vehicle_kind", ["van", "truck", "car"]);
 export const vehicleStatusEnum = pgEnum("vehicle_status", ["en-verification", "disponible", "en-campagne", "bientot", "refuse"]);
 export const campaignStatusEnum = pgEnum("campaign_status", ["brouillon", "a-signer", "active", "terminee", "a-payer", "en-preparation", "annulee"]);
 export const planEnum = pgEnum("plan", ["essentiel", "pro"]);
@@ -84,9 +84,15 @@ export const vehicles = pgTable(
     code: text("code").notNull().unique(),
     providerId: uuid("provider_id").references(() => providers.id, { onDelete: "set null" }),
     kind: vehicleKindEnum("kind").notNull(),
+    /** Marque et modèle, tels qu'affichés partout (ex. « Renault Master »). */
     model: text("model").notNull(),
+    /** Marque seule (ex. « Renault »), saisie depuis l'inscription par emplacements ; absente sur les anciens véhicules. */
+    make: text("make"),
     plate: text("plate"),
+    /** Identifiant de couleur (src/lib/vehicle-options.ts) ; anciens véhicules : texte libre (« Blanc »). */
     color: text("color"),
+    /** Emplacements où le propriétaire accepte un flocage (capot, flanc-gauche, flanc-droit, arriere, vitre-arriere). */
+    placements: text("placements").array(),
     trade: text("trade"),
     ownerLabel: text("owner_label"),
     city: text("city").notNull(),
@@ -494,7 +500,13 @@ export const ownerLeads = pgTable(
     email: text("email").notNull(),
     /** Commune ou code postal, tel que saisi. */
     locality: text("locality").notNull(),
+    /** voiture, camionnette ou camion (anciennes fiches : « utilitaire », lu comme une voiture). */
     vehicleType: text("vehicle_type").notNull(),
+    /** Marque, modèle, couleur et emplacements acceptés : absents des fiches reçues avant l'inscription par emplacements. */
+    vehicleMake: text("vehicle_make"),
+    vehicleModel: text("vehicle_model"),
+    vehicleColor: text("vehicle_color"),
+    placements: text("placements").array(),
     vehicleCount: integer("vehicle_count").notNull(),
     kmPerDay: text("km_per_day").notNull(),
     sector: text("sector").notNull(),

@@ -1,6 +1,9 @@
 # Modèle financier
 
-Tenu par `finance`. Chaque chiffre : source ou « hypothèse ». Version 1 du 11/11/2026.
+Tenu par `finance`. Chaque chiffre : source ou « hypothèse ». Version 2 du 13/11/2026 (version 1 du 11/11/2026).
+Plan complet (marché, grille par véhicule et par emplacement, scénarios sur 24 mois) : **`business-plan.md`**.
+
+> **Correction du 13/11/2026.** Les frais Stripe se calculent sur le montant payé, TVA comprise (301,29 € pour 249 € HTVA), et non sur le montant hors TVA. Ils valent donc 6,88 € et non 5,73 €. La contribution passe de 148 € à 147,12 € par mois ; tous les tableaux ci-dessous sont recalculés. `statut-et-tva.md` (version 1) garde l'ancien chiffre : l'écart est de moins d'un euro par véhicule et par mois.
 Statut, TVA, paiement des propriétaires : **`statut-et-tva.md`**. Je ne suis pas comptable : tout ce qui touche à la fiscalité est à faire valider.
 
 ## Hypothèses
@@ -10,42 +13,42 @@ Statut, TVA, paiement des propriétaires : **`statut-et-tva.md`**. Je ne suis pa
 | P | Prix Essentiel, par véhicule et par mois | 249 € HTVA | `.do/app.yaml` (`PLAN_ESSENTIEL_EUR`), `src/lib/plans.ts` |
 | — | Prix Pro GPS | non vendu (boîtier en développement) | fondateur, 11/11/2026 |
 | R | Rémunération du propriétaire, camionnette, Bruxelles | 95 € par mois | **Hypothèse** : milieu de la fourchette de 85 à 105 € donnée par `earnings.ts` à 400 km par semaine. Grille du simulateur **non validée**. |
-| S | Frais Stripe par paiement mensuel | ≈ 6 € | Tarif public Stripe BE : carte EEE 1,5 % + 0,25 €, Billing 0,7 % (calcul : 5,73 € sur 249 €) |
+| S | Frais Stripe par paiement mensuel | 6,88 € | Tarif public Stripe BE : carte EEE 1,5 % + 0,25 €, Billing 0,7 %, appliqués au montant TVA comprise (calcul : 2,2 % × 301,29 € + 0,25 €) |
 | F | Flocage tout compris (conception, impression, pose, retrait) | 400 / 800 / 1 500 € HTVA | **Hypothèses**, à remplacer par 2 devis de floqueurs |
-| CF | Coûts fixes mensuels (DigitalOcean, SendGrid, Auth0, domaine, messagerie, Metricool) | à relever | Factures : à collecter. DigitalOcean : `apps-s-1vcpu-1gb-fixed` + PostgreSQL + Spaces (`.do/app.yaml`) |
+| CF | Coûts fixes mensuels (outils, comptable, assurance, Peppol, INASTI) | 237,13 € | Prix publics et hypothèses détaillés dans `business-plan.md` § 5.1. Factures réelles : à collecter. Spaces n'est pas activé (`.do/app.yaml`). |
 | TVA | Régime d'Ads Auto | assujetti normal (recommandé) | `statut-et-tva.md` § 1, à valider par le comptable |
 
 ## Marge par véhicule (assujetti, propriétaire particulier, sans coûts fixes)
 
-Contribution avant flocage = P − R − S = 249 − 95 − 6 = **148 € par mois** (hypothèses).
+Contribution avant flocage = P − R − S = 249 − 95 − 6,88 = **147,12 € par mois** (hypothèses).
 
 | F | 1 mois | 3 mois | 6 mois | 12 mois | Mois pour amortir le flocage |
 | --- | --- | --- | --- | --- | --- |
-| 400 € | −252 € | +44 € | +488 € | +1 376 € | 2,7 |
-| 800 € | −652 € | −356 € | +88 € | +976 € | 5,4 |
-| 1 500 € | −1 352 € | −1 056 € | −612 € | +276 € | 10,1 |
+| 400 € | −253 € | +41 € | +483 € | +1 365 € | 2,7 |
+| 800 € | −653 € | −359 € | +83 € | +965 € | 5,4 |
+| 1 500 € | −1 353 € | −1 059 € | −617 € | +265 € | 10,2 |
 
 - Avec un propriétaire **société assujettie**, la marge est identique en régime assujetti (TVA récupérée).
 - **En franchise**, il faut ajouter 21 % au flocage et aux factures des propriétaires assujettis (voir `statut-et-tva.md` § 1.2).
 
 ## Prix plancher (pour `deals`)
 
-> prix mensuel minimum HTVA = R + S + F ÷ durée (sans coûts fixes ni publicité)
+> prix mensuel minimum HTVA = R + S + F ÷ durée, arrondi à l'euro supérieur (sans coûts fixes ni publicité)
 
 | F | 1 mois | 3 mois | 6 mois | 12 mois |
 | --- | --- | --- | --- | --- |
-| 400 € | 501 € | 234 € | 168 € | 134 € |
-| 800 € | 901 € | 368 € | 234 € | 168 € |
-| 1 500 € | 1 601 € | 601 € | 351 € | 226 € |
+| 400 € | 502 € | 236 € | 169 € | 136 € |
+| 800 € | 902 € | 369 € | 236 € | 169 € |
+| 1 500 € | 1 602 € | 602 € | 352 € | 227 € |
 
-Le prix de 249 € couvre le plancher dans ces cas seulement : 3 mois avec F ≤ ≈ 440 € ; 6 mois avec F ≤ ≈ 890 € ; 12 mois avec F ≤ ≈ 1 780 €.
+Le prix de 249 € couvre le plancher dans ces cas seulement : 3 mois avec F ≤ ≈ 440 € ; 6 mois avec F ≤ ≈ 880 € ; 12 mois avec F ≤ ≈ 1 765 €.
 
 ## Seuil de rentabilité
 
 Véhicules floqués en permanence nécessaires pour couvrir CF :
-> CF ÷ (148 − F ÷ 12), en campagnes de 12 mois
+> CF ÷ (147,12 − F ÷ 12), en campagnes de 12 mois
 
-**Exemple** avec CF = 150 € par mois (hypothèse) et F = 800 € : 150 ÷ 81,3 ≈ **2 véhicules**. À recalculer quand CF sera relevé sur les factures, en y ajoutant la publicité (chiffres de `ads`).
+Avec CF = 237,13 € par mois et F = 800 € : 237,13 ÷ 80,45 = 2,9, soit **3 camionnettes à 2 emplacements**, sans publicité. Avec le mix de véhicules et 500 € de publicité par mois : **11 véhicules** (`business-plan.md` § 6.6). À recalculer avec les factures réelles et les chiffres de `ads`.
 
 ## Repères
 

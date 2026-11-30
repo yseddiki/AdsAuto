@@ -7,6 +7,7 @@ import { setVehicleStatus } from "../../actions";
 import { GpsKeyForm } from "../gps-key-form";
 import { TrackingSection } from "../tracking-section";
 import { Empty, PageHead, Pill, Section, Stat } from "../ui";
+import { colorLabel, kindLabel, placementLabels, typeOfKind } from "@/lib/vehicle-options";
 
 export const metadata: Metadata = { title: "Véhicules" };
 export const dynamic = "force-dynamic";
@@ -62,6 +63,18 @@ export default async function AdminVehicles() {
     );
   };
 
+  // Type, couleur et emplacements de flocage acceptés (petites étiquettes) ; rien pour les anciens véhicules sans emplacements.
+  const describe = (v: (typeof fleet)[number]["v"]) => (
+    <span className="flex flex-col gap-1">
+      <span className="text-muted">{kindLabel(v.kind)}{v.color ? ` · ${colorLabel(v.color).toLowerCase()}` : ""}</span>
+      {v.placements && v.placements.length > 0 && (
+        <span className="flex max-w-[260px] flex-wrap gap-1" data-testid={`placements-${v.code}`}>
+          {placementLabels(v.placements, typeOfKind(v.kind)).map((p) => <span key={p} className="tag bg-concrete text-xs text-ink">{p}</span>)}
+        </span>
+      )}
+    </span>
+  );
+
   return (
     <>
       <PageHead eyebrow="Offre" title="Véhicules">
@@ -84,7 +97,7 @@ export default async function AdminVehicles() {
               <tbody>
                 {pending.map(({ v, p }) => (
                   <tr key={v.id} className="border-t border-line-soft align-top" data-testid={`pending-${v.code}`}>
-                    <td className="py-3"><Link href={`/admin/vehicules/${v.code}`} className="font-bold hover:underline">{v.model}</Link><br /><span className="text-muted">{v.plate} · {v.code}</span></td>
+                    <td className="py-3"><Link href={`/admin/vehicules/${v.code}`} className="font-bold hover:underline">{v.model}</Link><br /><span className="text-muted">{v.plate} · {v.code}</span>{describe(v)}</td>
                     <td className="py-3">{p ? `${p.firstName} ${p.lastName}` : "—"}<br /><span className="text-muted">{p?.email}{p?.phone ? ` · ${p.phone}` : ""}</span></td>
                     <td className="py-3">{v.city}</td>
                     <td className="py-3">~{v.kmPerWeek}</td>
@@ -114,13 +127,14 @@ export default async function AdminVehicles() {
           <Empty>Aucun véhicule en ligne pour l&apos;instant : recrutez des propriétaires via la page « Propriétaires » du site.</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[880px] text-sm">
-              <thead><tr className="text-left text-muted"><th className="py-2">Code</th><th>Véhicule</th><th>Ville</th><th>Km/sem.</th><th>Surface</th><th>Propriétaire</th><th>Documents</th><th>Statut</th></tr></thead>
+            <table className="w-full min-w-[1040px] text-sm">
+              <thead><tr className="text-left text-muted"><th className="py-2">Code</th><th>Véhicule</th><th>Type et emplacements</th><th>Ville</th><th>Km/sem.</th><th>Surface</th><th>Propriétaire</th><th>Documents</th><th>Statut</th></tr></thead>
               <tbody>
                 {fleet.map(({ v, p }) => (
                   <tr key={v.id} className="border-t border-line-soft">
                     <td className="py-2.5 font-bold"><Link href={`/admin/vehicules/${v.code}`} className="hover:underline">{v.code}</Link></td>
                     <td>{v.model}{v.trade ? <span className="text-muted"> · {v.trade}</span> : null}</td>
+                    <td className="py-2">{describe(v)}</td>
                     <td>{v.city}</td>
                     <td className="tabular-nums">~{v.kmPerWeek}</td>
                     <td className="tabular-nums">{v.surfaceM2} m²</td>
