@@ -25,7 +25,7 @@ Mis à jour par l'orchestrateur. Une ligne par tâche.
 | 19 | Lancement | Test réel sur iPhone (mode d'emploi `team/TEST-IPHONE.md` sur la branche `lancement`) | humain | 18 | à faire — en production après déploiement (validé par le fondateur le 11/11) | — |
 | 20 | Lancement | Production : app adsauto-frontend + cluster Managed PostgreSQL adsauto-db, Auth0, SendGrid ; /api/health OK (postgres, auth0, email) | humain + orchestrateur | 18 | fait 11/11 | — |
 | 21 | Lancement | À faire avant prospection : infos légales (BCE, adresse, tél.), rotation clé SendGrid + secret Auth0, régime TVA, flocage à part ?, secrets GitHub CRON_SECRET/APP_URL | humain | — | à faire | — |
-| 22 | Inscription véhicule | Tout véhicule (voiture, camionnette, camion), marque, modèle, couleur, choix d'au moins 2 emplacements de flocage sur un schéma interactif ; visible dans l'admin | dev | 9 | en cours | `handoffs/2026-11-13-emplacements-flocage-dev.md` |
-| 23 | Inscription véhicule | Relecture code + sécurité | qa | 22 | à faire | `handoffs/2026-11-13-emplacements-flocage-qa.md` |
-| 24 | Business plan | Business plan Ads Auto (marché, offre, prix, coûts, 3 scénarios, seuil de rentabilité, risques) | finance | — | en cours | `handoffs/2026-11-13-business-plan-finance.md` |
-| 25 | Prospection | Tâche planifiée : recherche quotidienne de sociétés propriétaires de véhicules (liste sourcée, aucun envoi) | orchestrateur | 11 | en cours | — |
+| 22 | Inscription véhicule | Tout véhicule (voiture, camionnette, camion), marque, modèle, couleur, choix d'au moins 2 emplacements de flocage sur un schéma interactif ; visible dans l'admin | dev | 9 | corrections qa en cours | `handoffs/2026-11-13-emplacements-flocage-dev.md` |
+| 23 | Inscription véhicule | Relecture code + sécurité | qa | 22 | fait — OK avec réserves (2 à corriger, 4 mineurs) | `handoffs/2026-11-13-emplacements-flocage-qa.md` |
+| 24 | Business plan | Business plan Ads Auto (marché, offre, prix, coûts, 3 scénarios, seuil de rentabilité, risques) | finance | — | à valider (humain) — 5 décisions | `handoffs/2026-11-13-business-plan-finance.md` |
+| 25 | Prospection | Tâche planifiée : recherche quotidienne de sociétés propriétaires de véhicules (liste sourcée, aucun envoi) | orchestrateur | 11 | fait — lun-ven 13 h 22, sans connecteur Drive (liste dans le rapport) | — |
